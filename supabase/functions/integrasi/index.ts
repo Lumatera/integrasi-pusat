@@ -2706,19 +2706,23 @@ async function backfillSafe(conn: any): Promise<void> {
 
 // ---------- Video TikTok per hari: histori penuh, satu tarikan per hari (start = end - 1 hari) ----------
 const BF_EMPTY_DAYS = 30;
-async function bfTtVideosDay(conn: any, secret: string, token: string, day: string): Promise<number> {
-  let cur = '', total = 0;
-  for (let i = 1; i <= BF_MAX_PAGES; i++) {
-    const q: Record<string, string> = { start_date_ge: day, end_date_lt: bfAddDays(day, 1), currency: 'USD', page_size: '50', ...(cur ? { page_token: cur } : {}) };
+// Video satu hari, dipaging dan bisa dilanjutkan: token halaman disimpan per hari, berhenti saat batas waktu run habis
+async function ttVideosDayResume(conn: any, secret: string, token: string, day: string, deadline: number): Promise<{ done: boolean; total: number }> {
+  const k = `vday:${conn.id}:${day}`;
+  let st = JSON.parse((await getState(k)) ?? '{"token":"","idx":0,"total":0,"done":false,"at":0}');
+  while (!st.done && Date.now() < deadline) {
+    const q: Record<string, string> = { start_date_ge: day, end_date_lt: bfAddDays(day, 1), currency: 'USD', page_size: '50', ...(st.token ? { page_token: st.token } : {}) };
     const d: any = await tiktokApi(conn, secret, token, '/analytics/202605/shop_videos/performance', q, null, 'GET');
     const videos: any[] = d?.videos ?? [];
-    total += videos.length;
-    await affPullSave(conn.id, 'tt.videos_daily', `d${day}:p${i}`, { day, videos });
-    cur = d?.next_page_token ?? '';
-    if (!cur || !videos.length) break;
+    const idx = st.idx + 1;
+    await affPullSave(conn.id, 'tt.videos_daily', `d${day}:p${idx}`, { day, videos });
+    const next = d?.next_page_token ?? '';
+    st = { token: next, idx, total: st.total + videos.length, done: !next || !videos.length, at: Date.now() };
+    await setState(k, JSON.stringify(st));
+    if (st.done) break;
     await new Promise((r) => setTimeout(r, 600));
   }
-  return total;
+  return { done: st.done, total: st.total };
 }
 
 async function backfillVideosSafe(conn: any): Promise<void> {
@@ -2728,16 +2732,18 @@ async function backfillVideosSafe(conn: any): Promise<void> {
     const secret = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
     if (!secret) throw new Error('App Secret belum diisi');
     const token = await tiktokAccessToken(conn, secret);
-    const started = Date.now();
+    const deadline = Date.now() + BF_BUDGET_MS;
     let cur = st;
-    while (!cur.done && Date.now() - started < BF_BUDGET_MS) {
+    while (!cur.done && Date.now() < deadline) {
       const day = cur.end ?? bfYesterday();
       if (day < BF_FLOOR) { cur = { ...cur, done: true }; break; }
-      let n = 0;
-      try { n = await bfTtVideosDay(conn, secret, token, day); } catch (e) {
-        if (/36009002/.test((e as Error).message)) break; // batas laju TikTok: lanjut di run berikutnya
+      let res;
+      try { res = await ttVideosDayResume(conn, secret, token, day, deadline); } catch (e) {
+        if (/36009002/.test((e as Error).message)) break;
         throw e;
       }
+      if (!res.done) break; // hari ini belum selesai, lanjut di run berikutnya
+      const n = res.total;
       const streak = n === 0 ? cur.streak + 1 : 0;
       cur = {
         end: bfAddDays(day, -1), streak, windows: cur.windows + 1, records: cur.records + n,
@@ -2753,20 +2759,27 @@ async function backfillVideosSafe(conn: any): Promise<void> {
   }
 }
 
-// Tiga hari terakhir dicatat ulang tiap jam, karena angka video bisa berubah setelah hari berlalu
+// Tiga hari terakhir dicatat ulang: setelah 55 menit dari penarikan terakhir, halaman dimulai dari awal lagi
 async function refreshVideosRecentSafe(conn: any): Promise<void> {
   try {
     const next = Number(await getState(`vidd:${conn.id}:next_at`)) || 0;
     if (Date.now() < next) return;
-    await setState(`vidd:${conn.id}:next_at`, String(Date.now() + 60 * 60 * 1000));
+    await setState(`vidd:${conn.id}:next_at`, String(Date.now() + 10 * 60 * 1000));
     const secret = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
     if (!secret) throw new Error('App Secret belum diisi');
     const token = await tiktokAccessToken(conn, secret);
-    for (const k of [1, 2, 3]) await bfTtVideosDay(conn, secret, token, bfAddDays(bfYesterday(), -(k - 1)));
+    const deadline = Date.now() + BF_BUDGET_MS;
+    for (const k of [1, 2, 3]) {
+      const day = bfAddDays(bfYesterday(), -(k - 1));
+      const sk = `vday:${conn.id}:${day}`;
+      const st = JSON.parse((await getState(sk)) ?? '{"done":false,"at":0}');
+      if (st.done && Date.now() - (st.at ?? 0) > 55 * 60 * 1000) await setState(sk, '{"token":"","idx":0,"total":0,"done":false,"at":0}');
+      if (Date.now() >= deadline) break;
+      await ttVideosDayResume(conn, secret, token, day, deadline);
+    }
     await setState(`vidd:${conn.id}:last_error`, '');
   } catch (e) {
     await setState(`vidd:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
-    await setState(`vidd:${conn.id}:next_at`, String(Date.now() + 10 * 60 * 1000));
   }
 }
 
@@ -2817,7 +2830,7 @@ async function bfTtPackages(conn: any, secret: string, token: string, start: str
 
 async function backfillPackagesSafe(conn: any): Promise<void> {
   try {
-    const st = await bfGet(conn.id, 'tt_packages');
+    const st = await bfGet(conn.id, 'tt_pkg7');
     if (st.done) return;
     const secret = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
     if (!secret) throw new Error('App Secret belum diisi');
@@ -2826,7 +2839,7 @@ async function backfillPackagesSafe(conn: any): Promise<void> {
     let cur = st;
     while (!cur.done && Date.now() - started < BF_BUDGET_MS) {
       const end = cur.end ?? bfYesterday();
-      const start = bfAddDays(end, -(BF_WIN - 1));
+      const start = bfAddDays(end, -6); // 7 hari per jendela: batas 4.000 paket per jendela tidak terlampaui
       if (end < BF_FLOOR) { cur = { ...cur, done: true }; break; }
       let n = 0;
       try { n = await bfTtPackages(conn, secret, token, start, end); } catch (e) {
@@ -2835,12 +2848,12 @@ async function backfillPackagesSafe(conn: any): Promise<void> {
       }
       const streak = n === 0 ? cur.streak + 1 : 0;
       cur = { end: bfAddDays(start, -1), streak, windows: cur.windows + 1, records: cur.records + n, done: streak >= BF_EMPTY_STOP || bfAddDays(start, -1) < BF_FLOOR, last: { start, end, records: n, at: new Date().toISOString() } };
-      await bfSet(conn.id, 'tt_packages', cur);
+      await bfSet(conn.id, 'tt_pkg7', cur);
     }
-    await bfSet(conn.id, 'tt_packages', cur);
-    await setState(`bf:${conn.id}:tt_packages:last_error`, '');
+    await bfSet(conn.id, 'tt_pkg7', cur);
+    await setState(`bf:${conn.id}:tt_pkg7:last_error`, '');
   } catch (e) {
-    await setState(`bf:${conn.id}:tt_packages:last_error`, (e as Error).message.slice(0, 400));
+    await setState(`bf:${conn.id}:tt_pkg7:last_error`, (e as Error).message.slice(0, 400));
   }
 }
 
