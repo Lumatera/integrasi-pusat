@@ -381,7 +381,7 @@ async function runAdsSync(conn: any): Promise<Record<string, unknown>> {
   const dashYmd = (v: string) => `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}`; // TikTok Ads minta YYYY-MM-DD
   const start = dashYmd(wibYmd(-30));
   const end = dashYmd(wibYmd(-1));
-  const METRICS = ['spend', 'impressions', 'clicks', 'ctr', 'cpc', 'conversion', 'cost_per_conversion', 'total_onsite_shopping_value', 'onsite_shopping_roas'];
+  const METRICS = ['spend', 'impressions', 'clicks', 'ctr', 'cpc', 'conversion', 'cost_per_conversion', 'total_onsite_shopping_value', 'onsite_shopping_roas', 'gross_revenue', 'total_purchase_value', 'complete_payment_roas'];
   let reportRows = 0;
   for (const id of ids) {
     let page = 1, totalPage = 1;
@@ -442,7 +442,7 @@ async function adsCampaignSync(conn: any): Promise<void> {
   const dashYmd = (v: string) => `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}`;
   const start = dashYmd(wibYmd(-28));
   const end = dashYmd(wibYmd(-1));
-  const METRICS = ['spend', 'impressions', 'clicks', 'conversion', 'total_onsite_shopping_value', 'onsite_shopping_roas'];
+  const METRICS = ['spend', 'impressions', 'clicks', 'conversion', 'total_onsite_shopping_value', 'onsite_shopping_roas', 'gross_revenue', 'total_purchase_value', 'complete_payment_roas'];
   for (const id of ids) {
     // Nama dan status kampanye (dipakai untuk tampilan), disimpan terpisah dari laporan
     const camps: any[] = [];
@@ -2242,7 +2242,7 @@ async function ttKolTrend(url: URL, h: Record<string, string>): Promise<Response
     const get = (d: string) => daily.get(d) ?? { day: d, live_gmv: 0, lives: 0, orders: 0 };
     for (const r of await ttKolLives(cid, rg)) { const d = get(r.day); d.live_gmv += amsN(r.live_attributed_gmv); d.lives += 1; daily.set(r.day, d); }
     const seenOrd = new Set<string>();
-    for (const r of await amsRows(cid, 'tt.affiliate_orders')) for (const o of (r.payload?.orders ?? [])) {
+    for (const r of await apiRowsKeyed(cid, 'tt.affiliate_orders', (k) => keyWinOverlaps(k, rg.lo, rg.hi, 30))) for (const o of (r.payload?.orders ?? [])) {
       if (!o?.id || seenOrd.has(String(o.id))) continue;
       seenOrd.add(String(o.id));
       const day = o.create_time ? new Date((Number(o.create_time) + 7 * 3600) * 1000).toISOString().slice(0, 10) : '';
@@ -2555,6 +2555,35 @@ async function apiRowsRaw(cid: string, api: string): Promise<{ data: any[] | nul
   return apiRows(cid, api);
 }
 
+// Membaca hanya kunci yang lolos filter (berdasarkan tanggal di kunci), supaya ringkasan tidak memuat seluruh histori
+async function apiRowsKeyed(cid: string, api: string, keep: (key: string) => boolean): Promise<any[]> {
+  const keys: string[] = [];
+  for (let f = 0; ; f += 1000) {
+    const { data, error } = await db.from('affiliate_api_data').select('item_key').eq('connection_id', cid).eq('api', api).range(f, f + 999);
+    if (error) throw new Error(error.message);
+    for (const r of data ?? []) if (keep(String(r.item_key))) keys.push(String(r.item_key));
+    if (!data || data.length < 1000) break;
+  }
+  const out: any[] = [];
+  for (let i = 0; i < keys.length; i += 100) {
+    const { data, error } = await db.from('affiliate_api_data').select('item_key,payload').eq('connection_id', cid).eq('api', api).in('item_key', keys.slice(i, i + 100));
+    if (error) throw new Error(error.message);
+    out.push(...(data ?? []));
+  }
+  return out;
+}
+// Kunci w{awal}:... (jendela) relevan bila jendelanya beririsan dengan rentang; kunci tanpa tanggal selalu relevan
+const keyWinOverlaps = (key: string, lo: string, hi: string, winDays: number): boolean => {
+  const m = /^w(\d{4}-\d{2}-\d{2}):/.exec(key);
+  if (!m) return true;
+  return m[1] <= hi && bfAddDays(m[1], winDays - 1) >= lo;
+};
+// Kunci d{tanggal}:... relevan bila tanggalnya di dalam rentang
+const keyDayIn = (key: string, lo: string, hi: string): boolean => {
+  const m = /^d(\d{4}-\d{2}-\d{2})/.exec(key);
+  return !!m && m[1] >= lo && m[1] <= hi;
+};
+
 // Membaca seluruh baris satu jenis data untuk satu koneksi (berhalaman, tanpa batas 1000 baris)
 async function apiRows(cid: string, api: string): Promise<{ data: any[] | null; error: any }> {
   try {
@@ -2642,7 +2671,7 @@ async function backfillAdsSafe(conn: any): Promise<void> {
       for (const id of ids) {
         for (let page = 1; page <= 30; page++) {
           const d: any = await adsGet(token, '/report/integrated/get/', { advertiser_id: id, service_type: 'AUCTION', report_type: 'BASIC', data_level: 'AUCTION_CAMPAIGN',
-            dimensions: ['campaign_id', 'stat_time_day'], metrics: ['spend', 'impressions', 'clicks', 'conversion', 'total_onsite_shopping_value', 'onsite_shopping_roas'], start_date: start, end_date: end, page, page_size: 200 });
+            dimensions: ['campaign_id', 'stat_time_day'], metrics: ['spend', 'impressions', 'clicks', 'conversion', 'total_onsite_shopping_value', 'onsite_shopping_roas', 'gross_revenue', 'total_purchase_value', 'complete_payment_roas'], start_date: start, end_date: end, page, page_size: 200 });
           const list = d.list ?? [];
           n += list.length;
           await affPullSave(conn.id, 'tt_ads.campaign_daily', `w${start}:${id}:p${page}`, { list, page_info: d.page_info ?? null, window: { start, end } });
@@ -2785,7 +2814,7 @@ async function refreshVideosRecentSafe(conn: any): Promise<void> {
 
 // Video affiliate dan brand dalam rentang tanggal: satu baris per video, dijumlahkan dari baris harian (tanpa dobel per hari)
 async function ttVideoAgg(cid: string, lo: string, hi: string, creatorId?: string): Promise<any[]> {
-  const rows = await amsRows(cid, 'tt.videos_daily');
+  const rows = await apiRowsKeyed(cid, 'tt.videos_daily', (k) => keyDayIn(k, lo, hi));
   const seenDay = new Set<string>();
   const m = new Map<string, any>();
   for (const r of rows) {
@@ -2878,7 +2907,7 @@ async function warehousesDailySafe(conn: any): Promise<void> {
 async function ttPackagesInRange(cid: string, lo: string, hi: string): Promise<any[]> {
   const loS = Math.floor(Date.parse(`${lo}T00:00:00+07:00`) / 1000), hiS = Math.floor(Date.parse(`${hi}T23:59:59+07:00`) / 1000);
   const m = new Map<string, any>();
-  for (const r of await amsRows(cid, 'tt.packages')) for (const p of (r.payload?.packages ?? [])) {
+  for (const r of await apiRowsKeyed(cid, 'tt.packages', (k) => keyWinOverlaps(k, lo, hi, 7))) for (const p of (r.payload?.packages ?? [])) {
     const id = String(p.id ?? ''); if (!id || m.has(id)) continue;
     const ct = Number(p.create_time ?? 0);
     if (ct < loS || ct > hiS) continue;
@@ -2931,7 +2960,7 @@ async function affOrdersSummary(url: URL, h: Record<string, string>): Promise<Re
   const lo = from <= to ? from : to, hi = from <= to ? to : from;
   const loS = Math.floor(Date.parse(`${lo}T00:00:00+07:00`) / 1000), hiS = Math.floor(Date.parse(`${hi}T23:59:59+07:00`) / 1000);
   try {
-    const { data, error } = await apiRows(cid, 'tt.affiliate_orders');
+    const { data, error } = { data: await apiRowsKeyed(cid, 'tt.affiliate_orders', (k) => keyWinOverlaps(k, lo, hi, 30)), error: null as any };
     if (error) throw new Error(error.message);
     const orders = new Map<string, any>();
     for (const r of data ?? []) for (const o of (r.payload?.orders ?? [])) {
@@ -5002,7 +5031,12 @@ async function adsTiktokSummary(url: URL, h: Record<string, string>): Promise<Re
   const cid = url.searchParams.get('connection_id') ?? '';
   try {
     const r = dateRange(url);
-    const rows = await pagedByDate('tiktok_ads_daily', 'stat_date,advertiser_id,currency,spend,impressions,clicks,conversions,onsite_gmv', cid, r, ['stat_date', 'advertiser_id']);
+    const rows = (await pagedByDate('tiktok_ads_daily', 'stat_date,advertiser_id,currency,spend,impressions,clicks,conversions,onsite_gmv,raw', cid, r, ['stat_date', 'advertiser_id'])).map((x: any) => {
+      const rm = x.raw?.metrics ?? {};
+      return { ...x, gross_revenue: Number(rm.gross_revenue ?? 0) || 0, total_purchase_value: Number(rm.total_purchase_value ?? 0) || 0, complete_payment_roas: Number(rm.complete_payment_roas ?? 0) || 0 };
+    });
+    const grossRevenue = rows.reduce((t: number, x: any) => t + Number(x.gross_revenue ?? 0), 0);
+    const purchaseValue = rows.reduce((t: number, x: any) => t + Number(x.total_purchase_value ?? 0), 0);
     const spend = sumOf(rows, 'spend'), impressions = sumOf(rows, 'impressions'), clicks = sumOf(rows, 'clicks');
     const conversions = sumOf(rows, 'conversions'), gmv = sumOf(rows, 'onsite_gmv');
     const byDay: Record<string, any> = {}, byAdv: Record<string, any> = {};
@@ -5022,7 +5056,7 @@ async function adsTiktokSummary(url: URL, h: Record<string, string>): Promise<Re
     const currency = rows[0]?.currency ?? 'IDR';
     return json({ data: {
       currency,
-      totals: { spend, impressions, clicks, conversions, onsite_gmv: gmv,
+      totals: { spend, impressions, clicks, conversions, onsite_gmv: gmv, gross_revenue: grossRevenue, total_purchase_value: purchaseValue, gross_roas: spend ? grossRevenue / spend : null,
         ctr: impressions ? clicks / impressions : null, cpc: clicks ? spend / clicks : null,
         cost_per_conversion: conversions ? spend / conversions : null, roas: spend ? gmv / spend : null,
         campaigns: Object.values(campaigns).reduce((a: number, b: any) => a + Number(b ?? 0), 0), advertisers: Object.keys(byAdv).length },

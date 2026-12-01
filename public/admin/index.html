@@ -511,6 +511,9 @@ async function viewTiktokAds(token) {
     ${kpis([
       kpi('Biaya iklan', fmtCompact(t.spend, cur), m(t.spend)),
       kpi('GMV dari iklan', fmtCompact(t.onsite_gmv, cur), m(t.onsite_gmv)),
+      kpi('Gross revenue', fmtCompact(t.gross_revenue ?? 0, cur), m(t.gross_revenue ?? 0)),
+      kpi('Total purchase value', fmtCompact(t.total_purchase_value ?? 0, cur), m(t.total_purchase_value ?? 0)),
+      kpi('ROAS gross revenue', t.gross_roas != null ? `${Number(t.gross_roas).toFixed(2)}x` : '-', 'gross revenue ÷ biaya'),
       kpi('ROAS', ratio(t.onsite_gmv, t.spend), 'GMV ÷ biaya'),
       kpi('Tayang', fmtInt(t.impressions), `klik ${fmtInt(t.clicks)} · CTR ${t.ctr ? fmtPct(t.ctr) : '-'}`),
       kpi('CPC', t.cpc ? m(t.cpc) : '-'),
@@ -1809,16 +1812,16 @@ async function viewUtama(token) {
   const tk = activeConn('tiktok');
   const [ov, live, aff] = await Promise.all([
     api(`/admin/overview?${rangeQs()}`),
-    tk ? api(`/admin/tiktok/live/store-daily?connection_id=${tk.id}&${rangeQs()}`) : Promise.resolve(null),
+    tk ? api(`/admin/tiktok/live/hourly?connection_id=${tk.id}&${rangeQs()}`) : Promise.resolve(null),
     tk ? api(`/admin/tiktok/affiliate/creators?connection_id=${tk.id}&${rangeQs()}`) : Promise.resolve(null),
     loadFx(),
   ]);
   if (token !== state.token) return;
   const s = ovSummary(ov.data.rows);
   const net = s.total.orders - s.total.cancelled;
-  const liveIdr = live ? live.data.days.slice(-30).reduce((t, d) => t + (toIdr(d.gmv, d.currency ?? 'USD', d.day) ?? 0), 0) : 0;
+  const liveIdr = live ? live.data.by_day.reduce((t, d) => t + (toIdr(d.gmv, live.data.currency ?? 'USD', d.day) ?? 0), 0) : 0;
   const affIdr = aff ? aff.data.totals.gmv : 0;
-  const liveDaily = live ? live.data.days.map((d) => ({ label: String(d.day).slice(5), value: toIdr(d.gmv, d.currency ?? 'USD', d.day) ?? 0 })) : [];
+  const liveDaily = live ? live.data.by_day.map((d) => ({ label: String(d.day).slice(5), value: toIdr(d.gmv, live.data.currency ?? 'USD', d.day) ?? 0 })) : [];
   const liveChartCard = barChart(liveDaily, { fmt: (v) => fmtMoney(v, 'IDR') });
   const topCreators = aff ? aff.data.creators.slice(0, 5).map((c) => `<tr>${td(esc(c.creator_nick_name || c.creator_user_name || '-'))}${td(fmtInt(c.sessions), true)}${td(fmtMoney(toIdr(c.gmv, 'IDR') ?? c.gmv ?? 0, 'IDR'), true)}</tr>`) : [];
   const mpRows = Object.entries(s.byMp).map(([mp, m]) => `<tr>${td(MP_LABEL[mp] ?? mp)}${td(fmtInt(m.orders - m.cancelled), true)}${td(fmtInt(m.cancelled), true)}${td(fmtMoney(m.idr, 'IDR'), true)}${td(s.total.idr ? ((m.idr / s.total.idr) * 100).toFixed(1) + '%' : '-', true)}</tr>`);
@@ -1874,7 +1877,7 @@ async function appendModuleOverview(token, s) {
     get(q('tiktok_shop') ? `/admin/tiktok/finance?${q('tiktok_shop')}` : null),
     get(q('shopee_ads') ? `/admin/ads/shopee?${q('shopee_ads')}` : null),
     get(q('tiktok_ads') ? `/admin/ads/tiktok?${q('tiktok_ads')}` : null),
-    get(q('tiktok_shop') ? `/admin/tiktok/live/store-daily?${q('tiktok_shop')}` : null),
+    get(q('tiktok_shop') ? `/admin/tiktok/live/hourly?${q('tiktok_shop')}` : null),
     get(q('shopee_affiliate') ? `/admin/shopee/affiliate-conversion?${q('shopee_affiliate')}` : null),
   ]);
   const DASH = '–';
