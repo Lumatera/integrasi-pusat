@@ -1,0 +1,38 @@
+{
+  "cleanUrls": true,
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/api/tiktok/callback",
+      "destination": "https://pmulgfhxpqlsdkqhzhbh.supabase.co/functions/v1/integrasi/tiktok/callback"
+    },
+    {
+      "source": "/api/shopee-live/callback",
+      "destination": "https://pmulgfhxpqlsdkqhzhbh.supabase.co/functions/v1/integrasi/shopee-live/callback"
+    },
+    {
+      "source": "/api/tiktok-ads/callback",
+      "destination": "https://pmulgfhxpqlsdkqhzhbh.supabase.co/functions/v1/integrasi/tiktok-ads/callback"
+    },
+    {
+      "source": "/webhooks/:path*",
+      "destination": "https://pmulgfhxpqlsdkqhzhbh.supabase.co/functions/v1/integrasi/webhooks/:path*"
+    },
+    {
+      "source": "/auth/:path*",
+      "destination": "https://pmulgfhxpqlsdkqhzhbh.supabase.co/functions/v1/integrasi/auth/:path*"
+    },
+    {
+      "source": "/admin/:path*",
+      "destination": "https://pmulgfhxpqlsdkqhzhbh.supabase.co/functions/v1/integrasi/admin/:path*"
+    },
+    {
+      "source": "/shopee/callback",
+      "destination": "https://pmulgfhxpqlsdkqhzhbh.supabase.co/functions/v1/integrasi/shopee/callback"
+    },
+    {
+      "source": "/data/:path*",
+      "destination": "https://pmulgfhxpqlsdkqhzhbh.supabase.co/functions/v1/integrasi/data/:path*"
+    }
+  ]
+}

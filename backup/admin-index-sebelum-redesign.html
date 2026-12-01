@@ -1,0 +1,1642 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Pusat Integrasi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--side:#1b2330;--side-hi:#263142;--side-text:#aab4c3;--bg:#f5f5f3;--panel:#ffffff;--line:#e2e2de;--line-soft:#eeeeea;--ink:#1c1f24;--ink-2:#444b55;--muted:#6b7280;--accent:#2d5be3;--accent-ink:#1f45c0;--accent-tint:#eef2fd;--warn:#8a5a07;--warn-bg:#fbf5e4;--err:#b42318;--err-bg:#fdf1ef;--ok:#1d6b43;--ok-bg:#eaf5ef;--info:#2a4ea8;--info-bg:#eef2fb;--r:4px}
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.hidden{display:none!important}
+/* login */
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--side)}
+.login .card{background:var(--panel);border-radius:var(--r);padding:28px;width:min(360px,92vw)}
+.login h1{margin:0 0 3px;font-size:17px;font-weight:600}
+.login p{margin:0 0 16px;color:var(--muted)}
+/* layout */
+.app{display:grid;grid-template-columns:216px 1fr;min-height:100vh}
+.side{background:var(--side);color:var(--side-text);padding:18px 10px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{color:#fff;font-weight:600;font-size:14px;padding:2px 10px 18px}
+.brand small{display:block;font-weight:400;color:#7d8899;font-size:12px;margin-top:1px}
+.grp{font-size:11px;font-weight:600;color:#6f7c8e;padding:14px 10px 5px}
+.nav{display:block;width:100%;text-align:left;background:transparent;color:var(--side-text);border:0;border-radius:var(--r);padding:6px 10px;font-size:13px;cursor:pointer}
+.nav:hover{background:var(--side-hi);color:#fff}
+.nav.on{background:var(--side-hi);color:#fff;font-weight:500}
+.logout{margin-top:auto;background:transparent;color:var(--side-text);border:1px solid #334055;border-radius:var(--r);padding:7px;cursor:pointer}
+main{padding:22px 28px 36px;min-width:0}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{font-size:18px;margin:0;font-weight:600}
+.top p{margin:2px 0 0;color:var(--muted)}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-block;background:transparent;border:1px solid var(--line);border-radius:var(--r);padding:2px 8px;font-size:12px;color:var(--muted)}
+/* panels */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:13px;font-weight:600;margin:0 0 10px;color:var(--ink)}
+.card-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line-soft)}
+.card-head h2{margin:0}
+.card-head .muted{font-size:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0;margin-bottom:14px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+.kpi{padding:12px 14px;border-right:1px solid var(--line-soft)}
+.kpi:last-child{border-right:0}
+.kpi .l{font-size:12px;color:var(--muted)}
+.kpi .v{font-size:20px;font-weight:600;letter-spacing:-.01em;margin-top:2px;word-break:break-word;line-height:1.25;color:var(--ink)}
+.kpi .s{font-size:12px;color:var(--muted);margin-top:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:900px){.two{grid-template-columns:1fr}.app{grid-template-columns:1fr}.side{position:static;height:auto}main{padding:16px 14px}}
+button{background:var(--accent);color:#fff;border:1px solid var(--accent);border-radius:var(--r);padding:6px 12px;cursor:pointer;font:inherit;font-weight:500}
+button:hover{background:var(--accent-ink);border-color:var(--accent-ink)}
+button:focus-visible,input:focus-visible,select:focus-visible,.nav:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button:disabled{opacity:.5;cursor:default}
+button.ghost{background:var(--panel);color:var(--ink-2);border:1px solid #cfcfca;font-weight:500}
+button.ghost:hover{background:#f7f7f5;border-color:#bdbdb6}
+button.danger{background:var(--panel);color:var(--err);border:1px solid #eac3bd}
+input,select{padding:6px 9px;border:1px solid #cfcfca;border-radius:var(--r);margin:2px 4px 2px 0;font:inherit;background:#fff;color:var(--ink)}
+form.inline{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line-soft);vertical-align:top;font-size:12.5px}
+th{font-size:12px;font-weight:600;color:var(--ink-2);background:#fafaf8;position:sticky;top:0;border-bottom:1px solid var(--line)}
+td.num,th.num{text-align:right;white-space:nowrap}
+.wrap{overflow:auto;max-height:540px;border:1px solid var(--line);border-radius:var(--r)}
+tr:hover td{background:#fafaf7}
+.badge{display:inline-block;padding:0 6px;border-radius:3px;font-size:11.5px;line-height:18px;background:#ededea;color:var(--ink-2);white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.err{background:var(--err-bg);color:var(--err)}
+.badge.info{background:var(--info-bg);color:var(--info)}
+.muted{color:var(--muted)}
+.err{color:var(--err)}
+.alert{border-radius:var(--r);padding:9px 12px;margin-bottom:12px;background:var(--info-bg);color:var(--info);border:1px solid #d6dffa}
+.alert.warn{background:var(--warn-bg);color:#6e4a06;border-color:#eedfb0}
+.alert.err{background:var(--err-bg);color:var(--err);border-color:#f0cbc5}
+.empty{text-align:center;color:var(--muted);padding:24px}
+.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px;color:var(--muted)}
+.placeholder{text-align:center;padding:36px 20px}
+.placeholder .ico{font-size:30px;margin-bottom:6px}
+.placeholder h3{margin:0 0 4px;font-size:15px;font-weight:600}
+.placeholder p{max-width:540px;margin:0 auto;color:var(--muted)}
+.chart{width:100%;height:auto;display:block}
+.rangebar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
+.rangebar button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.rangebar input{margin:0}
+.chart text{fill:#6b7280;font-size:11px}
+.statusrow{display:flex;gap:6px;flex-wrap:wrap}
+a{color:var(--accent-ink)}
+code{background:#ededea;padding:0 4px;border-radius:3px;font-size:12px}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-bottom:14px}
+.mod{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.mod-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mod-head strong{font-size:13px;font-weight:600}
+.mod-head .mp{font-size:11.5px;color:var(--muted)}
+.mod-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-top:1px solid var(--line-soft);padding-top:6px}
+.mod-row:first-of-type{border-top:0;padding-top:0}
+.mod-row span{color:var(--muted);font-size:12px}
+.mod-row b{font-weight:600;font-size:13px;text-align:right}
+.mod-foot{font-size:11.5px;color:var(--muted);margin-top:auto}
+.mod.off{opacity:.7}
+.sec-title{font-size:12px;font-weight:600;color:var(--ink-2);margin:6px 0 8px}
+/* startup-style overview */
+:root{--c-shopee:#ee4d2d;--c-tiktok:#0f9aa0;--c-wa:#128c4a;--c-ads:#6d4bd6;--c-fin:#b7791f;--c-live:#d6336c}
+.hero{border-radius:8px;padding:22px 24px;margin-bottom:14px;color:#fff;background:linear-gradient(120deg,#2d5be3 0%,#6d4bd6 52%,#d6336c 100%);position:relative;overflow:hidden}
+.hero h2{margin:0 0 4px;font-size:20px;font-weight:650;letter-spacing:-.01em}
+.hero p{margin:0;color:rgba(255,255,255,.85);font-size:13px}
+.hero .hero-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.hero .hero-meta span{background:rgba(255,255,255,.16);border-radius:999px;padding:3px 10px;font-size:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:14px}
+.tile{border-radius:8px;padding:14px 16px;color:#fff;min-height:96px;display:flex;flex-direction:column;justify-content:space-between}
+.tile .l{font-size:12px;opacity:.9}
+.tile .v{font-size:24px;font-weight:650;letter-spacing:-.02em;line-height:1.15;margin-top:6px}
+.tile .s{font-size:12px;opacity:.85;margin-top:4px}
+.tile.t1{background:#2d5be3}.tile.t2{background:#0f9aa0}.tile.t3{background:#6d4bd6}.tile.t4{background:#d6336c}
+.qa{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.qa button{background:var(--panel);color:var(--ink);border:1px solid var(--line);font-weight:550}
+.qa button:hover{border-color:var(--accent);color:var(--accent)}
+.chart-card{padding:16px 18px}
+.mod{border-top:3px solid var(--mod,#999)}
+.mod.ch-shopee{--mod:var(--c-shopee)}
+.mod.ch-tiktok{--mod:var(--c-tiktok)}
+.mod.ch-wa{--mod:var(--c-wa)}
+.mod.ch-ads{--mod:var(--c-ads)}
+.mod.ch-fin{--mod:var(--c-fin)}
+.mod.ch-live{--mod:var(--c-live)}
+.mod-head strong{color:var(--ink)}
+.mod-head .mp{display:inline-block;padding:1px 7px;border-radius:999px;color:#fff;background:var(--mod,#999);font-size:11px}
+</style></head>
+<body>
+
+<div id="loginWrap" class="login">
+  <div class="card">
+    <h1>Masuk ke Admin</h1>
+    <p>Pusat Integrasi · Shopee &amp; TikTok Shop</p>
+    <form id="loginForm">
+      <input id="email" type="text" placeholder="username atau email" autocomplete="username" required style="width:100%">
+      <input id="password" type="password" placeholder="password" autocomplete="current-password" required style="width:100%">
+      <button style="width:100%;margin-top:6px">Masuk</button>
+    </form>
+    <p id="loginMsg" class="muted" style="margin:10px 0 0"></p>
+  </div>
+</div>
+
+<div id="app" class="app hidden">
+  <aside class="side">
+    <div class="brand">Pusat Integrasi<small>Dashboard Admin</small></div>
+    <div class="grp">Dashboard</div>
+    <button class="nav" data-view="utama">Utama</button>
+    <button class="nav" data-view="omni">Penjualan Omnichannel</button>
+    <button class="nav" data-view="live-video">Live &amp; Video</button>
+    <button class="nav" data-view="affiliate">Affiliate</button>
+    <button class="nav" data-view="ads">Ads</button>
+    <div class="grp">Marketplace · Shopee</div>
+    <button class="nav" data-view="shopee-products">Produk</button>
+    <button class="nav" data-view="shopee-orders">Penjualan &amp; Order</button>
+    <button class="nav" data-view="shopee-live">Data Live</button>
+    <button class="nav" data-view="shopee-ads">Ads</button>
+    <button class="nav" data-view="shopee-kol">KOL &amp; Affiliate</button>
+    <div class="grp">Marketplace · TikTok Shop</div>
+    <button class="nav" data-view="tiktok-products">Produk</button>
+    <button class="nav" data-view="tiktok-orders">Penjualan &amp; Order</button>
+    <button class="nav" data-view="tiktok-live">Data Live</button>
+    <button class="nav" data-view="tiktok-live-hourly">Live per Jam</button>
+    <button class="nav" data-view="tiktok-ads">Ads</button>
+    <button class="nav" data-view="tiktok-kol">KOL &amp; Affiliate</button>
+    <button class="nav" data-view="tiktok-finance">Keuangan</button>
+    <div class="grp">Marketplace · WhatsApp Commerce</div>
+    <button class="nav" data-view="wa-orders">Penjualan &amp; Order</button>
+    <button class="nav" data-view="wa-chats">Chat</button>
+    <div class="grp">Sistem</div>
+    <button class="nav" data-view="sync-status">Status Sinkronisasi</button>
+    <button class="nav" data-view="settings">Pengaturan</button>
+    <button class="logout" id="logout">Keluar</button>
+  </aside>
+  <main>
+    <div class="top">
+      <div><h1 id="title"></h1><p id="subtitle"></p></div>
+      <div class="actions"><span id="storeChip" class="chip"></span><button id="pullBtn" class="ghost hidden">Tarik data</button></div>
+    </div>
+    <div id="rangeBar" class="rangebar hidden">
+      <span class="muted">Periode:</span>
+      <button class="ghost" data-range="today">Hari ini</button>
+      <button class="ghost" data-range="7">7 hari terakhir</button>
+      <button class="ghost" data-range="30">30 hari terakhir</button>
+      <button class="ghost" data-range="custom">Rentang tanggal</button>
+      <span id="customRange" class="hidden" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <input type="date" id="rFrom"> <span class="muted">s/d</span> <input type="date" id="rTo">
+        <button id="rApply">Terapkan</button></span>
+      <span id="rangeLabel" class="chip"></span>
+    </div>
+    <div id="alert" class="alert hidden"></div>
+    <div id="view"></div>
+  </main>
+</div>
+
+<script>
+const TOKEN_KEY = 'admin_session';
+const PAGE = 25;
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDate = (s) => (s ? new Date(s).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-');
+const fmtTime = (s) => (s ? new Date(s).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-');
+const fmtInt = (n) => (n === null || n === undefined || n === '' ? '-' : Number(n).toLocaleString('id-ID'));
+const fmtPct = (n) => (n === null || n === undefined ? '-' : (Number(n) * 100).toFixed(2) + '%');
+function fmtMoney(v, cur) {
+  if (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) return '-';
+  try { return new Intl.NumberFormat('id-ID', { style: 'currency', currency: cur || 'IDR', maximumFractionDigits: 0 }).format(Number(v)); }
+  catch { return `${cur || ''} ${Number(v).toLocaleString('id-ID')}`.trim(); }
+}
+function fmtCompact(v, cur) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return '-';
+  const pre = cur === 'IDR' || !cur ? 'Rp ' : `${cur} `;
+  return pre + new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 }).format(Number(v));
+}
+function badge(status) {
+  const s = String(status ?? '-');
+  const u = s.toUpperCase();
+  let cls = '';
+  if (/SELESAI|COMPLETED|DELIVERED|NORMAL|AKTIF|ACTIVE|SELLING|LIVE|PAID/.test(u)) cls = 'ok';
+  else if (/BATAL|CANCEL|REFUND|FAILED|DITOLAK|CLOSED|RETUR/.test(u)) cls = 'err';
+  else if (/UNPAID|BELUM|PENDING|PROCESS|SIAP|SHIP|KIRIM|READY/.test(u)) cls = 'warn';
+  return `<span class="badge ${cls}">${esc(s)}</span>`;
+}
+const notice = (msg, kind = '') => { const el = $('alert'); el.className = `alert ${kind}`; el.textContent = msg; el.classList.remove('hidden'); };
+const clearNotice = () => $('alert').classList.add('hidden');
+
+// Cache GET selama 45 detik: pindah tab tidak memanggil ulang data yang sama.
+const apiCache = new Map();
+const API_CACHE_MS = 15000;
+async function api(path, options = {}) {
+  const token = sessionStorage.getItem(TOKEN_KEY);
+  if (!token) throw new Error('Belum masuk');
+  const isGet = !options.method || options.method === 'GET';
+  const cacheKey = `${token}|${path}`;
+  if (isGet) {
+    const hit = apiCache.get(cacheKey);
+    if (hit && Date.now() - hit.at < API_CACHE_MS) return hit.body;
+  } else {
+    apiCache.clear();
+  }
+  const res = await fetch(path, { ...options, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, ...(options.headers || {}) } });
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 401 && path !== '/auth/login') { sessionStorage.removeItem(TOKEN_KEY); location.reload(); throw new Error('Sesi berakhir.'); }
+  if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+  if (isGet) apiCache.set(cacheKey, { at: Date.now(), body });
+  return body;
+}
+
+// ---------- login ----------
+$('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('loginMsg').textContent = 'Memeriksa…';
+  try {
+    const res = await fetch('/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: $('email').value.trim(), password: $('password').value }) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.token) throw new Error(body.error || 'Login gagal');
+    sessionStorage.setItem(TOKEN_KEY, body.token);
+    $('password').value = '';
+    showApp();
+  } catch (err) { $('loginMsg').textContent = err.message; $('loginMsg').className = 'err'; }
+});
+$('logout').addEventListener('click', async () => {
+  await fetch('/auth/logout', { method: 'POST', headers: { authorization: `Bearer ${sessionStorage.getItem(TOKEN_KEY)}` } });
+  sessionStorage.removeItem(TOKEN_KEY);
+  location.reload();
+});
+
+// ---------- state & navigasi ----------
+const state = { conns: [], view: 'utama', offset: 0, liveFilter: 'STORE', selectedLive: null, token: 0, range: { preset: 'today', from: null, to: null } };
+// Tampilan tanpa dimensi tanggal (stok, pengaturan, placeholder): filter periode disembunyikan
+const NO_RANGE = ['sync-status', 'shopee-products', 'tiktok-products', 'settings'];
+const wibToday = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+const addDays = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+function currentRange() {
+  const t = wibToday(), r = state.range;
+  if (r.preset === 'today') return { from: t, to: t };
+  if (r.preset === '7') return { from: addDays(t, -6), to: t };
+  if (r.preset === '30') return { from: addDays(t, -29), to: t };
+  const f = r.from || addDays(t, -29), to = r.to || t;
+  return f <= to ? { from: f, to } : { from: to, to: f };
+}
+const rangeQs = () => { const r = currentRange(); return `from=${r.from}&to=${r.to}`; };
+function renderRangeBar() {
+  document.querySelectorAll('[data-range]').forEach((b) => b.classList.toggle('on', b.dataset.range === state.range.preset));
+  $('customRange').classList.toggle('hidden', state.range.preset !== 'custom');
+  const r = currentRange();
+  $('rangeLabel').textContent = `${r.from} s/d ${r.to}`;
+}
+$('rangeBar').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-range]');
+  if (!b) return;
+  state.range.preset = b.dataset.range;
+  if (b.dataset.range === 'custom') { const r = currentRange(); $('rFrom').value = r.from; $('rTo').value = r.to; renderRangeBar(); return; }
+  renderRangeBar(); refresh();
+});
+$('rApply').addEventListener('click', () => {
+  const f = $('rFrom').value, t = $('rTo').value;
+  if (!f || !t) return notice('Isi tanggal awal dan tanggal akhir.', 'err');
+  state.range.from = f; state.range.to = t; renderRangeBar(); refresh();
+});
+
+const VIEWS = {
+  'utama': { title: 'Dashboard Utama', sub: 'Ringkasan omzet, pesanan, LIVE, dan affiliate lintas marketplace', render: viewUtama },
+  'omni': { title: 'Penjualan Omnichannel', sub: 'Semua marketplace dalam satu tampilan: pesanan, omzet, retur, iklan, dan live', render: viewOmniAll },
+  'live-video': { title: 'Live & Video', sub: 'Gabungan live dari semua marketplace', render: viewLiveAll },
+  'affiliate': { title: 'Affiliate', sub: 'Gabungan affiliate TikTok Shop dan Shopee', render: viewAffiliateAll },
+  'ads': { title: 'Ads', sub: 'Gabungan iklan TikTok Ads dan Shopee Ads', render: viewAdsAll },
+  'wa-orders': { mp: 'wacommerce', title: 'WhatsApp Commerce · Penjualan & Order', sub: 'Pesanan dari Wacommerce, tersimpan di database', pull: true, render: viewWaOrders },
+  'wa-chats': { mp: 'wacommerce', title: 'WhatsApp Commerce · Chat', sub: 'Percakapan dari Wacommerce, tersimpan di database', pull: true, render: viewWaChats },
+  'shopee-products': { mp: 'shopee', title: 'Shopee · Produk', sub: 'Katalog produk dan stok', pull: true, render: viewProducts },
+  'shopee-orders': { mp: 'shopee', title: 'Shopee · Penjualan & Order', sub: 'Pesanan yang sudah ditarik dari Shopee', pull: true, render: viewOrders },
+  'shopee-live': { mp: 'shopee', title: 'Shopee · Data Live', sub: 'Sesi live Shopee dari database: penjualan, pesanan, dan viewers per sesi dan per bulan', render: async (token) => { await viewShopeeLive(token); await appendShopeeLiveItems(token); } },
+  'shopee-ads': { mp: 'shopee', title: 'Shopee · Ads', sub: 'Laporan harian Shopee Ads (CPC), biaya, GMV, dan ROAS', render: async (token) => { await viewShopeeAds(token); await appendAdsHourly(token); } },
+  'shopee-kol': { mp: 'shopee', title: 'Shopee · KOL & Affiliate', sub: 'Performa affiliate Shopee dan konversi pesanan per affiliate', render: async (token) => { await viewShopeeAffiliate(token); await appendShopeeConversion(token); } },
+  'tiktok-products': { mp: 'tiktok', title: 'TikTok Shop · Produk', sub: 'Katalog produk dan stok', pull: true, render: viewProducts },
+  'tiktok-orders': { mp: 'tiktok', title: 'TikTok Shop · Penjualan & Order', sub: 'Pesanan yang sudah ditarik dari TikTok Shop', pull: true, render: viewOrders },
+  'tiktok-live': { mp: 'tiktok', title: 'TikTok Shop · Data Live', sub: 'Performa LIVE per hari dan per sesi', render: async (token) => { await viewLive(token); await appendVideoProducts(token); } },
+  'tiktok-ads': { mp: 'tiktok', title: 'TikTok Ads', sub: 'Biaya, tayang, klik, konversi, dan GMV dari iklan per akun dan per hari', render: viewTiktokAds },
+  'tiktok-live-hourly': { mp: 'tiktok', title: 'TikTok Shop · Live per Jam', sub: 'Performa live seluruh toko per jam, termasuk sesi affiliate', render: viewLiveHourly },
+  'tiktok-kol': { mp: 'tiktok', title: 'TikTok Shop · KOL & Affiliate', sub: 'Creator affiliate yang menghasilkan penjualan LIVE', render: async (token) => { await viewAffiliate(token); await appendAffiliateOrders(token); await appendCreatorOutreach(token); } },
+  'tiktok-finance': { mp: 'tiktok', title: 'TikTok Shop · Keuangan', sub: 'Settlement, penarikan, dan pesanan yang belum settle', render: viewTikTokFinance },
+  'sync-status': { title: 'Status Sinkronisasi', sub: 'Progres pengambilan data tiap marketplace, diperbarui otomatis', render: viewSyncStatus },
+  'settings': { title: 'Pengaturan', sub: 'Akun admin, koneksi toko, kunci, dan sistem konsumer', render: viewSettings },
+};
+
+function activeConn(mp) { return state.conns.find((c) => c.marketplace === mp && c.status === 'aktif') ?? null; }
+
+function go(view) {
+  state.view = view;
+  clearInterval(state.poll);
+  if (view === 'sync-status') state.poll = setInterval(() => { if (state.view === 'sync-status') refresh(); }, 15000);
+  state.offset = 0;
+  state.selectedLive = null;
+  document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('on', b.dataset.view === view));
+  const v = VIEWS[view];
+  $('title').textContent = v.title;
+  $('subtitle').textContent = v.sub || '';
+  const conn = v.mp ? activeConn(v.mp) : null;
+  $('storeChip').textContent = v.mp ? (conn ? `${conn.label || v.mp} · ${conn.shop_id || '-'}` : 'Belum ada toko aktif') : '';
+  $('pullBtn').classList.toggle('hidden', !(v.pull && conn));
+  $('rangeBar').classList.toggle('hidden', NO_RANGE.includes(view));
+  renderRangeBar();
+  clearNotice();
+  return refresh();
+}
+
+async function refresh() {
+  const token = ++state.token;
+  const v = VIEWS[state.view];
+  try { await v.render(token); }
+  catch (e) { if (token === state.token) $('view').innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+}
+
+document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', () => go(b.dataset.view)));
+
+// Delegasi aksi di dalam #view
+$('view').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'prev') { state.offset = Math.max(0, state.offset - PAGE); refresh(); }
+  if (act === 'next') { state.offset += PAGE; refresh(); }
+  if (act === 'detail') { state.selectedLive = b.dataset.live; refresh(); }
+  if (act === 'close-detail') { state.selectedLive = null; refresh(); }
+  if (act === 'pick-secret') { $('secretConnId').value = b.dataset.id; $('secretMsg').textContent = `Dipilih: ${b.dataset.name}`; }
+});
+$('view').addEventListener('change', (e) => {
+  if (e.target.dataset.filter === 'account') { state.liveFilter = e.target.value; state.offset = 0; state.selectedLive = null; refresh(); }
+});
+
+$('pullBtn').addEventListener('click', async () => {
+  const conn = activeConn(VIEWS[state.view].mp);
+  if (!conn) return;
+  const btn = $('pullBtn');
+  btn.disabled = true;
+  try {
+    const { data } = await api(`/admin/connections/${conn.id}/sync`, { method: 'POST' });
+    notice(data.message || 'Penarikan data dimulai.', '');
+  } catch (e) { notice(`Gagal menarik data: ${e.message}`, 'err'); }
+  finally { btn.disabled = false; }
+});
+
+// ---------- komponen tampilan ----------
+const kpi = (label, value, sub = '') => `<div class="kpi"><div class="l">${esc(label)}</div><div class="v">${value}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
+const kpis = (items) => `<div class="kpis">${items.join('')}</div>`;
+function pager(total) {
+  const page = Math.floor(state.offset / PAGE) + 1;
+  const pages = Math.max(1, Math.ceil(total / PAGE));
+  return `<div class="pager"><span>${fmtInt(total)} baris · halaman ${page} / ${pages}</span>
+    <button class="ghost" data-act="prev" ${state.offset === 0 ? 'disabled' : ''}>Sebelumnya</button>
+    <button class="ghost" data-act="next" ${state.offset + PAGE >= total ? 'disabled' : ''}>Berikutnya</button></div>`;
+}
+function table(headers, rows, empty = 'Belum ada data.') {
+  const head = headers.map((h) => `<th class="${h.num ? 'num' : ''}">${esc(h.t ?? h)}</th>`).join('');
+  return `<div class="wrap"><table><thead><tr>${head}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${headers.length}" class="empty">${esc(empty)}</td></tr>`}</tbody></table></div>`;
+}
+const td = (v, num = false) => `<td class="${num ? 'num' : ''}">${v}</td>`;
+function placeholder(title, text) {
+  return `<div class="card placeholder"><div class="ico">◌</div><h3>${esc(title)}</h3><p>${esc(text)}</p></div>`;
+}
+function needConn(mp) {
+  return `<div class="card placeholder"><div class="ico">⚠</div><h3>Belum ada toko ${mp === 'shopee' ? 'Shopee' : 'TikTok Shop'} yang aktif</h3><p>Hubungkan toko dari menu Pengaturan → Koneksi toko.</p></div>`;
+}
+
+// Bar chart SVG sederhana (tanpa library)
+function barChart(points, { height = 180, fmt = (v) => fmtInt(v) } = {}) {
+  if (!points.length) return '<div class="empty">Belum ada data.</div>';
+  const W = 720, H = height, pad = 26;
+  const max = Math.max(...points.map((p) => p.value), 1);
+  const bw = (W - pad * 2) / points.length;
+  const bars = points.map((p, i) => {
+    const h = (p.value / max) * (H - pad * 2);
+    const x = pad + i * bw + bw * 0.15;
+    const y = H - pad - h;
+    const every = Math.ceil(points.length / 8);
+    const label = i % every === 0 ? `<text x="${x + bw * 0.35}" y="${H - 8}" text-anchor="middle">${esc(p.label)}</text>` : '';
+    return `<rect x="${x}" y="${y}" width="${bw * 0.7}" height="${Math.max(h, 1)}" rx="3" fill="#17665e" opacity="${p.value ? 0.9 : 0.15}"><title>${esc(p.label)}: ${esc(fmt(p.value))}</title></rect>${label}`;
+  }).join('');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}<line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#dce3e7"/></svg>`;
+}
+
+async function viewAffiliate(token) {
+  const conn = activeConn('tiktok');
+  if (!conn) { $('view').innerHTML = needConn('tiktok'); return; }
+  const { data } = await api(`/admin/tiktok/affiliate/creators?connection_id=${conn.id}&${rangeQs()}`);
+  if (token !== state.token) return;
+  const cur = 'IDR';
+  const rows = data.creators.slice(0, 50).map((c, i) => `<tr>
+      ${td(i + 1, true)}
+      ${td(`<strong>${esc(c.creator_nick_name || c.creator_user_name || '-')}</strong><br><span class="muted">@${esc(c.creator_user_name || '-')}</span>`)}
+      ${td(fmtInt(c.sessions), true)}
+      ${td(fmtMoney(c.gmv, cur), true)}
+      ${td(fmtInt(c.items), true)}
+      ${td(fmtInt(c.customers), true)}
+      ${td(fmtInt(c.views), true)}
+      ${td(fmtDate(c.last_live))}</tr>`);
+  $('view').innerHTML = `
+    ${kpis([
+      kpi('Creator affiliate', fmtInt(data.creator_count), 'yang pernah LIVE'),
+      kpi('GMV LIVE affiliate', fmtCompact(data.totals.gmv, cur), fmtMoney(data.totals.gmv, cur)),
+      kpi('Sesi affiliate', fmtInt(data.totals.sessions)),
+      kpi('Item terjual affiliate', fmtInt(data.totals.items))])}
+    <div class="alert warn">Ringkasan ini berasal dari data sesi LIVE affiliate. Data menit dan produk per sesi untuk akun affiliate belum bisa ditarik: TikTok menolak endpoint tersebut untuk sesi ini.</div>
+    <div class="card"><div class="card-head"><h2>Top creator berdasarkan GMV LIVE</h2><span class="muted">50 teratas dari ${fmtInt(data.creator_count)}</span></div>
+      ${table([{ t: '#', num: true }, { t: 'Creator' }, { t: 'Sesi', num: true }, { t: 'GMV LIVE', num: true }, { t: 'Item', num: true }, { t: 'Pembeli', num: true }, { t: 'Views', num: true }, { t: 'LIVE terakhir' }], rows, 'Belum ada data affiliate.')}
+    </div>`;
+}
+
+// ---------- Ads & live per jam ----------
+const adsConnFor = (kind) => (kind === 'tiktok'
+  ? state.conns.find((x) => x.marketplace === 'tiktok_ads' && x.status === 'aktif')
+  : state.conns.find((x) => x.label === 'shopee_ads' && x.status === 'aktif')) ?? null;
+const noAdsConn = (name) => placeholder(`Belum ada koneksi ${name} yang aktif`, 'Hubungkan akun iklan di Pengaturan → Koneksi toko, lalu klik Otorisasi.');
+const ratio = (a, b, suffix = 'x') => (b ? (a / b).toFixed(2) + suffix : '-');
+
+async function viewTiktokAds(token) {
+  const conn = adsConnFor('tiktok');
+  if (!conn) { $('view').innerHTML = noAdsConn('TikTok Ads'); return; }
+  const res = await api(`/admin/ads/tiktok?connection_id=${conn.id}&${rangeQs()}`);
+  if (token !== state.token) return;
+  const d = res.data; const t = d.totals; const cur = d.currency || 'IDR';
+  const m = (v) => fmtMoney(v, cur);
+  const chart = barChart(d.daily.map((x) => ({ label: String(x.day).slice(5), value: x.spend })), { fmt: m });
+  const advRows = d.advertisers.map((a) => `<tr>
+      ${td(`<strong>${esc(a.name)}</strong><br><span class="muted">${esc(a.advertiser_id)}</span>`)}
+      ${td(a.campaigns === null ? '-' : fmtInt(a.campaigns), true)}
+      ${td(m(a.spend), true)}${td(fmtInt(a.impressions), true)}${td(fmtInt(a.clicks), true)}
+      ${td(a.impressions ? fmtPct(a.clicks / a.impressions) : '-', true)}
+      ${td(fmtInt(Math.round(a.conversions)), true)}
+      ${td(m(a.onsite_gmv), true)}${td(ratio(a.onsite_gmv, a.spend), true)}</tr>`);
+  const dayRows = d.daily.slice().reverse().map((x) => `<tr>
+      ${td(x.day)}${td(m(x.spend), true)}${td(fmtInt(x.impressions), true)}${td(fmtInt(x.clicks), true)}
+      ${td(fmtInt(Math.round(x.conversions)), true)}${td(m(x.onsite_gmv), true)}${td(ratio(x.onsite_gmv, x.spend), true)}</tr>`);
+  $('view').innerHTML = `
+    ${kpis([
+      kpi('Biaya iklan', fmtCompact(t.spend, cur), m(t.spend)),
+      kpi('GMV dari iklan', fmtCompact(t.onsite_gmv, cur), m(t.onsite_gmv)),
+      kpi('ROAS', ratio(t.onsite_gmv, t.spend), 'GMV ÷ biaya'),
+      kpi('Tayang', fmtInt(t.impressions), `klik ${fmtInt(t.clicks)} · CTR ${t.ctr ? fmtPct(t.ctr) : '-'}`),
+      kpi('CPC', t.cpc ? m(t.cpc) : '-'),
+      kpi('Konversi', fmtInt(Math.round(t.conversions)), t.cost_per_conversion ? `biaya/konversi ${m(t.cost_per_conversion)}` : ''),
+      kpi('Akun & kampanye', `${fmtInt(t.advertisers)} akun`, `${fmtInt(t.campaigns)} kampanye`)])}
+    <div class="card"><div class="card-head"><h2>Biaya harian</h2></div>${chart}</div>
+    <div class="card"><div class="card-head"><h2>Per akun iklan</h2></div>
+      ${table([{ t: 'Akun' }, { t: 'Kampanye', num: true }, { t: 'Biaya', num: true }, { t: 'Tayang', num: true }, { t: 'Klik', num: true }, { t: 'CTR', num: true }, { t: 'Konversi', num: true }, { t: 'GMV', num: true }, { t: 'ROAS', num: true }], advRows, 'Belum ada data. Tunggu sinkronisasi berikutnya.')}</div>
+    <div class="card"><div class="card-head"><h2>Harian</h2></div>
+      ${table([{ t: 'Tanggal' }, { t: 'Biaya', num: true }, { t: 'Tayang', num: true }, { t: 'Klik', num: true }, { t: 'Konversi', num: true }, { t: 'GMV', num: true }, { t: 'ROAS', num: true }], dayRows, 'Belum ada data.')}</div>`;
+}
+
+async function viewShopeeAds(token) {
+  const conn = adsConnFor('shopee');
+  if (!conn) { $('view').innerHTML = noAdsConn('Shopee Ads'); return; }
+  const [res, prodRes] = await Promise.all([
+    api(`/admin/ads/shopee?connection_id=${conn.id}&${rangeQs()}`),
+    api(`/admin/shopee-ads/products?connection_id=${conn.id}&${rangeQs()}`).catch(() => null),
+  ]);
+  if (token !== state.token) return;
+  const d = res.data; const t = d.totals; const cur = d.currency || 'IDR';
+  const m = (v) => fmtMoney(v, cur);
+  const pTotals = prodRes?.data?.totals;
+  const productRows = (prodRes?.data?.products ?? []).map((p) => `<tr>
+      ${td(`<strong>${esc(p.name ?? '-')}</strong><br><span class="muted" style="font-size:12px">${esc(p.campaign_id)} · ${esc(p.ad_type ?? '')}</span>`)}
+      ${td(fmtInt(p.days), true)}${td(m(p.expense), true)}${td(fmtInt(p.impression), true)}${td(fmtInt(p.clicks), true)}
+      ${td(p.ctr !== null ? fmtPct(p.ctr) : '-', true)}${td(p.cpc !== null ? m(p.cpc) : '-', true)}
+      ${td(fmtInt(p.direct_order), true)}${td(fmtInt(p.broad_order), true)}
+      ${td(m(p.broad_gmv), true)}${td(p.roas !== null ? p.roas.toFixed(2) + 'x' : '-', true)}</tr>`);
+  const chart = barChart(d.daily.map((x) => ({ label: String(x.day).slice(5), value: x.expense })), { fmt: m });
+  const rows = d.daily.slice().reverse().map((x) => `<tr>
+      ${td(x.day)}${td(m(x.expense), true)}${td(fmtInt(x.impression), true)}${td(fmtInt(x.clicks), true)}
+      ${td(x.impression ? fmtPct(x.clicks / x.impression) : '-', true)}
+      ${td(fmtInt(x.direct_order), true)}${td(fmtInt(x.broad_order), true)}
+      ${td(m(x.direct_gmv), true)}${td(m(x.broad_gmv), true)}
+      ${td(ratio(x.direct_gmv, x.expense), true)}${td(ratio(x.broad_gmv, x.expense), true)}
+      ${td(ratio(x.gmv, x.expense), true)}</tr>`);
+  $('view').innerHTML = `
+    ${kpis([
+      kpi('Biaya iklan', fmtCompact(t.expense, cur), m(t.expense)),
+      kpi('GMV dari iklan', fmtCompact(t.gmv, cur), `langsung ${m(t.direct_gmv)} · broad ${m(t.broad_gmv)}`),
+      kpi('ROAS', t.roas ? t.roas.toFixed(2) + 'x' : '-', 'GMV ÷ biaya'),
+      kpi('Pesanan dari iklan', fmtInt(t.orders), t.cost_per_order ? `biaya/pesanan ${m(t.cost_per_order)}` : ''),
+      kpi('Tayang', fmtInt(t.impression), `klik ${fmtInt(t.clicks)} · CTR ${t.ctr ? fmtPct(t.ctr) : '-'}`),
+      kpi('CPC', t.cpc ? m(t.cpc) : '-'),
+      kpi('Item terjual', fmtInt(t.items))])}
+    <div class="card"><div class="card-head"><h2>Biaya harian</h2></div>${chart}</div>
+    <div class="card"><div class="card-head"><h2>Per kampanye produk</h2></div>
+      ${pTotals ? `<p class="muted" style="margin:0 0 10px">Total ${fmtInt(prodRes.data.products.length)} kampanye · biaya ${m(pTotals.expense)} · GMV broad ${m(pTotals.broad_gmv)} · ROAS ${pTotals.roas ? pTotals.roas.toFixed(2) + 'x' : '-'}</p>` : ''}
+      ${table([{ t: 'Produk / kampanye' }, { t: 'Hari', num: true }, { t: 'Biaya', num: true }, { t: 'Tayang', num: true }, { t: 'Klik', num: true }, { t: 'CTR', num: true }, { t: 'CPC', num: true }, { t: 'Pesanan langsung', num: true }, { t: 'Pesanan broad', num: true }, { t: 'GMV broad', num: true }, { t: 'ROAS', num: true }], productRows, 'Belum ada data per produk. Tunggu sinkronisasi berikutnya.')}</div>
+    <div class="card"><div class="card-head"><h2>Harian</h2></div>
+      ${table([{ t: 'Tanggal' }, { t: 'Biaya', num: true }, { t: 'Tayang', num: true }, { t: 'Klik', num: true }, { t: 'CTR', num: true }, { t: 'Pesanan langsung', num: true }, { t: 'Pesanan broad', num: true }, { t: 'GMV langsung', num: true }, { t: 'GMV broad', num: true }, { t: 'ROAS langsung', num: true }, { t: 'ROAS broad', num: true }, { t: 'ROAS total', num: true }], rows, 'Belum ada data.')}</div>`;
+}
+
+
+// Ads Shopee per jam (semua kampanye manual dijumlahkan), untuk rentang yang dipilih
+async function appendAdsHourly(token) {
+  const conn = state.conns.find((c) => c.label === 'shopee_ads' && c.status === 'aktif') ?? null;
+  if (!conn) return;
+  let res;
+  try { res = await api(`/admin/shopee-ads/hourly?connection_id=${conn.id}&${rangeQs()}`); } catch (e) { return; }
+  if (token !== state.token) return;
+  const rows = res.data.rows;
+  const m = (v) => fmtMoney(v, 'IDR');
+  const body = rows.slice().reverse().map((x) => `<tr>${td(`${esc(x.date)} ${String(x.hour).padStart(2, '0')}:00`)}${td(m(x.expense), true)}${td(fmtInt(x.impression), true)}${td(fmtInt(x.clicks), true)}${td(x.impression ? fmtPct(x.clicks / x.impression) : '-', true)}${td(fmtInt(x.direct_order), true)}${td(fmtInt(x.broad_order), true)}${td(m(x.broad_gmv), true)}${td(x.roas !== null ? x.roas.toFixed(2) + 'x' : '-', true)}</tr>`);
+  $('view').innerHTML += `
+    <div class="card"><div class="card-head"><h2>Per jam (semua kampanye produk)</h2></div>
+      ${table([{ t: 'Waktu' }, { t: 'Biaya', num: true }, { t: 'Tayang', num: true }, { t: 'Klik', num: true }, { t: 'CTR', num: true }, { t: 'Pesanan langsung', num: true }, { t: 'Pesanan broad', num: true }, { t: 'GMV broad', num: true }, { t: 'ROAS', num: true }], body, 'Belum ada data per jam untuk rentang ini.')}</div>`;
+}
+
+// Produk yang paling sering tampil di sesi live Shopee, untuk rentang yang dipilih
+async function appendShopeeLiveItems(token) {
+  const live = state.conns.find((c) => c.label === 'shopee_live' && c.status === 'aktif') ?? null;
+  if (!live) return;
+  let res;
+  try { res = await api(`/admin/shopee-live/items?connection_id=${live.id}&${rangeQs()}`); } catch (e) { return; }
+  if (token !== state.token) return;
+  const d = res.data;
+  const m = (v) => fmtMoney(v, 'IDR');
+  const rows = d.products.map((p) => `<tr>${td(`<div style="display:flex;gap:10px;align-items:center">${p.image ? `<img src="${esc(p.image)}" alt="" style="width:36px;height:36px;object-fit:cover;border-radius:6px" onerror="this.style.display='none'">` : ''}<div><strong>${esc(p.name ?? '-')}</strong><br><span class="muted" style="font-size:12px">${esc(p.item_id)}</span></div></div>`)}${td(fmtInt(p.sessions), true)}${td(p.price === null ? '-' : m(p.price), true)}</tr>`);
+  $('view').innerHTML += `
+    <div class="card"><div class="card-head"><h2>Produk di sesi live</h2></div>
+      <p class="muted" style="margin:0 0 10px">${fmtInt(d.sessions_with_items)} dari ${fmtInt(d.sessions_in_range)} sesi dalam rentang ini sudah punya daftar produk. Sisanya masih diproses.</p>
+      ${table([{ t: 'Produk' }, { t: 'Muncul di sesi', num: true }, { t: 'Harga terakhir', num: true }], rows, 'Belum ada data produk untuk rentang ini.')}</div>`;
+}
+
+// Keuangan TikTok: settlement, penarikan, dan pesanan belum settle untuk rentang yang dipilih
+async function viewTikTokFinance(token) {
+  const conn = activeConn('tiktok');
+  if (!conn) { $('view').innerHTML = needConn('tiktok'); return; }
+  const res = await api(`/admin/tiktok/finance?connection_id=${conn.id}&${rangeQs()}`);
+  if (token !== state.token) return;
+  const d = res.data; const t = d.totals; const cur = d.currency || 'IDR';
+  const m = (v) => fmtMoney(v, cur);
+  const rows = d.statements.map((s) => `<tr>${td(fmtDate(s.payment_time * 1000))}${td(m(s.revenue), true)}${td(m(s.fee), true)}${td(m(s.adjustment), true)}${td(m(s.settlement), true)}${td(badge(s.status))}</tr>`);
+  $('view').innerHTML = `
+    ${kpis([
+      kpi('Settlement diterima', fmtCompact(t.settlement, cur), m(t.settlement)),
+      kpi('Penjualan (revenue)', fmtCompact(t.revenue, cur), m(t.revenue)),
+      kpi('Fee platform', fmtCompact(t.fee, cur), m(t.fee)),
+      kpi('Penarikan', fmtCompact(t.withdrawn, cur), `${fmtInt(t.withdrawals)} kali`),
+      kpi('Belum settle', fmtInt(t.unsettled_orders), `estimasi ${m(t.unsettled_settlement)}`),
+    ])}
+    <div class="card"><div class="card-head"><h2>Settlement per pembayaran</h2></div>
+      ${table([{ t: 'Waktu bayar' }, { t: 'Penjualan', num: true }, { t: 'Fee', num: true }, { t: 'Penyesuaian', num: true }, { t: 'Settlement', num: true }, { t: 'Status' }], rows, 'Belum ada settlement dalam rentang ini.')}</div>
+    <p class="muted">Pesanan belum settle dihitung dari seluruh data yang tersimpan, tidak mengikuti rentang tanggal.</p>`;
+}
+
+// Konversi affiliate Shopee (pesanan per affiliate) untuk rentang yang dipilih
+async function appendShopeeConversion(token) {
+  const conn = state.conns.find((c) => c.label === 'shopee_affiliate' && c.status === 'aktif') ?? null;
+  if (!conn) return;
+  let res;
+  try { res = await api(`/admin/shopee/affiliate-conversion?connection_id=${conn.id}&${rangeQs()}`); } catch (e) { return; }
+  if (token !== state.token) return;
+  const d = res.data; const t = d.totals;
+  const m = (v) => fmtMoney(v, 'IDR');
+  const aRows = d.affiliates.map((a) => `<tr>${td(`<strong>${esc(a.name ?? '-')}</strong><br><span class="muted" style="font-size:12px">@${esc(a.username ?? '-')}</span>`)}${td(a.followers === null ? '-' : fmtInt(a.followers), true)}${td(fmtInt(a.orders), true)}${td(fmtInt(a.completed), true)}${td(m(a.commission), true)}</tr>`);
+  const cRows = d.channels.map((c) => `<tr>${td(esc(c.channel))}${td(fmtInt(c.orders), true)}</tr>`);
+  $('view').innerHTML += `
+    ${kpis([
+      kpi('Pesanan affiliate', fmtInt(t.orders), `selesai ${fmtInt(t.completed)} · batal ${fmtInt(t.cancelled)}`),
+      kpi('Komisi brand', fmtCompact(t.commission, 'IDR'), m(t.commission)),
+      kpi('Affiliate aktif', fmtInt(t.affiliates)),
+    ])}
+    <div class="card"><div class="card-head"><h2>Affiliate teratas (konversi pesanan)</h2></div>
+      ${table([{ t: 'Affiliate' }, { t: 'Follower', num: true }, { t: 'Pesanan', num: true }, { t: 'Selesai', num: true }, { t: 'Komisi brand', num: true }], aRows, 'Belum ada konversi dalam rentang ini.')}</div>
+    <div class="card"><div class="card-head"><h2>Channel</h2></div>
+      ${table([{ t: 'Channel' }, { t: 'Pesanan', num: true }], cRows, 'Belum ada data.')}</div>`;
+}
+
+// Creator outreach TikTok: jumlah record outreach (tidak mengikuti rentang tanggal)
+async function appendCreatorOutreach(token) {
+  const conn = activeConn('tiktok');
+  if (!conn) return;
+  let res;
+  try { res = await api(`/admin/tiktok/creator-outreach?connection_id=${conn.id}`); } catch (e) { return; }
+  if (token !== state.token) return;
+  const d = res.data;
+  $('view').innerHTML += `
+    <div class="card"><div class="card-head"><h2>Creator outreach</h2></div>
+      ${kpis([kpi('Record outreach', fmtInt(d.total), 'seluruh data tersimpan')])}
+      ${d.total === 0 ? '<p class="muted" style="margin:10px 0 0">Belum ada record outreach dari creator untuk toko ini.</p>' : ''}</div>`;
+}
+
+// Pesanan affiliate TikTok untuk rentang yang dipilih, ditambahkan di bawah KOL & Affiliate
+async function appendAffiliateOrders(token) {
+  const conn = activeConn('tiktok');
+  if (!conn) return;
+  let res;
+  try { res = await api(`/admin/tiktok/affiliate-orders?connection_id=${conn.id}&${rangeQs()}`); } catch (e) { return; }
+  if (token !== state.token) return;
+  const d = res.data; const t = d.totals; const cur = t.currency || 'IDR';
+  const m = (v) => fmtMoney(v, cur);
+  const cRows = d.creators.map((c) => `<tr>${td(`<strong>@${esc(c.creator)}</strong>`)}${td(fmtInt(c.orders), true)}${td(m(c.gmv), true)}${td(m(c.commission), true)}</tr>`);
+  const pRows = d.products.map((p) => `<tr>${td(`<strong>${esc(p.name ?? '-')}</strong><br><span class="muted" style="font-size:12px">${esc(p.product_id)}</span>`)}${td(fmtInt(p.items), true)}${td(m(p.gmv), true)}${td(m(p.commission), true)}</tr>`);
+  $('view').innerHTML += `
+    ${kpis([
+      kpi('Pesanan affiliate', fmtInt(t.orders), `item ${fmtInt(t.items)}`),
+      kpi('GMV affiliate', fmtCompact(t.gmv, cur), m(t.gmv)),
+      kpi('Komisi creator', fmtCompact(t.commission, cur), m(t.commission)),
+    ])}
+    <div class="card"><div class="card-head"><h2>Creator teratas (pesanan affiliate)</h2></div>
+      ${table([{ t: 'Creator' }, { t: 'Pesanan', num: true }, { t: 'GMV', num: true }, { t: 'Komisi', num: true }], cRows, 'Belum ada pesanan affiliate dalam rentang ini.')}</div>
+    <div class="card"><div class="card-head"><h2>Produk teratas (pesanan affiliate)</h2></div>
+      ${table([{ t: 'Produk' }, { t: 'Item', num: true }, { t: 'GMV', num: true }, { t: 'Komisi', num: true }], pRows, 'Belum ada data.')}</div>`;
+}
+
+// Produk per video TikTok (40 video teratas, 28 hari), ditambahkan di bawah Data Live
+async function appendVideoProducts(token) {
+  const conn = activeConn('tiktok');
+  if (!conn) return;
+  let res;
+  try { res = await api(`/admin/tiktok/video-products?connection_id=${conn.id}`); } catch (e) { return; }
+  if (token !== state.token) return;
+  const d = res.data; const cur = 'USD';
+  const m = (v) => fmtMoney(v, cur);
+  const rows = d.products.map((p) => `<tr>
+      ${td(`<strong>${esc(p.name ?? '-')}</strong><br><span class="muted" style="font-size:12px">${esc(p.id)}</span>`)}
+      ${td(fmtInt(p.videos), true)}${td(m(p.gmv), true)}${td(fmtInt(p.customers), true)}${td(fmtInt(p.product_clicks), true)}</tr>`);
+  $('view').innerHTML += `
+    <div class="card"><div class="card-head"><h2>Produk per video TikTok</h2></div>
+      <p class="muted" style="margin:0 0 10px">Dari ${fmtInt(d.videos)} video teratas (28 hari). Rentang tanggal mengikuti data yang tersimpan, tidak mengikuti pilihan periode.</p>
+      ${table([{ t: 'Produk' }, { t: 'Video', num: true }, { t: 'GMV', num: true }, { t: 'Pembeli', num: true }, { t: 'Klik produk', num: true }], rows, 'Belum ada data. Tunggu sinkronisasi video per produk.')}</div>`;
+}
+
+async function viewLiveHourly(token) {
+  const conn = activeConn('tiktok');
+  if (!conn) { $('view').innerHTML = needConn('tiktok'); return; }
+  const res = await api(`/admin/tiktok/live/hourly?connection_id=${conn.id}&${rangeQs()}`);
+  if (token !== state.token) return;
+  const d = res.data; const t = d.totals; const cur = d.currency || 'IDR';
+  const m = (v) => fmtMoney(v, cur);
+  const chart = barChart(d.by_hour.map((h) => ({ label: String(h.hour).padStart(2, '0'), value: h.gmv })), { fmt: m });
+  const cols = (o, lbl) => `${td(lbl, false)}${td(m(o.gmv), true)}${td(m(o.live_attributed_gmv), true)}${td(m(o.video_attributed_gmv), true)}${td(m(o.product_card_attributed_gmv), true)}${td(fmtInt(o.orders_count), true)}${td(fmtInt(o.items_sold), true)}${td(o.orders_count ? m(o.avg_order_value) : '-', true)}${td(fmtInt(o.visitors), true)}${td(fmtInt(o.customers), true)}${td(fmtInt(o.unique_clicks), true)}${td(fmtInt(o.product_clicks), true)}${td(fmtInt(o.product_impressions), true)}${td(o.live_share === null ? '-' : fmtPct(o.live_share), true)}`;
+  const hourRows = d.by_hour.map((h) => `<tr>${cols(h, String(h.hour).padStart(2, '0') + ':00')}</tr>`);
+  const dayRows = d.by_day.slice().reverse().map((x) => `<tr>${cols(x, x.day)}</tr>`);
+  const headers = [{ t: 'Waktu' }, { t: 'GMV', num: true }, { t: 'GMV live', num: true }, { t: 'GMV video', num: true }, { t: 'GMV kartu produk', num: true }, { t: 'Pesanan', num: true }, { t: 'Item', num: true }, { t: 'Rata-rata pesanan', num: true }, { t: 'Pengunjung', num: true }, { t: 'Pembeli', num: true }, { t: 'Klik unik', num: true }, { t: 'Klik produk', num: true }, { t: 'Impresi produk', num: true }, { t: 'Porsi GMV live', num: true }];
+  $('view').innerHTML = `
+    ${kpis([
+      kpi('GMV toko (live & non-live)', fmtCompact(t.gmv, cur), m(t.gmv)),
+      kpi('GMV dari live', fmtCompact(t.live_attributed_gmv, cur), t.live_share === null ? '' : `${fmtPct(t.live_share)} dari GMV`),
+      kpi('Pesanan', fmtInt(t.orders_count), `item ${fmtInt(t.items_sold)}`),
+      kpi('Pengunjung', fmtInt(t.visitors), `pembeli ${fmtInt(t.customers)}`),
+    ])}
+    <div class="card"><div class="card-head"><h2>GMV per jam</h2></div>${chart}</div>
+    <div class="card"><div class="card-head"><h2>Per jam (akumulasi rentang)</h2></div>
+      ${table(headers, hourRows, 'Belum ada data. Tunggu sinkronisasi live per jam.')}</div>
+    <div class="card"><div class="card-head"><h2>Per hari</h2></div>
+      ${table([{ t: 'Tanggal' }, ...headers.slice(1)], dayRows, 'Belum ada data.')}</div>`;
+}
+
+// ---------- Dashboard gabungan semua marketplace ----------
+const sumBy = (arr, f) => arr.reduce((a, x) => a + (Number(f(x)) || 0), 0);
+const dailyIdr = (rows, key, cur) => rows.reduce((a, d) => a + (toIdr(d[key], cur, d.day) ?? 0), 0);
+
+async function viewOmniAll(token) {
+  const tt = activeConn('tiktok'), ta = adsConnFor('tiktok'), sa = adsConnFor('shopee');
+  const q = rangeQs();
+  const [ov, ret, ttAds, spAds, live] = await Promise.all([
+    api(`/admin/overview?${q}`),
+    tt ? api(`/admin/tiktok/returns/summary?connection_id=${tt.id}&${q}`) : null,
+    ta ? api(`/admin/ads/tiktok?connection_id=${ta.id}&${q}`) : null,
+    sa ? api(`/admin/ads/shopee?connection_id=${sa.id}&${q}`) : null,
+    tt ? api(`/admin/tiktok/live/hourly?connection_id=${tt.id}&${q}`) : null,
+    loadFx(),
+  ]);
+  if (token !== state.token) return;
+  const s = ovSummary(ov.data.rows);
+  const liveGmv = live ? dailyIdr(live.data.by_day, 'gmv', live.data.currency) : null;
+  const liveAttr = live ? dailyIdr(live.data.by_day, 'live_attributed_gmv', live.data.currency) : null;
+  const chan = (key) => {
+    const m = s.byMp[key] ?? { orders: 0, cancelled: 0, idr: 0 };
+    const r = { key, orders: m.orders, cancelled: m.cancelled, net: m.orders - m.cancelled, idr: m.idr, returns: null, adSpend: null, adGmv: null, live: null, liveAttr: null };
+    if (key === 'shopee') { r.adSpend = spAds?.data.totals.expense ?? null; r.adGmv = spAds?.data.totals.gmv ?? null; }
+    if (key === 'tiktok') {
+      r.returns = ret?.data.count ?? null;
+      r.adSpend = ttAds?.data.totals.spend ?? null; r.adGmv = ttAds?.data.totals.onsite_gmv ?? null;
+      r.live = liveGmv; r.liveAttr = liveAttr;
+    }
+    return r;
+  };
+  const rowsData = ['shopee', 'tiktok', 'wacommerce'].map(chan);
+  const totOmzet = s.total.idr;
+  const totNet = s.total.orders - s.total.cancelled;
+  const totSpend = sumBy(rowsData, (r) => r.adSpend);
+  const totAdGmv = sumBy(rowsData, (r) => r.adGmv);
+  const hasAds = rowsData.some((r) => r.adSpend !== null);
+  const chRows = rowsData.map((r) => `<tr>
+      ${td(`<strong>${esc(MP_LABEL[r.key])}</strong>`)}
+      ${td(fmtInt(r.net), true)}${td(fmtInt(r.cancelled), true)}
+      ${td(r.returns === null ? '-' : fmtInt(r.returns), true)}
+      ${td(fmtMoney(r.idr, 'IDR'), true)}
+      ${td(r.net ? fmtMoney(r.idr / r.net, 'IDR') : '-', true)}
+      ${td(totOmzet ? fmtPct(r.idr / totOmzet) : '-', true)}
+      ${td(r.adSpend === null ? '-' : fmtMoney(r.adSpend, 'IDR'), true)}
+      ${td(r.adSpend ? ratio(r.adGmv, r.adSpend) : '-', true)}
+      ${td(r.live === null ? '-' : fmtMoney(r.live, 'IDR'), true)}
+      ${td(r.liveAttr === null ? '-' : fmtMoney(r.liveAttr, 'IDR'), true)}</tr>`);
+  const dayMap = new Map();
+  for (const r of ov.data.rows) {
+    const idr = toIdr(r.revenue, r.cur, r.day) ?? 0;
+    const d = dayMap.get(r.day) ?? { day: r.day, shopee: 0, tiktok: 0, wacommerce: 0 };
+    d[r.mp] = (d[r.mp] ?? 0) + idr;
+    dayMap.set(r.day, d);
+  }
+  const dayRows = [...dayMap.values()].sort((a, b) => (a.day < b.day ? 1 : -1)).map((d) => `<tr>${td(esc(d.day))}${td(fmtMoney(d.shopee, 'IDR'), true)}${td(fmtMoney(d.tiktok, 'IDR'), true)}${td(fmtMoney(d.wacommerce, 'IDR'), true)}${td(fmtMoney(d.shopee + d.tiktok + d.wacommerce, 'IDR'), true)}</tr>`);
+  const notes = !fx.rates.length ? '<div class="alert warn">Kurs USD → IDR belum diisi. Order dalam US$ tidak dihitung ke omzet.</div>' : '';
+  $('view').innerHTML = `
+    ${notes}
+    ${kpis([
+      kpi('Omzet semua marketplace', fmtCompact(totOmzet, 'IDR'), fmtMoney(totOmzet, 'IDR')),
+      kpi('Pesanan bersih', fmtInt(totNet), `${fmtInt(s.total.cancelled)} dibatalkan`),
+      kpi('Rata-rata nilai order', totNet ? fmtMoney(totOmzet / totNet, 'IDR') : '-', 'omzet ÷ pesanan'),
+      kpi('Biaya iklan', hasAds ? fmtCompact(totSpend, 'IDR') : '-', hasAds ? `ROAS ${ratio(totAdGmv, totSpend)}` : 'belum ada akun iklan'),
+      kpi('Retur TikTok', fmtInt(rowsData[1].returns ?? 0), 'periode terpilih'),
+      kpi('GMV live TikTok', liveGmv === null ? '-' : fmtCompact(liveGmv, 'IDR'), liveGmv === null ? '' : `porsi live ${ratio(liveAttr, liveGmv, '')}`)])}
+    <div class="card"><div class="card-head"><h2>Performa per marketplace · periode terpilih</h2></div>
+      ${table([{ t: 'Marketplace' }, { t: 'Pesanan', num: true }, { t: 'Batal', num: true }, { t: 'Retur', num: true }, { t: 'Omzet', num: true }, { t: 'Rata-rata order', num: true }, { t: 'Porsi omzet', num: true }, { t: 'Biaya iklan', num: true }, { t: 'ROAS iklan', num: true }, { t: 'GMV live', num: true }, { t: 'GMV live (affiliate + toko)', num: true }], chRows, 'Belum ada order.')}
+      <div class="muted" style="margin-top:8px;font-size:12px">Retur dan GMV live hanya tersedia untuk TikTok Shop. Shopee Live belum terintegrasi.</div>
+    </div>
+    <div class="card"><div class="card-head"><h2>Omzet harian per marketplace</h2></div>
+      ${table([{ t: 'Tanggal' }, { t: 'Shopee', num: true }, { t: 'TikTok Shop', num: true }, { t: 'WhatsApp Commerce', num: true }, { t: 'Total', num: true }], dayRows, 'Belum ada order.')}
+    </div>`;
+}
+
+async function viewLiveAll(token) {
+  const tt = activeConn('tiktok');
+  if (!tt) { $('view').innerHTML = needConn('tiktok'); return; }
+  const q = rangeQs();
+  const [daily, hourly] = await Promise.all([
+    api(`/admin/tiktok/live/store-daily?connection_id=${tt.id}&${q}`),
+    api(`/admin/tiktok/live/hourly?connection_id=${tt.id}&${q}`),
+    loadFx(),
+  ]);
+  if (token !== state.token) return;
+  const days = daily.data.days.map((d) => ({ ...d, idr: toIdr(d.gmv, d.currency ?? 'USD', d.day) }));
+  const gmvIdr = sumBy(days, (d) => d.idr);
+  const items = sumBy(days, (d) => d.items), orders = sumBy(days, (d) => d.orders), sessions = daily.data.totals.sessions;
+  const hCur = hourly.data.currency || 'IDR';
+  const hGmv = dailyIdr(hourly.data.by_day, 'gmv', hCur);
+  const hAttr = dailyIdr(hourly.data.by_day, 'live_attributed_gmv', hCur);
+  const chart = barChart(days.map((d) => ({ label: String(d.day).slice(5), value: d.idr ?? 0 })), { fmt: (v) => fmtMoney(v, 'IDR') });
+  const hourChart = barChart(hourly.data.by_hour.map((h) => ({ label: String(h.hour).padStart(2, '0'), value: h.gmv })), { fmt: (v) => fmtMoney(v, hCur) });
+  const chRows = `
+    <tr>${td('<strong>TikTok Shop</strong>')}${td(fmtInt(sessions), true)}${td(fmtMoney(gmvIdr, 'IDR'), true)}${td(fmtInt(orders), true)}${td(fmtInt(items), true)}${td(fmtMoney(hAttr, 'IDR'), true)}${td(fmtMoney(hGmv, 'IDR'), true)}</tr>
+    <tr>${td('<strong>Shopee Live</strong>')}${td('-', true)}${td('-', true)}${td('-', true)}${td('-', true)}${td('-', true)}${td('-', true)}</tr>`;
+  const dayRows = days.slice().reverse().map((d) => `<tr>${td(d.day)}${td(fmtInt(d.sessions), true)}${td(fmtMoney(d.idr, 'IDR'), true)}${td(fmtInt(d.orders), true)}${td(fmtInt(d.items), true)}</tr>`);
+  $('view').innerHTML = `
+    ${kpis([
+      kpi('GMV live', fmtCompact(gmvIdr, 'IDR'), fmtMoney(gmvIdr, 'IDR')),
+      kpi('Sesi live', fmtInt(sessions), 'TikTok Shop'),
+      kpi('Pesanan dari live', fmtInt(orders), `item ${fmtInt(items)}`),
+      kpi('GMV toko (per jam)', fmtCompact(hGmv, 'IDR'), `dari live ${hGmv ? fmtPct(hAttr / hGmv) : '-'}`),
+    ])}
+    <div class="alert warn">Shopee Live belum terintegrasi. Angka live di sini hanya dari TikTok Shop.</div>
+    <div class="card"><div class="card-head"><h2>Per marketplace</h2></div>
+      ${table([{ t: 'Marketplace' }, { t: 'Sesi', num: true }, { t: 'GMV live', num: true }, { t: 'Pesanan', num: true }, { t: 'Item', num: true }, { t: 'GMV dari live (per jam)', num: true }, { t: 'GMV toko (per jam)', num: true }], [chRows], '')}</div>
+    <div class="card"><div class="card-head"><h2>GMV live harian</h2></div>${chart}</div>
+    <div class="card"><div class="card-head"><h2>GMV per jam (akumulasi)</h2></div>${hourChart}</div>
+    <div class="card"><div class="card-head"><h2>Harian</h2></div>
+      ${table([{ t: 'Tanggal' }, { t: 'Sesi', num: true }, { t: 'GMV live', num: true }, { t: 'Pesanan', num: true }, { t: 'Item', num: true }], dayRows, 'Belum ada data live.')}</div>`;
+}
+
+// Data Live Shopee: semua dari shopee_live_sessions (detail API + laporan penjualan)
+async function viewShopeeLive(token) {
+  const live = state.conns.find((c) => c.label === 'shopee_live' && c.status === 'aktif') ?? null;
+  if (!live) { $('view').innerHTML = placeholder('Koneksi Shopee Live belum aktif', 'Aktifkan koneksi Shopee Live di Pengaturan → Koneksi toko.'); return; }
+  const r = await api(`/admin/shopee-live/summary?connection_id=${live.id}&${rangeQs()}`);
+  if (token !== state.token) return;
+  const { totals: t, by_month: months, top, recent, watch } = r.data;
+  const money = (v) => fmtMoney(v, 'IDR');
+  const dur = (s) => (s === null || s === undefined ? '-' : `${Math.floor(s / 3600)}j ${Math.floor((s % 3600) / 60)}m`);
+  const when = (iso) => (iso ? new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-');
+  const sesRow = (s, i) => `<tr>${td(i !== undefined ? i + 1 : '', true)}${td(`<strong>${esc(s.title ?? '-')}</strong><br><span class="muted" style="font-size:12px">${esc(s.session_id)}</span>`)}${td(when(s.start_time))}${td(dur(s.duration_s))}${td(fmtInt(s.viewers), true)}${td(fmtInt(s.orders_placed), true)}${td(money(s.sales_placed), true)}${td(money(s.sales_confirmed), true)}</tr>`;
+  const monthChart = barChart(months.map((m) => ({ label: m.month, value: m.sales_placed })), { fmt: (v) => fmtCompact(v, 'IDR') });
+  const monthRows = months.slice().reverse().map((m) => `<tr>${td(esc(m.month))}${td(fmtInt(m.sessions), true)}${td(fmtInt(m.viewers), true)}${td(fmtInt(m.orders_placed), true)}${td(money(m.sales_placed), true)}${td(money(m.sales_confirmed), true)}</tr>`);
+  $('view').innerHTML = `
+    ${kpis([
+      kpi('Sesi live', fmtInt(t.sessions), `${fmtInt(t.with_sales)} punya data penjualan`),
+      kpi('Omzet dibuat', fmtCompact(t.sales_placed, 'IDR'), money(t.sales_placed)),
+      kpi('Omzet terkonfirmasi', fmtCompact(t.sales_confirmed, 'IDR'), money(t.sales_confirmed)),
+      kpi('Pesanan', fmtInt(t.orders_placed), `${fmtInt(t.orders_confirmed)} terkonfirmasi`),
+      kpi('Viewers', fmtInt(t.viewers), `${fmtInt(t.comments)} komentar`)])}
+    <div class="card"><div class="card-head"><h2>Omzet dibuat per bulan (WIB)</h2></div>${monthChart}</div>
+    <div class="card"><div class="card-head"><h2>Per bulan</h2></div>
+      ${table([{ t: 'Bulan' }, { t: 'Sesi', num: true }, { t: 'Viewers', num: true }, { t: 'Pesanan', num: true }, { t: 'Omzet dibuat', num: true }, { t: 'Omzet terkonfirmasi', num: true }], monthRows, 'Belum ada data.')}</div>
+    <div class="card"><div class="card-head"><h2>Top 15 sesi berdasarkan omzet</h2></div>
+      ${table([{ t: '#', num: true }, { t: 'Sesi' }, { t: 'Mulai (WIB)' }, { t: 'Durasi', num: true }, { t: 'Viewers', num: true }, { t: 'Pesanan', num: true }, { t: 'Omzet dibuat', num: true }, { t: 'Omzet terkonfirmasi', num: true }], top.map(sesRow), 'Belum ada data.')}</div>
+    <div class="card"><div class="card-head"><h2>30 sesi terbaru</h2></div>
+      ${table([{ t: '#', num: true }, { t: 'Sesi' }, { t: 'Mulai (WIB)' }, { t: 'Durasi', num: true }, { t: 'Viewers', num: true }, { t: 'Pesanan', num: true }, { t: 'Omzet dibuat', num: true }, { t: 'Omzet terkonfirmasi', num: true }], recent.map(sesRow), 'Belum ada data.')}</div>
+    <div class="card"><div class="card-head"><h2>Penarikan metrik</h2></div>
+      <p class="muted">${fmtInt(watch.pulled)} dari ${fmtInt(watch.total)} sesi sudah ditarik · ${fmtInt(watch.errors)} sesi dengan error</p></div>`;
+}
+
+async function viewAffiliateAll(token) {
+  const tt = activeConn('tiktok');
+  const sp = state.conns.find((c) => c.label === 'shopee_affiliate' && c.status === 'aktif') ?? null;
+  const [tc, sc, sess, apiTt, apiSp, contentSp, videoTt] = await Promise.all([
+    tt ? api(`/admin/tiktok/affiliate/creators?connection_id=${tt.id}&${rangeQs()}`) : null,
+    sp ? api(`/admin/shopee/affiliate?connection_id=${sp.id}`) : null,
+    tt ? api(`/admin/tiktok/live/sessions?connection_id=${tt.id}&account_type=AFFILIATE_ACCOUNTS&limit=100&offset=0&${rangeQs()}`) : null,
+    tt ? api(`/admin/affiliate/api-data?connection_id=${tt.id}`) : null,
+    sp ? api(`/admin/affiliate/api-data?connection_id=${sp.id}`) : null,
+    sp ? api(`/admin/affiliate/api-items?connection_id=${sp.id}&api=shopee.content_performance`) : null,
+    tt ? api(`/admin/affiliate/api-items?connection_id=${tt.id}&api=tt.shop_videos_performance`) : null,
+    loadFx(),
+  ]);
+  if (token !== state.token) return;
+  const T = tc?.data, S = sc?.data;
+  if (!T && !S) { $('view').innerHTML = placeholder('Belum ada affiliate yang aktif', 'Hubungkan TikTok Shop atau Shopee Affiliate di Pengaturan → Koneksi toko.'); return; }
+  const ttSales = T ? T.totals.gmv : 0, shSales = S ? S.totals.sales : 0;
+  const list = [
+    ...(T?.creators ?? []).map((c) => ({ ch: 'TikTok Shop', name: c.creator_nick_name || c.creator_user_name || '-', handle: c.creator_user_name, sales: c.gmv, orders: null, sessions: c.sessions, items: c.items, clicks: c.views, buyers: c.customers, commission: null })),
+    ...(S?.affiliates ?? []).map((a) => ({ ch: 'Shopee', name: a.affiliate_name ?? '-', handle: a.affiliate_username, sales: a.sales, orders: a.orders, sessions: null, items: a.items_sold, clicks: a.clicks, buyers: a.total_buyers, commission: a.est_commission })),
+  ].sort((x, y) => (y.sales ?? 0) - (x.sales ?? 0)).slice(0, 60);
+  const listRows = list.map((r, i) => `<tr>
+      ${td(i + 1, true)}${td(esc(r.ch))}
+      ${td(`<strong>${esc(r.name)}</strong><br><span class="muted">${r.handle ? '@' + esc(r.handle) : ''}</span>`)}
+      ${td(fmtMoney(r.sales, 'IDR'), true)}${td(fmtInt(r.orders), true)}${td(fmtInt(r.sessions), true)}
+      ${td(fmtInt(r.items), true)}${td(fmtInt(r.clicks), true)}${td(fmtInt(r.buyers), true)}
+      ${td(r.commission === null ? '-' : fmtMoney(r.commission, 'IDR'), true)}</tr>`);
+  const chRows = `
+    ${T ? `<tr>${td('<strong>TikTok Shop</strong>')}${td(fmtInt(T.creator_count), true)}${td(fmtMoney(ttSales, 'IDR'), true)}${td('-', true)}${td(fmtInt(T.totals.sessions), true)}${td(fmtInt(T.totals.items), true)}${td('-', true)}${td('-', true)}${td('-', true)}</tr>` : ''}
+    ${S ? `<tr>${td('<strong>Shopee</strong>')}${td(fmtInt(S.count), true)}${td(fmtMoney(shSales, 'IDR'), true)}${td(fmtInt(S.totals.orders), true)}${td('-', true)}${td(fmtInt(S.totals.items ?? 0), true)}${td(fmtInt(S.totals.clicks), true)}${td(fmtInt(S.totals.buyers ?? 0), true)}${td(fmtMoney(S.totals.commission, 'IDR'), true)}</tr>` : ''}`;
+  $('view').innerHTML = `
+    ${kpis([
+      kpi('Penjualan affiliate', fmtCompact(ttSales + shSales, 'IDR'), fmtMoney(ttSales + shSales, 'IDR')),
+      kpi('Affiliate aktif', fmtInt((T?.creator_count ?? 0) + (S?.count ?? 0)), `TikTok ${fmtInt(T?.creator_count ?? 0)} · Shopee ${fmtInt(S?.count ?? 0)}`),
+      kpi('Estimasi komisi Shopee', S ? fmtCompact(S.totals.commission, 'IDR') : '-', S ? fmtMoney(S.totals.commission, 'IDR') : ''),
+      kpi('Sesi LIVE affiliate', T ? fmtInt(T.totals.sessions) : '-', 'TikTok Shop'),
+    ])}
+    <div class="card"><div class="card-head"><h2>Per marketplace</h2><span class="muted">TikTok: periode terpilih · Shopee: 30 hari terakhir</span></div>
+      ${table([{ t: 'Marketplace' }, { t: 'Affiliate', num: true }, { t: 'Penjualan', num: true }, { t: 'Pesanan', num: true }, { t: 'Sesi LIVE', num: true }, { t: 'Item', num: true }, { t: 'Klik', num: true }, { t: 'Pembeli', num: true }, { t: 'Est. komisi', num: true }], [chRows], 'Belum ada data.')}</div>
+    <div class="card"><div class="card-head"><h2>Top affiliate (semua marketplace)</h2><span class="muted">urut penjualan · 60 teratas</span></div>
+      ${table([{ t: '#', num: true }, { t: 'Kanal' }, { t: 'Affiliate' }, { t: 'Penjualan', num: true }, { t: 'Pesanan', num: true }, { t: 'Sesi LIVE', num: true }, { t: 'Item', num: true }, { t: 'Klik / views', num: true }, { t: 'Pembeli', num: true }, { t: 'Est. komisi', num: true }], listRows, 'Belum ada data affiliate.')}</div>
+    ${affAppCards(tt, sp)}
+    ${affSessionsCard(sess?.data ?? [], tt)}
+    ${affItemsCard('Konten video affiliate Shopee', contentSp?.data)}
+    ${affItemsCard('Video toko TikTok (performa per video)', videoTt?.data)}
+    ${affApiCard([...(apiTt?.data ?? []).map((x) => ({ ...x, app: 'TikTok Shop' })), ...(apiSp?.data ?? []).map((x) => ({ ...x, app: 'Shopee Affiliate' }))])}`;
+}
+
+// Kartu daftar item dari endpoint affiliate; kolom diambil dari field yang tersedia
+function affItemsCard(title, data) {
+  if (!data) return '';
+  const items = data.items ?? [];
+  if (!items.length) return `<div class="card"><div class="card-head"><h2>${esc(title)}</h2></div><div class="empty">Belum ada data. Penarikan berjalan otomatis.</div></div>`;
+  const keys = Object.keys(items[0]).filter((k) => typeof items[0][k] !== 'object' || items[0][k] === null).slice(0, 10);
+  const head = keys.map((k) => ({ t: k.replace(/_/g, ' ') }));
+  const rows = items.slice(0, 200).map((it) => `<tr>${keys.map((k) => td(esc(it[k] ?? '-'))).join('')}</tr>`);
+  return `<div class="card"><div class="card-head"><h2>${esc(title)}</h2><span class="muted">${fmtInt(data.count)} record</span></div>
+    ${table(head, rows, 'Belum ada data.')}</div>`;
+}
+
+// Detail per aplikasi (status koneksi)
+function affAppCards(tt, sp) {
+  const card = (name, c) => {
+    if (!c) return `<div class="kpi"><div class="l">${esc(name)}</div><div class="v">-</div><div class="s">belum terhubung</div></div>`;
+    return `<div class="kpi"><div class="l">${esc(name)}</div><div class="v" style="font-size:16px">${esc(c.label || '-')}</div>
+      <div class="s">status ${badge(c.status)} · toko ${esc(c.shop_id || '-')}</div>
+      ${c.last_error ? `<div class="s" style="color:#b42318">${esc(c.last_error).slice(0, 180)}</div>` : ''}</div>`;
+  };
+  return `<div class="card"><div class="card-head"><h2>Detail per aplikasi</h2></div>
+    <div class="kpis">${card('TikTok Shop (affiliate creator)', tt)}${card('Shopee Affiliate (KOL & Affiliate)', sp)}</div></div>`;
+}
+
+// Sesi live affiliate TikTok (detail per sesi)
+function affSessionsCard(list, tt) {
+  if (!tt) return '';
+  const rows = list.map((x) => `<tr>
+      ${td(fmtDate(x.start_time))}
+      ${td(`<strong>${esc(x.creator_nick_name || x.creator_user_name || '-')}</strong><br><span class="muted">${esc(x.title || '')}</span>`)}
+      ${td(idrCell(x.live_gmv, x.currency, wibDay(x.start_time)), true)}
+      ${td(idrCell(x.live_attributed_gmv, x.currency, wibDay(x.start_time)), true)}
+      ${td(fmtInt(x.live_attributed_items_sold), true)}
+      ${td(fmtInt(x.attributed_customers), true)}
+      ${td(fmtInt(x.views), true)}${td(fmtInt(x.viewers), true)}
+      ${td(fmtInt(x.product_clicks), true)}${td(x.ctr === null || x.ctr === undefined ? '-' : fmtPct(x.ctr), true)}
+      ${td(fmtInt(x.likes), true)}${td(fmtInt(x.comments), true)}${td(fmtInt(x.shares), true)}
+      ${td(fmtInt(x.new_followers), true)}
+      ${td(x.avg_viewing_duration ? `${Math.round(x.avg_viewing_duration)} dtk` : '-', true)}</tr>`);
+  return `<div class="card"><div class="card-head"><h2>Sesi live affiliate (TikTok)</h2><span class="muted">100 terbaru dalam periode</span></div>
+    ${table([{ t: 'Mulai' }, { t: 'Creator & judul' }, { t: 'GMV live', num: true }, { t: 'GMV atribusi', num: true }, { t: 'Item atribusi', num: true }, { t: 'Pembeli atribusi', num: true }, { t: 'Views', num: true }, { t: 'Viewers', num: true }, { t: 'Klik produk', num: true }, { t: 'CTR', num: true }, { t: 'Like', num: true }, { t: 'Komentar', num: true }, { t: 'Share', num: true }, { t: 'Follower baru', num: true }, { t: 'Durasi nonton', num: true }], rows, 'Belum ada sesi affiliate dalam periode ini.')}</div>`;
+}
+
+// Data API affiliate yang sudah ditarik, per endpoint
+function affApiCard(items) {
+  const rows = items.map((x) => `<tr>
+      ${td(esc(x.app))}${td(`<code>${esc(x.api)}</code>`)}
+      ${td(fmtInt(x.pages), true)}${td(fmtInt(x.records), true)}
+      ${td(fmtDate(x.fetched_at))}
+      ${td(x.sample ? `<span class="muted" style="font-size:12px">${esc(JSON.stringify(x.sample)).slice(0, 220)}</span>` : '-')}</tr>`);
+  return `<div class="card"><div class="card-head"><h2>Data API affiliate yang sudah ditarik</h2><span class="muted">${fmtInt(items.length)} endpoint</span></div>
+    ${table([{ t: 'Aplikasi' }, { t: 'Endpoint' }, { t: 'Halaman', num: true }, { t: 'Record', num: true }, { t: 'Terakhir ditarik' }, { t: 'Contoh data' }], rows, 'Belum ada data. Penarikan berjalan otomatis per menit.')}</div>`;
+}
+
+async function viewAdsAll(token) {
+  const tt = adsConnFor('tiktok'), sp = adsConnFor('shopee'), q = rangeQs();
+  const [a, b] = await Promise.all([
+    tt ? api(`/admin/ads/tiktok?connection_id=${tt.id}&${q}`) : null,
+    sp ? api(`/admin/ads/shopee?connection_id=${sp.id}&${q}`) : null,
+  ]);
+  if (token !== state.token) return;
+  if (!a && !b) { $('view').innerHTML = placeholder('Belum ada akun iklan yang aktif', 'Hubungkan TikTok Ads atau Shopee Ads di Pengaturan → Koneksi toko.'); return; }
+  const ta = a?.data.totals, tb = b?.data.totals;
+  const spend = (ta?.spend ?? 0) + (tb?.expense ?? 0);
+  const gmv = (ta?.onsite_gmv ?? 0) + (tb?.gmv ?? 0);
+  const clicks = (ta?.clicks ?? 0) + (tb?.clicks ?? 0);
+  const imp = (ta?.impressions ?? 0) + (tb?.impression ?? 0);
+  const orders = (ta?.conversions ?? 0) + (tb?.orders ?? 0);
+  const dm = new Map();
+  for (const x of a?.data.daily ?? []) dm.set(x.day, { day: x.day, tSpend: x.spend, tGmv: x.onsite_gmv, sSpend: 0, sGmv: 0 });
+  for (const x of b?.data.daily ?? []) { const d = dm.get(x.day) ?? { day: x.day, tSpend: 0, tGmv: 0, sSpend: 0, sGmv: 0 }; d.sSpend = x.expense; d.sGmv = x.gmv; dm.set(x.day, d); }
+  const days = [...dm.values()].sort((x, y) => (x.day < y.day ? -1 : 1));
+  const chart = barChart(days.map((d) => ({ label: String(d.day).slice(5), value: d.tSpend + d.sSpend })), { fmt: (v) => fmtMoney(v, 'IDR') });
+  const chRow = (name, t, cur, spendV, gmvV, impV, clicksV, ordersV) => `<tr>
+      ${td(`<strong>${esc(name)}</strong>`)}${td(fmtMoney(spendV, cur), true)}${td(fmtInt(impV), true)}${td(fmtInt(clicksV), true)}
+      ${td(impV ? fmtPct(clicksV / impV) : '-', true)}${td(fmtInt(Math.round(ordersV)), true)}
+      ${td(fmtMoney(gmvV, cur), true)}${td(ratio(gmvV, spendV), true)}${td(clicksV ? fmtMoney(spendV / clicksV, cur) : '-', true)}</tr>`;
+  const chRows = [
+    ta ? chRow('TikTok Ads', ta, 'IDR', ta.spend, ta.onsite_gmv, ta.impressions, ta.clicks, ta.conversions) : '',
+    tb ? chRow('Shopee Ads', tb, 'IDR', tb.expense, tb.gmv, tb.impression, tb.clicks, tb.orders) : '',
+  ].join('');
+  const dayRows = days.slice().reverse().map((d) => `<tr>${td(d.day)}${td(fmtMoney(d.tSpend, 'IDR'), true)}${td(fmtMoney(d.sSpend, 'IDR'), true)}${td(fmtMoney(d.tSpend + d.sSpend, 'IDR'), true)}${td(fmtMoney(d.tGmv, 'IDR'), true)}${td(fmtMoney(d.sGmv, 'IDR'), true)}${td(ratio(d.tGmv + d.sGmv, d.tSpend + d.sSpend), true)}</tr>`);
+  $('view').innerHTML = `
+    ${kpis([
+      kpi('Total biaya iklan', fmtCompact(spend, 'IDR'), fmtMoney(spend, 'IDR')),
+      kpi('Total GMV dari iklan', fmtCompact(gmv, 'IDR'), fmtMoney(gmv, 'IDR')),
+      kpi('ROAS gabungan', ratio(gmv, spend), 'GMV ÷ biaya'),
+      kpi('Tayang', fmtInt(imp), `klik ${fmtInt(clicks)} · CTR ${imp ? fmtPct(clicks / imp) : '-'}`),
+      kpi('Pesanan / konversi', fmtInt(Math.round(orders)), spend && orders ? `biaya/pesanan ${fmtMoney(spend / orders, 'IDR')}` : ''),
+    ])}
+    <div class="card"><div class="card-head"><h2>Per kanal iklan</h2></div>
+      ${table([{ t: 'Kanal' }, { t: 'Biaya', num: true }, { t: 'Tayang', num: true }, { t: 'Klik', num: true }, { t: 'CTR', num: true }, { t: 'Pesanan / konversi', num: true }, { t: 'GMV', num: true }, { t: 'ROAS', num: true }, { t: 'CPC', num: true }], [chRows], 'Belum ada data.')}</div>
+    <div class="card"><div class="card-head"><h2>Biaya harian</h2></div>${chart}</div>
+    <div class="card"><div class="card-head"><h2>Harian per kanal</h2></div>
+      ${table([{ t: 'Tanggal' }, { t: 'Biaya TikTok', num: true }, { t: 'Biaya Shopee', num: true }, { t: 'Total biaya', num: true }, { t: 'GMV TikTok', num: true }, { t: 'GMV Shopee', num: true }, { t: 'ROAS gabungan', num: true }], dayRows, 'Belum ada data.')}</div>`;
+}
+
+// ---------- Produk ----------
+async function viewProducts(token) {
+  const mp = VIEWS[state.view].mp;
+  const conn = activeConn(mp);
+  if (!conn) { $('view').innerHTML = needConn(mp); return; }
+  const cid = `connection_id=${conn.id}`;
+  const [sum, list] = await Promise.all([
+    api(`/admin/${mp}/products/summary?${cid}`),
+    api(`/admin/${mp}/products?${cid}&limit=${PAGE}&offset=${state.offset}`),
+  ]);
+  if (token !== state.token) return;
+  const s = sum.data;
+  const statuses = Object.entries(s.by_status).sort((a, b) => b[1] - a[1]);
+  const rows = list.data.map((p) => `<tr>${td(esc(p.sku ?? '-'))}${td(esc(p.name ?? p.title ?? '-'))}${td(badge(p.status))}${td(fmtInt(p.stock), true)}${mp === 'tiktok' ? td(fmtMoney(p.price, p.currency), true) : ''}${td(fmtDate(p.update_time))}</tr>`);
+  const headers = mp === 'tiktok'
+    ? [{ t: 'SKU' }, { t: 'Nama produk' }, { t: 'Status' }, { t: 'Stok', num: true }, { t: 'Harga', num: true }, { t: 'Diperbarui' }]
+    : [{ t: 'SKU' }, { t: 'Nama produk' }, { t: 'Status' }, { t: 'Stok', num: true }, { t: 'Diperbarui' }];
+  $('view').innerHTML = `
+    ${kpis([kpi('Total produk', fmtInt(s.count)), kpi('Total stok', fmtInt(s.sum), 'jumlah unit semua SKU'), kpi('Status produk', statuses.length ? statuses.slice(0, 3).map(([k, n]) => `${esc(k)}: ${fmtInt(n)}`).join('<br>') : '-')])}
+    <div class="card"><div class="card-head"><h2>Daftar produk</h2></div>
+      ${table(headers, rows, 'Belum ada produk. Klik Tarik data.')}
+      ${pager(list.total)}</div>`;
+}
+
+// ---------- Penjualan & Order ----------
+async function viewOrders(token) {
+  const mp = VIEWS[state.view].mp;
+  const conn = activeConn(mp);
+  if (!conn) { $('view').innerHTML = needConn(mp); return; }
+  const cid = `connection_id=${conn.id}`;
+  const [sum, list] = await Promise.all([
+    api(`/admin/${mp}/orders/summary?${cid}&${rangeQs()}`),
+    api(`/admin/${mp}/orders?${cid}&limit=${PAGE}&offset=${state.offset}&${rangeQs()}`),
+  ]);
+  if (token !== state.token) return;
+  const s = sum.data;
+  const statusChips = Object.entries(s.by_status).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="badge">${esc(k)} · ${fmtInt(n)}</span>`).join(' ');
+  const rows = list.data.map((o) => {
+    const items = (o.items || []).map((it) => `${esc(it.name ?? it.product_name ?? 'item')} ×${it.qty ?? 1}`).join('<br>');
+    const orderNo = mp === 'shopee' ? o.order_sn : o.order_id;
+    const who = mp === 'shopee' ? o.buyer_username : '';
+    const channel = mp === 'tiktok' ? o.order_channel || '-' : '-';
+    return `<tr>${td(esc(orderNo))}${td(badge(o.status))}${mp === 'shopee' ? td(esc(who || '-')) : td(esc(channel))}${td(fmtDate(o.pay_time || o.create_time))}${td(items || '-')}${td(fmtMoney(o.total, o.currency), true)}${td(fmtDate(o.update_time))}</tr>`;
+  });
+  const headers = [{ t: 'No. pesanan' }, { t: 'Status' }, { t: mp === 'shopee' ? 'Pembeli' : 'Channel' }, { t: 'Dibayar' }, { t: 'Item' }, { t: 'Total', num: true }, { t: 'Diperbarui' }];
+  $('view').innerHTML = `
+    ${kpis([kpi('Total pesanan', fmtInt(s.count)), kpi('Omzet (total pesanan)', fmtCompact(s.sum, s.currency), fmtMoney(s.sum, s.currency)), kpi('Status', statusChips || '-')])}
+    <div class="card"><div class="card-head"><h2>Daftar pesanan</h2></div>
+      ${table(headers, rows, 'Belum ada pesanan. Klik Tarik data.')}
+      ${pager(list.total)}</div>`;
+}
+
+// ---------- Data Live (TikTok) ----------
+// ---------- kurs USD -> IDR ----------
+const fx = { rates: [] };
+const wibDay = (s) => (s ? new Date(Date.parse(s) + 7 * 3600 * 1000).toISOString().slice(0, 10) : null);
+async function loadFx() {
+  try {
+    const { data } = await api('/admin/fx-rates');
+    fx.rates = data.map((r) => ({ date: r.rate_date, rate: Number(r.usd_idr) })).sort((a, b) => (a.date < b.date ? -1 : 1));
+  } catch { fx.rates = []; }
+}
+// Kurs untuk tanggal tertentu: kurs terakhir yang berlaku pada/ sebelum tanggal itu; jika belum ada, kurs paling awal.
+function rateFor(day) {
+  if (!fx.rates.length || !day) return null;
+  let pick = null;
+  for (const r of fx.rates) { if (r.date <= day) pick = r; else break; }
+  return (pick ?? fx.rates[0]).rate;
+}
+// Konversi ke Rupiah. Null jika mata uang tidak didukung atau kurs belum diisi.
+function toIdr(amount, cur, day) {
+  if (amount === null || amount === undefined || Number.isNaN(Number(amount))) return null;
+  if (!cur || cur === 'IDR') return Number(amount);
+  if (cur === 'USD') { const r = rateFor(day); return r === null ? null : Number(amount) * r; }
+  return null;
+}
+// Tampilan Rupiah dengan nilai asli di bawahnya
+function idrCell(amount, cur, day) {
+  const idr = toIdr(amount, cur, day);
+  const orig = cur && cur !== 'IDR' ? `<div class="muted" style="font-size:12px">${esc(fmtMoney(amount, cur))}</div>` : '';
+  if (idr === null) return `${esc(fmtMoney(amount, cur))}<div class="muted" style="font-size:12px">kurs belum diisi</div>`;
+  return `${esc(fmtMoney(idr, 'IDR'))}${orig}`;
+}
+
+async function viewLive(token) {
+  const conn = activeConn('tiktok');
+  if (!conn) { $('view').innerHTML = needConn('tiktok'); return; }
+  const cid = `connection_id=${conn.id}`;
+  const acct = `&account_type=${state.liveFilter}`;
+  const [daily, sessions] = await Promise.all([
+    api(`/admin/tiktok/live/store-daily?${cid}&${rangeQs()}`),
+    api(`/admin/tiktok/live/sessions?${cid}${acct}&limit=${PAGE}&offset=${state.offset}&${rangeQs()}`),
+    loadFx(),
+  ]);
+  if (token !== state.token) return;
+  const days = daily.data.days.map((d) => ({ ...d, idr: toIdr(d.gmv, d.currency ?? 'USD', d.day) }));
+  const sumIdr = (arr) => arr.reduce((t, d) => t + (d.idr ?? 0), 0);
+  const missingRate = days.some((d) => d.idr === null);
+  const last30 = days;
+  const totals = { idr: sumIdr(days), items: days.reduce((t, d) => t + d.items, 0), orders: days.reduce((t, d) => t + d.orders, 0), sessions: daily.data.totals.sessions };
+  const m30 = { idr: sumIdr(last30), items: last30.reduce((t, d) => t + d.items, 0), sessions: last30.reduce((t, d) => t + d.sessions, 0) };
+  const chart = barChart(last30.map((d) => ({ label: String(d.day).slice(5), value: d.idr ?? 0 })), { fmt: (v) => fmtMoney(v, 'IDR') });
+  const filterSel = `<select data-filter="account">
+    <option value="STORE" ${state.liveFilter === 'STORE' ? 'selected' : ''}>Toko (resmi &amp; marketing)</option>
+    <option value="OFFICIAL_ACCOUNTS" ${state.liveFilter === 'OFFICIAL_ACCOUNTS' ? 'selected' : ''}>Akun resmi</option>
+    <option value="MARKETING_ACCOUNTS" ${state.liveFilter === 'MARKETING_ACCOUNTS' ? 'selected' : ''}>Marketing</option></select>`;
+  const rows = sessions.data.map((s) => `<tr>
+      ${td(fmtDate(s.start_time))}
+      ${td(`<strong>${esc(s.creator_nick_name || s.creator_user_name || '-')}</strong><br><span class="muted">${esc(s.title || '')}</span>`)}
+      ${td(badge(s.account_type.replace('_ACCOUNTS', '')))}
+      ${td(fmtInt(s.views), true)}
+      ${td(idrCell(s.live_attributed_gmv, s.currency, wibDay(s.start_time)), true)}
+      ${td(fmtInt(s.live_attributed_items_sold), true)}
+      ${td(fmtInt(s.attributed_customers), true)}
+      ${td(`<button class="ghost" data-act="detail" data-live="${esc(s.live_id)}">Detail</button>`)}
+    </tr>`);
+  const detail = state.selectedLive ? await liveDetail(state.selectedLive, conn.id, token) : '';
+  if (token !== state.token) return;
+  const rateNote = missingRate
+    ? `<div class="alert warn">Sebagian GMV masih dalam US$ karena kurs untuk tanggal tersebut belum diisi. Isi di Pengaturan → Kurs USD → IDR.</div>`
+    : (fx.rates.length ? '' : `<div class="alert warn">Kurs USD → IDR belum diisi. GMV toko masih ditampilkan dalam US$. Isi di Pengaturan → Kurs USD → IDR.</div>`);
+  $('view').innerHTML = `
+    ${rateNote}
+    ${kpis([
+      kpi('GMV LIVE toko', fmtCompact(totals.idr, 'IDR'), fmtMoney(totals.idr, 'IDR')),
+      kpi('GMV LIVE periode', fmtCompact(m30.idr, 'IDR'), fmtMoney(m30.idr, 'IDR')),
+      kpi('Item terjual LIVE', fmtInt(totals.items), `periode: ${fmtInt(m30.items)}`),
+      kpi('Sesi LIVE toko', fmtInt(totals.sessions), `periode: ${fmtInt(m30.sessions)}`)])}
+    <div class="two">
+      <div class="card"><div class="card-head"><h2>GMV LIVE harian toko (Rp) · periode terpilih</h2></div>${chart}</div>
+      <div class="card"><div class="card-head"><h2>Keterangan</h2></div>
+        <p class="muted" style="margin:0 0 8px">Halaman ini hanya menampilkan LIVE dari akun toko (resmi dan marketing). LIVE creator affiliate ada di tab <strong>KOL &amp; Affiliate</strong>.</p>
+        <p class="muted" style="margin:0 0 8px">GMV asli dari TikTok dalam US$, dikonversi ke Rupiah memakai kurs harian dari Pengaturan.</p>
+        <p class="muted" style="margin:0">Order LIVE terikat (akumulasi): <strong>${fmtInt(totals.orders)}</strong></p>
+      </div>
+    </div>
+    ${detail}
+    <div class="card"><div class="card-head"><h2>Sesi LIVE toko</h2>${filterSel}</div>
+      ${table([{ t: 'Mulai' }, { t: 'Creator / judul' }, { t: 'Akun' }, { t: 'Views', num: true }, { t: 'GMV LIVE', num: true }, { t: 'Item', num: true }, { t: 'Pembeli', num: true }, { t: '' }], rows, 'Belum ada sesi LIVE toko.')}
+      ${pager(sessions.total)}</div>`;
+}
+
+async function liveDetail(liveId, cid, token) {
+  const { data } = await api(`/admin/tiktok/live/session?live_id=${encodeURIComponent(liveId)}&connection_id=${cid}`);
+  if (token !== state.token) return '';
+  const pts = data.minutes.map((m) => ({ label: fmtTime(m.start_time), value: toIdr(m.gmv, 'USD', wibDay(m.start_time)) ?? 0 }));
+  const chart = pts.length ? barChart(pts, { fmt: (v) => fmtMoney(v, 'IDR') }) : `<div class="empty">Data per menit tidak tersedia untuk sesi ini.</div>`;
+  const prows = data.products.map((p) => `<tr>${td(esc(p.product_name || p.product_id))}${td(idrCell(p.direct_gmv, p.currency, null), true)}${td(fmtInt(p.items_sold), true)}${td(fmtInt(p.product_clicks), true)}${td(fmtPct(p.ctr), true)}</tr>`);
+  return `<div class="card">
+    <div class="card-head"><h2>Detail sesi · ${esc(liveId)}</h2><button class="ghost" data-act="close-detail">Tutup</button></div>
+    <div class="two">
+      <div><div class="muted" style="margin-bottom:6px">GMV per menit (Rp)</div>${chart}</div>
+      <div><div class="muted" style="margin-bottom:6px">Produk di sesi ini</div>${table([{ t: 'Produk' }, { t: 'GMV', num: true }, { t: 'Item', num: true }, { t: 'Klik', num: true }, { t: 'CTR', num: true }], prows, 'Tidak ada data produk.')}</div>
+    </div></div>`;
+}
+
+// ---------- KOL & Affiliate (TikTok) ----------
+
+// ---------- Pengaturan ----------
+function viewSettings() {
+  $('view').innerHTML = `
+  <div class="card"><div class="card-head"><h2>Akun admin</h2></div>
+    <form id="newUser" class="inline">
+      <input name="username" placeholder="username (min. 3 karakter)" autocomplete="off" required>
+      <input name="email" type="email" placeholder="email (opsional)" autocomplete="off">
+      <input name="password" type="password" placeholder="password (min. 8 karakter)" autocomplete="new-password" required>
+      <button>Tambah akun</button>
+    </form>
+    <p id="userMsg" class="muted"></p>
+    ${table(['Username', 'Email', 'Dibuat', 'Aksi'], [], 'Memuat…')}
+    <div id="userTable"></div></div>
+
+  <div class="card"><div class="card-head"><h2>Koneksi toko</h2></div>
+    <form id="newConn" class="inline">
+      <select name="marketplace"><option value="shopee">Shopee</option><option value="tiktok">TikTok Shop</option><option value="wacommerce">WhatsApp Commerce</option></select>
+      <select name="environment"><option value="sandbox">Sandbox</option><option value="production">Production</option></select>
+      <input name="label" placeholder="Label">
+      <input name="partner_id" placeholder="Partner ID">
+      <input name="app_key" placeholder="App Key (opsional)">
+      <button>Tambah koneksi</button>
+    </form>
+    <div id="connTable"></div>
+    <p id="connMsg" class="muted"></p></div>
+
+  <div class="two">
+  <div class="card"><div class="card-head"><h2>Partner Key</h2></div>
+    <p class="muted">Disimpan di Vault dan tidak pernah ditampilkan lagi.</p>
+    <form id="secretForm" class="inline">
+      <input id="secretConnId" name="id" placeholder="ID koneksi (klik Pilih di tabel)" size="30">
+      <input name="secret" type="password" placeholder="Partner Key / App Secret">
+      <input name="service_id" placeholder="Service ID (TikTok)">
+      <button>Simpan ke Vault</button>
+    </form>
+    <p id="secretMsg" class="muted"></p></div>
+
+  <div class="card"><div class="card-head"><h2>Push Key webhook Shopee</h2></div>
+    <p class="muted">URL webhook: <code>https://integrasi-pusat.vercel.app/webhooks/shopee</code></p>
+    <form id="pushKeyForm" class="inline">
+      <input name="secret" type="password" placeholder="Push Key" size="30" required>
+      <button>Simpan Push Key</button>
+    </form>
+    <p id="pushKeyMsg" class="muted"></p></div>
+  </div>
+
+  ${fxCardHtml()}
+  <div class="card"><div class="card-head"><h2>Sistem konsumer (kunci API)</h2></div>
+    <form id="newClient" class="inline">
+      <input name="name" placeholder="Nama sistem, mis. Dashboard KOL">
+      <input name="scopes" value="connections:read" placeholder="scopes, pisahkan dengan koma">
+      <button>Buat kunci API</button>
+    </form>
+    <p class="muted" style="margin:0 0 8px">Scope tersedia: <code>connections:read</code>, <code>overview:read</code>, <code>orders:read</code>, <code>products:read</code>, <code>live:read</code>, <code>affiliate:read</code>, <code>chats:read</code>, <code>returns:read</code>, <code>finance:read</code>, <code>fx:read</code>, <code>sync:read</code>. Pisahkan dengan koma.</p>
+    <p id="clientMsg" class="muted"></p>
+    ${table(['Nama', 'Scope', 'Dibuat', 'Status'], [], 'Memuat…')}
+    <div id="clientTable"></div></div>`;
+  bindSettings();
+  loadUsers(); loadConnections(); loadClients();
+  loadFxTable();
+}
+
+function bindSettings() {
+  $('newUser').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    try {
+      const { data } = await api('/admin/users', { method: 'POST', body: JSON.stringify(f) });
+      $('userMsg').textContent = `Akun "${data.username}" berhasil dibuat.`; $('userMsg').className = 'muted';
+      e.target.reset(); loadUsers();
+    } catch (err) { $('userMsg').textContent = err.message; $('userMsg').className = 'err'; }
+  });
+  $('newConn').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api('/admin/connections', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+      e.target.reset(); await loadAll(); loadConnections();
+    } catch (err) { $('connMsg').textContent = err.message; $('connMsg').className = 'err'; }
+  });
+  $('secretForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    try {
+      await api(`/admin/connections/${f.id.trim()}/secret`, { method: 'PUT', body: JSON.stringify({ secret: f.secret, service_id: f.service_id }) });
+      e.target.reset(); $('secretMsg').textContent = 'Tersimpan di Vault.'; $('secretMsg').className = 'muted';
+    } catch (err) { $('secretMsg').textContent = err.message; $('secretMsg').className = 'err'; }
+  });
+  $('pushKeyForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api('/admin/shopee/push-key', { method: 'PUT', body: JSON.stringify({ secret: Object.fromEntries(new FormData(e.target)).secret }) });
+      e.target.reset(); $('pushKeyMsg').textContent = 'Push Key tersimpan di Vault.'; $('pushKeyMsg').className = 'muted';
+    } catch (err) { $('pushKeyMsg').textContent = err.message; $('pushKeyMsg').className = 'err'; }
+  });
+  $('newClient').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    const scopes = f.scopes.split(',').map((s) => s.trim()).filter(Boolean);
+    try {
+      const { api_key } = await api('/admin/api-clients', { method: 'POST', body: JSON.stringify({ name: f.name, scopes }) });
+      $('clientMsg').textContent = `Kunci API (hanya ditampilkan sekali): ${api_key}`; $('clientMsg').className = 'muted';
+      e.target.reset(); loadClients();
+    } catch (err) { $('clientMsg').textContent = err.message; $('clientMsg').className = 'err'; }
+  });
+  bindFxForm();
+  if (location.search.includes('oauth_error')) { $('connMsg').textContent = 'Otorisasi gagal: ' + new URLSearchParams(location.search).get('oauth_error'); $('connMsg').className = 'err'; }
+  else if (location.search.includes('connected')) { $('connMsg').textContent = 'Toko berhasil terhubung.'; $('connMsg').className = 'muted'; }
+}
+
+async function loadAll() { const { data } = await api('/admin/connections'); state.conns = data; }
+
+async function loadConnections() {
+  try {
+    await loadAll();
+    const rows = state.conns.map((c) => `<tr>
+      ${td(esc(c.marketplace))}${td(esc(c.environment))}${td(esc(c.label ?? '-'))}${td(esc(c.partner_id ?? '-'))}${td(esc(c.shop_id ?? '-'))}
+      ${td(badge(c.status) + (c.last_error ? `<br><span class="err">${esc(c.last_error)}</span>` : ''))}
+      <td><button class="ghost" data-act="pick-secret" data-id="${esc(c.id)}" data-name="${esc(c.label || c.marketplace)}">Pilih</button>
+        ${c.marketplace === 'wacommerce' ? `<button class="ghost" data-wa-test="${esc(c.id)}">Tes koneksi</button>` : ''}
+        <button class="ghost" data-conn-auth="${esc(c.id)}">${c.status === 'aktif' ? 'Hubungkan ulang' : 'Hubungkan'}</button>
+        <button class="danger" data-conn-del="${esc(c.id)}" data-name="${esc(c.label || c.marketplace)}">Hapus</button></td></tr>`);
+    $('connTable').innerHTML = table(['Marketplace', 'Lingkungan', 'Label', 'Partner ID', 'Toko', 'Status', 'Aksi'], rows, 'Belum ada koneksi.');
+    $('connTable').querySelectorAll('[data-conn-auth]').forEach((b) => b.addEventListener('click', () => authorize(b.dataset.connAuth)));
+    $('connTable').querySelectorAll('[data-wa-test]').forEach((b) => b.addEventListener('click', () => waTest(b.dataset.waTest)));
+    $('connTable').querySelectorAll('[data-conn-del]').forEach((b) => b.addEventListener('click', () => removeConnection(b.dataset.connDel, b.dataset.name)));
+  } catch (e) { $('connMsg').textContent = e.message; $('connMsg').className = 'err'; }
+}
+
+async function authorize(id) {
+  try {
+    const { url } = await api(`/admin/connections/${id}/authorize`, { method: 'POST' });
+    $('connMsg').innerHTML = `Klik untuk menyetujui akses: <a href="${esc(url)}" target="_blank" rel="noopener">buka halaman otorisasi</a>. Setelah itu muat ulang halaman.`;
+    $('connMsg').className = 'muted';
+  } catch (e) { $('connMsg').textContent = e.message; $('connMsg').className = 'err'; }
+}
+
+async function removeConnection(id, name) {
+  if (!confirm(`Hapus koneksi "${name}"?\nPartner Key dan token di Vault juga akan dihapus. Tindakan ini tidak bisa dibatalkan.`)) return;
+  try {
+    await api(`/admin/connections/${id}`, { method: 'DELETE' });
+    $('connMsg').textContent = `Koneksi "${name}" dihapus.`; $('connMsg').className = 'muted';
+    loadConnections();
+  } catch (e) { $('connMsg').textContent = e.message; $('connMsg').className = 'err'; }
+}
+
+async function loadUsers() {
+  try {
+    const { data } = await api('/admin/users');
+    const rows = data.map((u) => `<tr>${td(esc(u.username))}${td(esc(u.email ?? '-'))}${td(fmtDate(u.created_at))}<td><button class="danger" data-user-del="${esc(u.id)}" data-name="${esc(u.username)}">Hapus</button></td></tr>`);
+    $('userTable').innerHTML = table(['Username', 'Email', 'Dibuat', 'Aksi'], rows, 'Belum ada akun.');
+    $('userTable').querySelectorAll('[data-user-del]').forEach((b) => b.addEventListener('click', () => removeUser(b.dataset.userDel, b.dataset.name)));
+  } catch (e) { $('userMsg').textContent = e.message; $('userMsg').className = 'err'; }
+}
+
+async function removeUser(id, username) {
+  if (!confirm(`Hapus akun admin "${username}"?\nAkun ini tidak akan bisa login lagi.`)) return;
+  try { await api(`/admin/users/${id}`, { method: 'DELETE' }); $('userMsg').textContent = `Akun "${username}" dihapus.`; $('userMsg').className = 'muted'; loadUsers(); }
+  catch (e) { $('userMsg').textContent = e.message; $('userMsg').className = 'err'; }
+}
+
+async function loadClients() {
+  try {
+    const { data } = await api('/admin/api-clients');
+    const rows = data.map((c) => `<tr>${td(esc(c.name))}${td(esc((c.scopes || []).join(', ')))}${td(fmtDate(c.created_at))}${td(badge(c.active ? 'aktif' : 'dicabut'))}</tr>`);
+    $('clientTable').innerHTML = table(['Nama', 'Scope', 'Dibuat', 'Status'], rows, 'Belum ada sistem konsumer.');
+  } catch (e) { $('clientMsg').textContent = e.message; $('clientMsg').className = 'err'; }
+}
+
+// ---------- Pengaturan: kurs USD -> IDR ----------
+function fxCardHtml() {
+  return `  <div class="card"><div class="card-head"><h2>Kurs USD → IDR</h2></div>
+    <p class="muted">GMV LIVE toko disimpan dalam US$ dari TikTok. Kurs di sini dipakai untuk menampilkannya dalam Rupiah. Kurs berlaku untuk tanggal yang diisi sampai ada kurs baru.</p>
+    <form id="fxForm" class="inline">
+      <input name="rate_date" type="date" required value="${new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10)}">
+      <input name="usd_idr" type="number" step="1" min="1" placeholder="Kurs, mis. 16500" required>
+      <input name="note" placeholder="Catatan (opsional)" size="24">
+      <button>Simpan kurs</button>
+    </form>
+    <p id="fxMsg" class="muted"></p>
+    <div id="fxTable"></div></div>
+
+`;
+}
+
+async function loadFxTable() {
+  try {
+    await loadFx();
+    const rows = [...fx.rates].reverse().map((r) => `<tr>${td(esc(r.date))}${td(fmtMoney(r.rate, 'IDR'), true)}</tr>`);
+    $('fxTable').innerHTML = table(['Tanggal', 'Kurs (1 USD)'], rows, 'Belum ada kurs. Isi di atas.');
+  } catch (e) { $('fxMsg').textContent = e.message; $('fxMsg').className = 'err'; }
+}
+
+function bindFxForm() {
+  $('fxForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    try {
+      await api('/admin/fx-rates', { method: 'PUT', body: JSON.stringify({ rate_date: f.rate_date, usd_idr: Number(f.usd_idr), note: f.note || null }) });
+      $('fxMsg').textContent = `Kurs ${f.rate_date} tersimpan.`; $('fxMsg').className = 'muted';
+      e.target.reset(); loadFxTable();
+    } catch (err) { $('fxMsg').textContent = err.message; $('fxMsg').className = 'err'; }
+  });
+}
+
+// ---------- ringkasan lintas marketplace ----------
+function ovSummary(rows) {
+  const byDay = new Map();
+  const byMp = {};
+  let missing = 0;
+  for (const r of rows) {
+    const idr = toIdr(r.revenue, r.cur, r.day);
+    if (idr === null) missing += 1;
+    const v = idr ?? 0;
+    const m = byMp[r.mp] ?? (byMp[r.mp] = { orders: 0, cancelled: 0, idr: 0, days: new Map() });
+    m.orders += r.orders;
+    m.cancelled += r.cancelled;
+    m.idr += v;
+    m.days.set(r.day, (m.days.get(r.day) ?? 0) + v);
+    byDay.set(r.day, (byDay.get(r.day) ?? 0) + v);
+  }
+  const days = [...byDay.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([day, idr]) => ({ day, idr }));
+  const total = Object.values(byMp).reduce((t, m) => ({ orders: t.orders + m.orders, cancelled: t.cancelled + m.cancelled, idr: t.idr + m.idr }), { orders: 0, cancelled: 0, idr: 0 });
+  return { days, byMp, missing, total };
+}
+
+const MP_LABEL = { shopee: 'Shopee', tiktok: 'TikTok Shop', wacommerce: 'WhatsApp Commerce' };
+
+async function viewUtama(token) {
+  const tk = activeConn('tiktok');
+  const [ov, live, aff] = await Promise.all([
+    api(`/admin/overview?${rangeQs()}`),
+    tk ? api(`/admin/tiktok/live/store-daily?connection_id=${tk.id}&${rangeQs()}`) : Promise.resolve(null),
+    tk ? api(`/admin/tiktok/affiliate/creators?connection_id=${tk.id}&${rangeQs()}`) : Promise.resolve(null),
+    loadFx(),
+  ]);
+  if (token !== state.token) return;
+  const s = ovSummary(ov.data.rows);
+  const net = s.total.orders - s.total.cancelled;
+  const liveIdr = live ? live.data.days.slice(-30).reduce((t, d) => t + (toIdr(d.gmv, d.currency ?? 'USD', d.day) ?? 0), 0) : 0;
+  const affIdr = aff ? aff.data.totals.gmv : 0;
+  const mpRows = Object.entries(s.byMp).map(([mp, m]) => `<tr>${td(MP_LABEL[mp] ?? mp)}${td(fmtInt(m.orders - m.cancelled), true)}${td(fmtInt(m.cancelled), true)}${td(fmtMoney(m.idr, 'IDR'), true)}${td(s.total.idr ? ((m.idr / s.total.idr) * 100).toFixed(1) + '%' : '-', true)}</tr>`);
+  const chart = barChart(s.days.map((d) => ({ label: String(d.day).slice(5), value: d.idr })), { fmt: (v) => fmtMoney(v, 'IDR') });
+  const notes = [];
+  if (!fx.rates.length) notes.push('Kurs USD → IDR belum diisi. Order dalam US$ tidak dihitung ke omzet. Isi di Pengaturan.');
+  else if (s.missing) notes.push(`${fmtInt(s.missing)} data omzet dalam US$ belum punya kurs dan tidak dihitung.`);
+  $('view').innerHTML = `
+    ${notes.length ? `<div class="alert warn">${esc(notes.join(' '))}</div>` : ''}
+    <div class="hero">
+      <h2>Ringkasan toko hari ini</h2>
+      <p>Omzet, pesanan, live, dan affiliate dari semua marketplace dalam satu tampilan.</p>
+      <div class="hero-meta"><span>${esc(state.range.preset === 'today' ? 'Hari ini' : `${currentRange().from} s/d ${currentRange().to}`)}</span><span>${state.conns.filter((c) => c.status === 'aktif').length} koneksi aktif</span></div>
+    </div>
+    <div class="qa">
+      <button onclick="go('omni')">Penjualan omnichannel</button>
+      <button onclick="go('shopee-live')">Live Shopee</button>
+      <button onclick="go('tiktok-kol')">KOL &amp; affiliate</button>
+      <button onclick="go('shopee-ads')">Ads Shopee</button>
+      <button onclick="go('tiktok-finance')">Keuangan TikTok</button>
+    </div>
+    <div class="tiles">
+      <div class="tile t1"><div><div class="l">Omzet periode</div><div class="v">${esc(fmtCompact(s.total.idr, 'IDR'))}</div></div><div class="s">${esc(fmtMoney(s.total.idr, 'IDR'))}</div></div>
+      <div class="tile t2"><div><div class="l">Pesanan periode</div><div class="v">${esc(fmtInt(net))}</div></div><div class="s">${esc(fmtInt(s.total.cancelled))} dibatalkan</div></div>
+      <div class="tile t3"><div><div class="l">GMV live toko</div><div class="v">${esc(fmtCompact(liveIdr, 'IDR'))}</div></div><div class="s">${tk ? 'sesi live toko' : 'TikTok belum terhubung'}</div></div>
+      <div class="tile t4"><div><div class="l">GMV affiliate</div><div class="v">${esc(fmtCompact(affIdr, 'IDR'))}</div></div><div class="s">${tk ? 'sesi live creator affiliate, semua waktu' : 'TikTok belum terhubung'}</div></div>
+    </div>
+    <div class="two">
+      <div class="card chart-card"><div class="card-head"><h2>Omzet harian (Rp) · periode terpilih</h2></div>${chart}</div>
+      <div class="card"><div class="card-head"><h2>Per marketplace</h2></div>
+        ${table([{ t: 'Marketplace' }, { t: 'Pesanan', num: true }, { t: 'Dibatalkan', num: true }, { t: 'Omzet', num: true }, { t: 'Kontribusi', num: true }], mpRows, 'Belum ada order dalam periode ini.')}
+        <p class="muted" style="margin:10px 0 0">Omzet = total order yang tidak dibatalkan, dalam Rupiah memakai kurs harian.</p>
+      </div>
+    </div>`;
+  await appendModuleOverview(token, s);
+}
+
+// Ringkasan semua modul di Dashboard Utama. Setiap angka berasal dari endpoint modulnya;
+// modul yang gagal dimuat ditampilkan sebagai "Data belum tersedia", tidak menghentikan yang lain.
+async function appendModuleOverview(token, s) {
+  const r = rangeQs();
+  const conn = (label) => state.conns.find((c) => c.label === label && c.status === 'aktif') ?? null;
+  const q = (label) => { const c = conn(label); return c ? `connection_id=${c.id}&${r}` : null; };
+  const get = (path) => (path ? api(path).catch(() => null) : Promise.resolve(null));
+  const [wa, sl, la, fin, ads, tads, tlive, cv] = await Promise.all([
+    get(q('whatsapp_shop') ? `/admin/wacommerce/orders/summary?${q('whatsapp_shop')}` : null),
+    get(q('shopee_live') ? `/admin/shopee-live/summary?${q('shopee_live')}` : null),
+    get(q('tiktok_shop') ? `/admin/tiktok/affiliate-orders?${q('tiktok_shop')}` : null),
+    get(q('tiktok_shop') ? `/admin/tiktok/finance?${q('tiktok_shop')}` : null),
+    get(q('shopee_ads') ? `/admin/ads/shopee?${q('shopee_ads')}` : null),
+    get(q('tiktok_ads') ? `/admin/ads/tiktok?${q('tiktok_ads')}` : null),
+    get(q('tiktok_shop') ? `/admin/tiktok/live/store-daily?${q('tiktok_shop')}` : null),
+    get(q('shopee_affiliate') ? `/admin/shopee/affiliate-conversion?${q('shopee_affiliate')}` : null),
+  ]);
+  const DASH = '–';
+  const sumOrNull = (...vals) => { const v = vals.filter((x) => x !== null && x !== undefined); return v.length ? v.reduce((t, x) => t + Number(x), 0) : null; };
+  const f = (v, kind) => (v === null || v === undefined ? DASH : kind === 'money' ? fmtCompact(v, 'IDR') : kind === 'roas' ? `${Number(v).toFixed(2)}x` : fmtInt(v));
+  const shp = s.byMp.shopee ?? null, tkt = s.byMp.tiktok ?? null;
+  const group = (title, sub, headers, rows) => {
+    const head = [{ t: 'Metrik' }, ...headers.map((h) => ({ t: h, num: true }))];
+    const body = rows.map((r) => `<tr>${td(esc(r[0]))}${r.slice(1).map((c) => td(esc(c), true)).join('')}</tr>`);
+    return `<div class="card"><div class="card-head"><h2>${esc(title)}</h2><span class="muted">${esc(sub)}</span></div>${table(head, body, 'Belum ada data.')}</div>`;
+  };
+  // Sales & Order: Shopee dan TikTok dari pesanan tersimpan, WhatsApp dari ringkasan pesanan
+  const sOrders = [shp ? shp.orders - shp.cancelled : null, tkt ? tkt.orders - tkt.cancelled : null, wa ? wa.data?.count ?? null : null];
+  const sRevenue = [shp ? shp.idr : null, tkt ? tkt.idr : null, wa ? wa.data?.sum ?? null : null];
+  const sCancel = [shp ? shp.cancelled : null, tkt ? tkt.cancelled : null, null];
+  const salesGroup = group('Sales & Order', 'Pesanan yang tidak dibatalkan', ['Shopee', 'TikTok', 'WhatsApp', 'Total'], [
+    ['Pesanan', f(sOrders[0]), f(sOrders[1]), f(sOrders[2]), f(sumOrNull(...sOrders))],
+    ['Omzet', f(sRevenue[0], 'money'), f(sRevenue[1], 'money'), f(sRevenue[2], 'money'), f(sumOrNull(...sRevenue), 'money')],
+    ['Dibatalkan', f(sCancel[0]), f(sCancel[1]), DASH, f(sumOrNull(...sCancel))],
+  ]);
+  // Ads: Shopee dan TikTok
+  const adsSpend = [ads?.data?.totals?.expense ?? null, tads?.data?.totals?.spend ?? null];
+  const adsGmv = [ads?.data?.totals?.gmv ?? null, tads?.data?.totals?.onsite_gmv ?? null];
+  const roas = (g, e) => (g !== null && e ? g / e : null);
+  const adsGroup = group('Ads', 'Biaya dan GMV iklan', ['Shopee', 'TikTok', 'Total'], [
+    ['Biaya', f(adsSpend[0], 'money'), f(adsSpend[1], 'money'), f(sumOrNull(...adsSpend), 'money')],
+    ['GMV', f(adsGmv[0], 'money'), f(adsGmv[1], 'money'), f(sumOrNull(...adsGmv), 'money')],
+    ['ROAS', f(roas(adsGmv[0], adsSpend[0]), 'roas'), f(roas(adsGmv[1], adsSpend[1]), 'roas'), f(roas(sumOrNull(...adsGmv), sumOrNull(...adsSpend)), 'roas')],
+  ]);
+  // Live & Video: sesi live Shopee dan GMV live TikTok
+  const liveGroup = group('Live & Video', 'Sesi live dan performa', ['Shopee', 'TikTok', 'Total'], [
+    ['Sesi live', f(sl?.data?.totals?.sessions ?? null), DASH, f(sl?.data?.totals?.sessions ?? null)],
+    ['Omzet live', f(sl?.data?.totals?.sales_placed ?? null, 'money'), f(tlive?.data?.totals?.gmv ?? null, 'money'), f(sumOrNull(sl?.data?.totals?.sales_placed ?? null, tlive?.data?.totals?.gmv ?? null), 'money')],
+    ['Viewers', f(sl?.data?.totals?.viewers ?? null), DASH, f(sl?.data?.totals?.viewers ?? null)],
+  ]);
+  // Affiliate: konversi Shopee dan pesanan affiliate TikTok
+  const affOrders = [cv?.data?.totals?.orders ?? null, la?.data?.totals?.orders ?? null];
+  const affComm = [cv?.data?.totals?.commission ?? null, la?.data?.totals?.commission ?? null];
+  const affGmv = [null, la?.data?.totals?.gmv ?? null];
+  const affGroup = group('Affiliate', 'Konversi dan komisi creator', ['Shopee', 'TikTok', 'Total'], [
+    ['Pesanan', f(affOrders[0]), f(affOrders[1]), f(sumOrNull(...affOrders))],
+    ['GMV', DASH, f(affGmv[1], 'money'), f(affGmv[1], 'money')],
+    ['Komisi', f(affComm[0], 'money'), f(affComm[1], 'money'), f(sumOrNull(...affComm), 'money')],
+  ]);
+  $('view').innerHTML += `<div class="sec-title">Ringkasan semua marketplace · periode terpilih</div><div class="two">${salesGroup}${adsGroup}${liveGroup}${affGroup}</div>`;
+}
+
+function placeholderFor(title, items) {
+  return `<div class="card"><div class="card-head"><h2>${esc(title)}</h2><span class="badge warn">Belum terhubung</span></div>
+    <p class="muted" style="margin:0 0 10px">Dashboard ini menunggu sumber data berikut:</p>
+    <ul style="margin:0;padding-left:18px">${items.map((i) => `<li style="margin:4px 0">${esc(i)}</li>`).join('')}</ul></div>`;
+}
+
+// ---------- WhatsApp Commerce (marketplace) ----------
+async function waCall(connectionId, path, params) {
+  return api('/admin/wacommerce/probe', { method: 'POST', body: JSON.stringify({ connection_id: connectionId, path, params }) });
+}
+function waCard(title, res) {
+  if (!res) return '';
+  const body = res.error ? `<div class="err">${esc(res.error)}</div>`
+    : `<pre style="white-space:pre-wrap;word-break:break-word;max-height:360px;overflow:auto;background:#f7f9fa;padding:10px;border-radius:8px;margin:0">${esc(typeof res.response === 'string' ? res.response : JSON.stringify(res.response, null, 2))}</pre>`;
+  return `<div class="card"><div class="card-head"><h2>${esc(title)}</h2><span class="badge ${res.ok ? 'ok' : 'err'}">${res.ok ? 'Berhasil' : 'Gagal'} · HTTP ${esc(res.status ?? '-')}</span></div>${body}</div>`;
+}
+async function waTest(connectionId) {
+  try {
+    const r = await waCall(connectionId, '/me');
+    const msg = r.error ? r.error : (r.ok ? 'Koneksi WhatsApp Commerce berhasil.' : `Gagal: HTTP ${r.status}`);
+    notice(msg, r.ok ? '' : 'err');
+    await loadConnections();
+  } catch (e) { notice(e.message, 'err'); }
+}
+// ---------- WhatsApp Commerce (dibaca dari database) ----------
+async function viewWaOrders(token) {
+  const conn = activeConn('wacommerce');
+  if (!conn) { $('view').innerHTML = placeholder('Belum ada koneksi WhatsApp Commerce yang aktif', 'Tambahkan koneksi di Pengaturan → Koneksi toko (pilih WhatsApp Commerce), isi Partner Key, lalu klik Tes koneksi.'); return; }
+  const cid = `connection_id=${conn.id}`;
+  const [sum, list] = await Promise.all([
+    api(`/admin/wacommerce/orders/summary?${cid}&${rangeQs()}`),
+    api(`/admin/wacommerce/orders?${cid}&limit=${PAGE}&offset=${state.offset}&${rangeQs()}`),
+  ]);
+  if (token !== state.token) return;
+  const s = sum.data;
+  const statusChips = Object.entries(s.by_status).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => `<span class="badge">${esc(k)} · ${fmtInt(n)}</span>`).join(' ');
+  const rows = list.data.map((o) => {
+    const items = (o.items || []).map((it) => `${esc(it.name ?? 'item')} ×${it.qty ?? 1}${it.sku ? ` <span class="muted">(${esc(it.sku)})</span>` : ''}`).join('<br>');
+    const ship = o.shipping_provider ? `${esc(o.shipping_provider)} ${esc(o.shipping_service ?? '')}<br><span class="muted">${esc(o.tracking_number ?? '')}</span>` : '-';
+    const pay = `${esc(o.payment_status ?? '-')}${o.payment_method ? `<br><span class="muted">${esc(o.payment_method)}</span>` : ''}`;
+    const src = `${esc(o.source_label ?? o.source ?? '-')}${o.campaign_name ? `<br><span class="muted">${esc(o.campaign_name)}</span>` : ''}`;
+    return `<tr>
+      ${td(`<strong>${esc(o.order_id)}</strong>${o.billing_type ? `<br><span class="muted">${esc(o.billing_type)}</span>` : ''}`)}
+      ${td(`${esc(o.customer_name ?? '-')}<br><span class="muted">${esc(o.customer_phone ?? '')}</span>`)}
+      ${td(badge(o.status))}
+      ${td(pay)}
+      ${td(items || '-')}
+      ${td(fmtMoney(o.subtotal, 'IDR'), true)}
+      ${td(fmtMoney(o.shipping_fee, 'IDR'), true)}
+      ${td(fmtMoney(o.discount, 'IDR'), true)}
+      ${td(fmtMoney(o.total, 'IDR'), true)}
+      ${td(ship)}
+      ${td(src)}
+      ${td(fmtDate(o.paid_at))}
+      ${td(fmtDate(o.fetched_at))}
+    </tr>`;
+  });
+  $('view').innerHTML = `
+    ${kpis([
+      kpi('Pesanan', fmtInt(s.count)),
+      kpi('Total pembayaran', fmtCompact(s.sum, 'IDR'), fmtMoney(s.sum, 'IDR')),
+      kpi('Status', statusChips || '-')])}
+    <div class="card"><div class="card-head"><h2>Pesanan WhatsApp Commerce</h2></div>
+      ${table([{ t: 'No. pesanan' }, { t: 'Pelanggan' }, { t: 'Status' }, { t: 'Pembayaran' }, { t: 'Item' }, { t: 'Subtotal', num: true }, { t: 'Ongkir', num: true }, { t: 'Diskon', num: true }, { t: 'Total', num: true }, { t: 'Pengiriman' }, { t: 'Sumber / kampanye' }, { t: 'Dibayar' }, { t: 'Diambil' }], rows, 'Belum ada pesanan. Klik Tarik data.')}
+      ${pager(list.total)}</div>`;
+}
+
+async function viewWaChats(token) {
+  const conn = activeConn('wacommerce');
+  if (!conn) { $('view').innerHTML = placeholder('Belum ada koneksi WhatsApp Commerce yang aktif', 'Tambahkan koneksi di Pengaturan → Koneksi toko, isi Partner Key, lalu klik Tes koneksi.'); return; }
+  const cid = `connection_id=${conn.id}`;
+  const [sum, list] = await Promise.all([
+    api(`/admin/wacommerce/chats/summary?${cid}&${rangeQs()}`),
+    api(`/admin/wacommerce/chats?${cid}&limit=${PAGE}&offset=${state.offset}&${rangeQs()}`),
+  ]);
+  if (token !== state.token) return;
+  const s = sum.data;
+  const rows = list.data.map((c) => `<tr>
+      ${td(`<strong>${esc(c.name ?? '-')}</strong>`)}
+      ${td(esc(c.wa_id))}
+      ${td(badge(c.status))}
+      ${td(fmtInt(c.msg_count), true)}
+      ${td(c.unread_count ? `<span class="badge warn">${fmtInt(c.unread_count)}</span>` : '0', true)}
+      ${td(fmtDate(c.updated_at))}
+    </tr>`);
+  $('view').innerHTML = `
+    ${kpis([
+      kpi('Chat', fmtInt(s.count)),
+      kpi('Perlu dibalas', fmtInt(s.needs_reply), 'status NEEDS_REPLY'),
+      kpi('Lead baru', fmtInt(s.lead_baru), 'status LEAD_BARU'),
+      kpi('Chat belum dibaca', fmtInt(s.unread_chats), 'chat dengan pesan baru')])}
+    <div class="card"><div class="card-head"><h2>Chat WhatsApp</h2></div>
+      ${table([{ t: 'Nama' }, { t: 'Nomor' }, { t: 'Status' }, { t: 'Pesan', num: true }, { t: 'Belum dibaca', num: true }, { t: 'Terakhir' }], rows, 'Belum ada chat. Klik Tarik data.')}
+      ${pager(list.total)}</div>`;
+}
+
+// ---------- status sinkronisasi (realtime) ----------
+async function viewSyncStatus(token) {
+  const { data } = await api('/admin/sync-status');
+  if (token !== state.token) return;
+  const at = (iso) => (iso ? fmtDate(iso) : '-');
+  const bar = (p) => `<div style="background:#e7eef0;border-radius:6px;height:8px;overflow:hidden;min-width:140px"><div style="width:${Math.max(0, Math.min(100, Number(p) || 0)).toFixed(1)}%;height:100%;background:var(--accent)"></div></div>`;
+  const pct = (x) => (x.total ? (x.pos / x.total) * 100 : 0);
+  const cards = data.connections.map((c) => {
+    const j = c.jobs;
+    const rows = [];
+    if (j.pesanan) rows.push(['Pesanan (history)', j.pesanan.sudah_terkini ? 'Terkini' : 'Mengisi history', `posisi ${at(j.pesanan.posisi)}`, `${bar(j.pesanan.progress)}<div class="muted" style="font-size:12px">${(Number(j.pesanan.progress) || 0).toFixed(1)}% sejak 1 Jan 2024</div>`, `diperbarui ${at(j.pesanan.updated_at)}`]);
+    if (j.produk) rows.push(['Produk', 'Otomatis tiap 5 menit', `${fmtInt(j.produk.jumlah)} produk`, '-', `terakhir ${at(j.produk.terakhir)}`]);
+    if (j.live_inkremental) rows.push(['LIVE (7 hari terakhir)', j.live_inkremental.error_count ? `${fmtInt(j.live_inkremental.error_count)} error` : 'OK', 'tiap 5 menit', '-', `terakhir ${at(j.live_inkremental.terakhir)}`]);
+    if (j.live_backfill) {
+      const m = j.live_backfill.minutes, p = j.live_backfill.products;
+      rows.push(['LIVE history · menit', m.done ? 'Selesai' : 'Berjalan', `${fmtInt(m.pos)} / ${fmtInt(m.total)} sesi`, `${bar(pct(m))}<div class="muted" style="font-size:12px">${pct(m).toFixed(1)}%</div>`, '-']);
+      rows.push(['LIVE history · produk', p.done ? 'Selesai' : 'Berjalan', `${fmtInt(p.pos)} / ${fmtInt(p.total)} sesi`, `${bar(pct(p))}<div class="muted" style="font-size:12px">${pct(p).toFixed(1)}%</div>`, '-']);
+    }
+    if (j.wa) rows.push(['Pesanan & chat', 'Otomatis tiap 15 menit', `${fmtInt(j.wa.orders)} pesanan · ${fmtInt(j.wa.chats)} chat`, '-', `terakhir ${at(j.wa.terakhir)}`]);
+    for (const cu of (j.custom ?? [])) {
+      const pr = cu.progress === null || cu.progress === undefined ? '-' : `${bar(cu.progress)}<div class="muted" style="font-size:12px">${Math.max(0, Math.min(100, Number(cu.progress))).toFixed(1)}%</div>`;
+      const st = cu.error ? `<span class="badge err">Error</span>` : (cu.status === 'OK' ? `<span class="badge ok">OK</span>` : cu.status === 'Error' ? `<span class="badge err">Error</span>` : `<span class="badge">${esc(cu.status)}</span>`);
+      rows.push([cu.title, st, cu.detail ?? '-', pr, cu.time ? `terakhir ${at(cu.time)}` : '-', cu.error]);
+    }
+    const counts = Object.entries(c.counts).map(([k, n]) => `<span class="chip">${esc(k.replace(/_/g, ' '))}: ${fmtInt(n)}</span>`).join(' ');
+    return `<div class="card">
+      <div class="card-head"><h2>${esc(c.label || c.marketplace)} · ${esc(c.marketplace)}</h2>${badge(c.status)}</div>
+      ${c.last_error ? `<div class="alert err">${esc(c.last_error)}</div>` : ''}
+      <p class="statusrow" style="margin:0 0 10px">${counts}</p>
+      ${table([{ t: 'Tugas' }, { t: 'Status' }, { t: 'Detail' }, { t: 'Progres' }, { t: 'Waktu' }], rows.map((r) => `<tr>${td(esc(r[0]))}${td(r[1] && String(r[1]).includes('<span') ? r[1] : esc(r[1]))}${td(esc(r[2]))}${td(r[3])}${td(esc(r[4]))}</tr>${r[5] ? `<tr><td colspan="5" class="err" style="font-size:12px">${esc(r[5])}</td></tr>` : ''}`), 'Belum ada tugas.')}
+    </div>`;
+  }).join('');
+  $('view').innerHTML = `<p class="muted" style="margin:0 0 12px">Diperbarui ${at(data.now)} · memuat ulang otomatis tiap 15 detik</p>${cards || placeholder('Belum ada koneksi', 'Tambahkan koneksi di Pengaturan → Koneksi toko.')}`;
+}
+
+// ---------- Shopee KOL & Affiliate ----------
+const ymdLabel = (s) => (s && s.length === 8 ? `${s.slice(6, 8)}/${s.slice(4, 6)}/${s.slice(0, 4)}` : '-');
+async function viewShopeeAffiliate(token) {
+  const conn = state.conns.find((c) => c.label === 'shopee_affiliate' && c.status === 'aktif');
+  if (!conn) { $('view').innerHTML = placeholder('Shopee Affiliate belum aktif', 'Hubungkan aplikasi KOL and Affiliate Scentplus di Pengaturan → Koneksi toko.'); return; }
+  const { data } = await api(`/admin/shopee/affiliate?connection_id=${conn.id}`);
+  if (token !== state.token) return;
+  const t = data.totals;
+  const rows = data.affiliates.map((a, i) => `<tr>
+      ${td(i + 1, true)}
+      ${td(`<strong>${esc(a.affiliate_name ?? '-')}</strong><br><span class="muted">@${esc(a.affiliate_username ?? '-')}</span>`)}
+      ${td(fmtMoney(a.sales, 'IDR'), true)}
+      ${td(fmtInt(a.orders), true)}
+      ${td(fmtInt(a.items_sold), true)}
+      ${td(fmtInt(a.clicks), true)}
+      ${td(fmtInt(a.total_buyers), true)}
+      ${td(fmtInt(a.new_buyers), true)}
+      ${td(fmtMoney(a.est_commission, 'IDR'), true)}
+      ${td(a.roi === null || a.roi === undefined ? '-' : `${Number(a.roi).toFixed(1)}x`, true)}
+    </tr>`);
+  $('view').innerHTML = `
+    ${kpis([
+      kpi('Penjualan affiliate', fmtCompact(t.sales, 'IDR'), fmtMoney(t.sales, 'IDR')),
+      kpi('Pesanan', fmtInt(t.orders)),
+      kpi('Klik', fmtInt(t.clicks)),
+      kpi('Estimasi komisi', fmtCompact(t.commission, 'IDR'), fmtMoney(t.commission, 'IDR')),
+      kpi('Affiliate aktif', fmtInt(data.count))])}
+    ${data.shop && !data.shop.error ? `<div class="card"><div class="card-head"><h2>Performa toko (30 hari, dari Shopee AMS)</h2><span class="muted">${esc(ymdLabel(data.shop.end_date))}</span></div>
+      <div class="kpis" style="margin:0">${kpi('Penjualan', fmtMoney(data.shop.sales, 'IDR'))}${kpi('Pesanan', fmtInt(data.shop.orders))}${kpi('Item terjual', fmtInt(data.shop.gross_item_sold))}${kpi('Klik', fmtInt(data.shop.clicks))}${kpi('Estimasi komisi', fmtMoney(data.shop.est_commission, 'IDR'))}${kpi('ROI', data.shop.roi ? `${Number(data.shop.roi).toFixed(1)}x` : '-')}${kpi('Pembeli baru', fmtInt(data.shop.new_buyers))}</div></div>` : ''}
+    <div class="card"><div class="card-head"><h2>Performa per affiliate</h2>
+      <span class="muted">30 hari sampai ${esc(ymdLabel(data.end_date))} · diperbarui ${esc(fmtDate(data.fetched_at))}</span></div>
+      ${table([{ t: '#', num: true }, { t: 'Affiliate' }, { t: 'Penjualan', num: true }, { t: 'Pesanan', num: true }, { t: 'Item', num: true }, { t: 'Klik', num: true }, { t: 'Pembeli', num: true }, { t: 'Pembeli baru', num: true }, { t: 'Est. komisi', num: true }, { t: 'ROI', num: true }], rows, 'Belum ada data. Tunggu sinkronisasi affiliate (tiap 1 jam).')}
+    </div>`;
+}
+
+// ---------- start ----------
+async function showApp() {
+  $('loginWrap').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  await loadAll().catch(() => {});
+  go(state.view);
+}
+(() => { if (sessionStorage.getItem(TOKEN_KEY)) showApp(); })();
+</script>
+</body></html>
