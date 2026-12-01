@@ -801,7 +801,7 @@ async function affiliateApiPull(conn: any): Promise<void> {
     };
     if (sh) {
       // Daftar affiliate, kampanye, produk kampanye open (berhalaman)
-      for (let page = 1; page <= 10; page++) tasks.push({ api: 'shopee.recommended_affiliates', itemKey: `p${page}`, run: async () => { const d = await call('/api/v2/ams/get_recommended_affiliate_list', { ...sp(), page_no: page, page_size: 50 }); return { d, stop: (d.affiliate_list ?? []).length < 50 }; } });
+      for (let page = 1; page <= 10; page++) tasks.push({ api: 'shopee.recommended_affiliates', itemKey: `d${todayDash()}:p${page}`, run: async () => { const d = await call('/api/v2/ams/get_recommended_affiliate_list', { ...sp(), page_no: page, page_size: 50 }); return { d, stop: (d.affiliate_list ?? []).length < 50 }; } });
       for (let page = 1; page <= 10; page++) tasks.push({ api: 'shopee.managed_affiliates', itemKey: `p${page}`, run: async () => { const d = await call('/api/v2/ams/get_managed_affiliate_list', { ...sp(), page_no: page, page_size: 50 }); return { d, stop: (d.affiliate_list ?? []).length < 50 }; } });
       for (let page = 1; page <= 10; page++) tasks.push({ api: 'shopee.targeted_campaigns', itemKey: `p${page}`, run: async () => { const d = await call('/api/v2/ams/get_targeted_campaign_list', { ...sp(), page_no: page, page_size: 50 }); return { d, stop: (d.campaign_list ?? []).length < 50 }; } });
       for (let page = 1; page <= 10; page++) tasks.push({ api: 'shopee.open_campaign_added_products', itemKey: `p${page}`, run: async () => { const d = await call('/api/v2/ams/get_open_campaign_added_product', { ...sp(), page_no: page, page_size: 50 }); return { d, stop: !d.has_more }; } });
@@ -810,10 +810,10 @@ async function affiliateApiPull(conn: any): Promise<void> {
       for (const [api, path] of [['shopee.product_performance', '/api/v2/ams/get_product_performance'], ['shopee.content_performance', '/api/v2/ams/get_content_performance'], ['shopee.campaign_key_metrics', '/api/v2/ams/get_campaign_key_metrics_performance'], ['shopee.open_campaign_performance', '/api/v2/ams/get_open_campaign_performance'], ['shopee.targeted_campaign_performance', '/api/v2/ams/get_targeted_campaign_performance']] as const) {
         for (let page = 1; page <= 10; page++) tasks.push({ api, itemKey: `p${page}`, run: async () => { const d = await call(path, { ...sp(), page_no: page, page_size: 20 }); return { d, stop: !d.has_more }; } });
       }
-      tasks.push({ api: 'shopee.validation_list', itemKey: 'all', run: async () => ({ d: await call('/api/v2/ams/get_validation_list', sp()) }) });
+      tasks.push({ api: 'shopee.validation_list', itemKey: `d${todayDash()}`, run: async () => ({ d: await call('/api/v2/ams/get_validation_list', sp()) }) });
       for (const m of [wibYmd(-1).slice(0, 6), wibYmd(-31).slice(0, 6)]) tasks.push({ api: 'shopee.validation_report', itemKey: m, run: async () => ({ d: await call('/api/v2/ams/get_validation_report', { validation_month: m }) }) });
       tasks.push({ api: 'shopee.auto_add_toggle', itemKey: 'all', run: async () => ({ d: await call('/api/v2/ams/get_auto_add_new_product_toggle_status', sp()) }) });
-      tasks.push({ api: 'shopee.shop_suggested_rate', itemKey: 'all', run: async () => ({ d: await call('/api/v2/ams/get_shop_suggested_rate', {}) }) });
+      tasks.push({ api: 'shopee.shop_suggested_rate', itemKey: `d${todayDash()}`, run: async () => ({ d: await call('/api/v2/ams/get_shop_suggested_rate', {}) }) });
       // Detail per kampanye targeted (dari daftar yang sudah tersimpan)
       for (const page of await affStored(conn.id, 'shopee.targeted_campaigns')) {
         for (const c of page.campaign_list ?? []) {
@@ -1228,7 +1228,7 @@ async function outreachSync(conn: any): Promise<void> {
   for (let i = 1; i <= 20; i++) {
     const d: any = await tiktokApi(conn, secret, token, '/affiliate_seller/202608/creator_outreach/records/query', {}, { page_index: i, page_size: 50 }, 'POST');
     const list: any[] = d?.data?.connect_list ?? [];
-    await affPullSave(conn.id, 'tt.creator_outreach', `p${i}`, { list, total: d?.data?.total ?? null });
+    await affPullSave(conn.id, 'tt.creator_outreach', `d${todayDash()}:p${i}`, { list, total: d?.data?.total ?? null });
     if (list.length < 50) break;
     await new Promise((r) => setTimeout(r, 800));
   }
@@ -1250,8 +1250,8 @@ async function outreachSummary(url: URL, h: Record<string, string>): Promise<Res
   const cid = url.searchParams.get('connection_id') ?? '';
   if (!/^[0-9a-f-]{36}$/.test(cid)) return json({ error: 'connection_id tidak valid' }, 400, h);
   try {
-    const { data, error } = await db.from('affiliate_api_data').select('item_key,payload')
-      .eq('connection_id', cid).eq('api', 'tt.creator_outreach').limit(200);
+    const { data: outRaw, error } = await apiRowsRaw(cid, 'tt.creator_outreach');
+    const data = latestDayOnly(outRaw ?? []);
     if (error) throw new Error(error.message);
     const records: any[] = [];
     let total: number | null = null;
@@ -1653,7 +1653,7 @@ async function shopeeAffOptimizationSync(conn: any): Promise<void> {
       await new Promise((r) => setTimeout(r, 800));
       const d: any = await shopeeGet(conn, partnerKey, token, '/api/v2/ams/get_optimization_suggestion_product', { rcmd_reason_filter: f, page_no: p, page_size: 20 });
       const list: any[] = d?.item_list ?? [];
-      await affPullSave(conn.id, 'shopee.optimization', `${f}_p${p}`, { filter: f, list, total: d?.total ?? null });
+      await affPullSave(conn.id, 'shopee.optimization', `d${todayDash()}:${f}_p${p}`, { filter: f, list, total: d?.total ?? null });
       if (!d?.has_more || !list.length) break;
     }
   }
@@ -1724,11 +1724,15 @@ async function tiktokAdsCampaignsSummary(url: URL, h: Record<string, string>): P
     }
     const byCamp = new Map<string, any>();
     const withData = new Set<string>();
+    const seenRow = new Set<string>();
     for (const r of rep.data ?? []) {
-      const advId = String(r.item_key).split(':')[0];
+      const advId = String(r.item_key).split(':').at(-2) ?? String(r.item_key);
       for (const row of (r.payload?.list ?? [])) {
         const campId = String(row.dimensions?.campaign_id ?? '');
         if (!campId) continue;
+        const dupKey = `${campId}|${String(row.dimensions?.stat_time_day ?? '').slice(0, 10)}`;
+        if (seenRow.has(dupKey)) continue; // baris yang sama bisa ada di tarikan lama dan backfill
+        seenRow.add(dupKey);
         const m = row.metrics ?? {};
         const cur = byCamp.get(campId) ?? { campaign_id: campId, advertiser_id: advId, name: nameById.get(campId)?.campaign_name ?? null, status: nameById.get(campId)?.operation_status ?? null, spend: 0, impressions: 0, clicks: 0, conversion: 0, gmv: 0, days: 0 };
         cur.spend += Number(m.spend ?? 0) || 0;
@@ -1886,7 +1890,7 @@ async function shopeeAmsSummary(url: URL, h: Record<string, string>): Promise<Re
     const days = await amsDaysInRange(cid, rg.lo, rg.hi);
     const agg = amsAggregate(days);
     const [valRows, rateRows, affRows] = await Promise.all([
-      amsRows(cid, 'shopee.validation_list'), amsRows(cid, 'shopee.shop_suggested_rate'), amsRows(cid, 'shopee.recommended_affiliates'),
+      amsRows(cid, 'shopee.validation_list').then(latestDayOnly), amsRows(cid, 'shopee.shop_suggested_rate').then(latestDayOnly), amsRows(cid, 'shopee.recommended_affiliates').then(latestDayOnly),
     ]);
     const vlist: any[] = valRows[0]?.payload?.validation_list ?? [];
     const valP = {
@@ -2214,11 +2218,7 @@ async function ttKolCreatorDetail(url: URL, h: Record<string, string>): Promise<
     const lives = (await ttKolLives(cid, rg)).filter((r) => String(r.creator_open_id) === oid);
     const daily = new Map<string, { day: string; gmv: number; lives: number }>();
     for (const r of lives) { const d = daily.get(r.day) ?? { day: r.day, gmv: 0, lives: 0 }; d.gmv += amsN(r.live_attributed_gmv); d.lives += 1; daily.set(r.day, d); }
-    const videos: any[] = [];
-    for (const r of await amsRows(cid, 'tt.shop_videos_performance')) for (const v of (r.payload?.videos ?? [])) {
-      if (String(v.creator?.open_id ?? '') !== oid) continue;
-      videos.push({ id: String(v.id ?? ''), title: v.title ?? null, gmv: amsN(v.gmv?.amount), currency: v.gmv?.currency ?? 'IDR', views: amsN(v.views), likes: amsN(v.likes), shares: amsN(v.shares), items_sold: amsN(v.items_sold), product_clicks: amsN(v.product_clicks), thumbnail: null });
-    }
+    const videos: any[] = (await ttVideoAgg(cid, rg.lo, rg.hi, oid)).map((v) => ({ id: v.id, title: v.title, gmv: v.gmv, currency: v.currency, views: v.views, likes: v.likes, shares: v.shares, items_sold: v.items_sold, product_clicks: v.product_clicks, thumbnail: null }));
     const profile = lives[0] ? { creator_open_id: oid, username: lives[0].creator_user_name ?? null, nick_name: lives[0].creator_nick_name ?? null } : (videos.length ? { creator_open_id: oid, username: null, nick_name: null } : null);
     return json({ data: {
       range: rg, profile,
@@ -2226,7 +2226,7 @@ async function ttKolCreatorDetail(url: URL, h: Record<string, string>): Promise<
       trend: [...daily.values()].sort((a, b) => (a.day < b.day ? -1 : 1)),
       lives: lives.sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 50).map((r) => ({ live_id: r.live_id, day: r.day, gmv: amsN(r.live_attributed_gmv), items: amsN(r.live_attributed_items_sold), customers: amsN(r.attributed_customers), views: amsN(r.views), currency: r.currency })),
       videos: videos.sort((a, b) => b.gmv - a.gmv).slice(0, 50),
-      snapshot_videos: true,
+      snapshot_videos: false,
     } }, 200, h);
   } catch (e) {
     return json({ error: `Gagal membaca detail creator: ${(e as Error).message}` }, 500, h);
@@ -2294,15 +2294,11 @@ async function ttKolChannels(url: URL, h: Record<string, string>): Promise<Respo
   if (!/^[0-9a-f-]{36}$/.test(cid) || !rg) return json({ error: 'parameter tidak valid' }, 400, h);
   try {
     const lives = await ttKolLives(cid, rg);
-    let videoGmv = 0, videoCount = 0;
-    for (const r of await amsRows(cid, 'tt.shop_videos_performance')) for (const v of (r.payload?.videos ?? [])) {
-      const uname = String(v.creator?.user_name ?? '').toLowerCase();
-      if (KOL_BRAND_USERNAMES.includes(uname)) continue;
-      videoGmv += amsN(v.gmv?.amount); videoCount += 1;
-    }
+    const vids = (await ttVideoAgg(cid, rg.lo, rg.hi)).filter((v) => v.scope === 'affiliate');
+    const videoGmv = vids.reduce((t, v) => t + v.gmv, 0), videoCount = vids.length;
     const liveGmv = lives.reduce((t, r) => t + amsN(r.live_attributed_gmv), 0);
     return json({ data: { range: rg, marketplace: 'tiktok', channels: [
-      { key: 'video', label: 'Video', sales: videoGmv, count: videoCount, snapshot: true },
+      { key: 'video', label: 'Video', sales: videoGmv, count: videoCount, snapshot: false },
       { key: 'live', label: 'Live', sales: liveGmv, count: lives.length, snapshot: false },
       { key: 'link_share', label: 'Link share', unavailable: true },
       { key: 'showcase', label: 'Showcase', unavailable: true },
@@ -2318,26 +2314,17 @@ async function ttKolVideos(url: URL, h: Record<string, string>): Promise<Respons
   const cid = url.searchParams.get('connection_id') ?? '';
   const scope = url.searchParams.get('scope') ?? 'all';
   const sales = url.searchParams.get('sales') ?? 'all';
+  // Tanpa rentang, pakai 30 hari terakhir (dashboard lama belum mengirim rentang)
+  const rg = kolRangeOf(url) ?? { lo: bfAddDays(bfYesterday(), -29), hi: bfYesterday() };
   if (!/^[0-9a-f-]{36}$/.test(cid) || !['all', 'brand', 'affiliate'].includes(scope) || !['all', 'with', 'without'].includes(sales)) return json({ error: 'parameter tidak valid' }, 400, h);
   try {
-    const seen = new Map<string, any>();
-    for (const r of await amsRows(cid, 'tt.shop_videos_performance')) for (const v of (r.payload?.videos ?? [])) {
-      const id = String(v.id ?? ''); if (!id || seen.has(id)) continue;
-      const uname = String(v.creator?.user_name ?? '');
-      seen.set(id, {
-        id, title: v.title ?? null, creator: { open_id: v.creator?.open_id ?? null, username: uname || null, nick_name: v.creator?.nick_name ?? null },
-        is_brand: KOL_BRAND_USERNAMES.includes(uname.toLowerCase()), scope: KOL_BRAND_USERNAMES.includes(uname.toLowerCase()) ? 'brand' : 'affiliate',
-        gmv: amsN(v.gmv?.amount), currency: v.gmv?.currency ?? 'IDR', views: amsN(v.views), likes: amsN(v.likes), shares: amsN(v.shares),
-        items_sold: amsN(v.items_sold), product_clicks: amsN(v.product_clicks), has_sales: amsN(v.gmv?.amount) > 0, thumbnail: null,
-      });
-    }
-    let rows = [...seen.values()];
+    const all = await ttVideoAgg(cid, rg.lo, rg.hi);
+    let rows = all;
     if (scope !== 'all') rows = rows.filter((r) => r.scope === scope);
     if (sales === 'with') rows = rows.filter((r) => r.has_sales);
     if (sales === 'without') rows = rows.filter((r) => !r.has_sales);
     rows.sort((a, b) => b.gmv - a.gmv);
-    const all = [...seen.values()];
-    return json({ data: { snapshot: true, counts: { all: all.length, brand: all.filter((r) => r.scope === 'brand').length, affiliate: all.filter((r) => r.scope === 'affiliate').length, with_sales: all.filter((r) => r.has_sales).length }, videos: rows.slice(0, 300) } }, 200, h);
+    return json({ data: { range: rg, counts: { all: all.length, brand: all.filter((r) => r.scope === 'brand').length, affiliate: all.filter((r) => r.scope === 'affiliate').length, with_sales: all.filter((r) => r.has_sales).length }, videos: rows.slice(0, 300) } }, 200, h);
   } catch (e) {
     return json({ error: `Gagal membaca video: ${(e as Error).message}` }, 500, h);
   }
@@ -2555,6 +2542,19 @@ function amsAggregate(days: any[]) {
   };
 }
 
+// Tanggal hari ini (WIB) dalam format YYYY-MM-DD, untuk kunci pencatatan harian
+const todayDash = (): string => amsYmdDash(wibYmd(0));
+// Dari baris yang punya kunci d{YYYY-MM-DD}..., ambil hanya hari terbaru. Baris lama tanpa tanggal dibiarkan.
+function latestDayOnly(rows: any[]): any[] {
+  const days = rows.map((r) => /^d(\d{4}-\d{2}-\d{2})/.exec(String(r.item_key ?? ''))?.[1]).filter(Boolean) as string[];
+  if (!days.length) return rows;
+  const max = days.sort().at(-1)!;
+  return rows.filter((r) => String(r.item_key ?? '').startsWith(`d${max}`));
+}
+async function apiRowsRaw(cid: string, api: string): Promise<{ data: any[] | null; error: any }> {
+  return apiRows(cid, api);
+}
+
 // Membaca seluruh baris satu jenis data untuk satu koneksi (berhalaman, tanpa batas 1000 baris)
 async function apiRows(cid: string, api: string): Promise<{ data: any[] | null; error: any }> {
   try {
@@ -2620,6 +2620,52 @@ function shopeeThreeMonthFloor(): string {
   return d.toISOString().slice(0, 10);
 }
 
+// Backfill kampanye TikTok Ads per jendela 30 hari untuk setiap akun iklan (baris per kampanye per hari)
+const BF_ADS_WIN = 30;
+async function backfillAdsSafe(conn: any): Promise<void> {
+  try {
+    const st = await bfGet(conn.id, 'tt_ads');
+    if (st.done) return;
+    const token = await readSecret(secretName(conn.id, 'access_token'));
+    if (!token) throw new Error('Akses TikTok Ads belum ada. Hubungkan ulang akun.');
+    const ids: string[] = JSON.parse((await getState(`ads:${conn.id}:advertisers`)) || '[]');
+    if (!ids.length) throw new Error('Tidak ada akun iklan yang terhubung');
+    const floor = BF_FLOOR;
+    const started = Date.now();
+    let cur = st;
+    while (!cur.done && Date.now() - started < BF_BUDGET_MS) {
+      const end = cur.end ?? bfYesterday();
+      let start = bfAddDays(end, -(BF_ADS_WIN - 1));
+      if (start < floor) start = floor;
+      if (end < floor) { cur = { ...cur, done: true }; break; }
+      let n = 0;
+      for (const id of ids) {
+        for (let page = 1; page <= 30; page++) {
+          const d: any = await adsGet(token, '/report/integrated/get/', { advertiser_id: id, service_type: 'AUCTION', report_type: 'BASIC', data_level: 'AUCTION_CAMPAIGN',
+            dimensions: ['campaign_id', 'stat_time_day'], metrics: ['spend', 'impressions', 'clicks', 'conversion', 'total_onsite_shopping_value', 'onsite_shopping_roas'], start_date: start, end_date: end, page, page_size: 200 });
+          const list = d.list ?? [];
+          n += list.length;
+          await affPullSave(conn.id, 'tt_ads.campaign_daily', `w${start}:${id}:p${page}`, { list, page_info: d.page_info ?? null, window: { start, end } });
+          if (Number(d.page_info?.total_page ?? 1) <= page || !list.length) break;
+        }
+      }
+      cur = {
+        end: bfAddDays(start, -1),
+        streak: n === 0 ? cur.streak + 1 : 0,
+        windows: cur.windows + 1,
+        records: cur.records + n,
+        done: (n === 0 ? cur.streak + 1 : 0) >= BF_EMPTY_STOP || bfAddDays(start, -1) < floor,
+        last: { start, end, records: n, at: new Date().toISOString() },
+      };
+      await bfSet(conn.id, 'tt_ads', cur);
+    }
+    await bfSet(conn.id, 'tt_ads', cur);
+    await setState(`bf:${conn.id}:tt_ads:last_error`, '');
+  } catch (e) {
+    await setState(`bf:${conn.id}:tt_ads:last_error`, (e as Error).message.slice(0, 400));
+  }
+}
+
 async function backfillSafe(conn: any): Promise<void> {
   const src = conn.label === 'tiktok_shop' ? 'tt_orders' : conn.label === 'shopee_affiliate' ? 'shopee_conv' : null;
   if (!src) return;
@@ -2656,6 +2702,176 @@ async function backfillSafe(conn: any): Promise<void> {
   } catch (e) {
     await setState(`bf:${conn.id}:${src}:last_error`, (e as Error).message.slice(0, 400));
   }
+}
+
+// ---------- Video TikTok per hari: histori penuh, satu tarikan per hari (start = end - 1 hari) ----------
+const BF_EMPTY_DAYS = 30;
+async function bfTtVideosDay(conn: any, secret: string, token: string, day: string): Promise<number> {
+  let cur = '', total = 0;
+  for (let i = 1; i <= BF_MAX_PAGES; i++) {
+    const q: Record<string, string> = { start_date_ge: day, end_date_lt: bfAddDays(day, 1), currency: 'USD', page_size: '50', ...(cur ? { page_token: cur } : {}) };
+    const d: any = await tiktokApi(conn, secret, token, '/analytics/202605/shop_videos/performance', q, null, 'GET');
+    const videos: any[] = d?.videos ?? [];
+    total += videos.length;
+    await affPullSave(conn.id, 'tt.videos_daily', `d${day}:p${i}`, { day, videos });
+    cur = d?.next_page_token ?? '';
+    if (!cur || !videos.length) break;
+    await new Promise((r) => setTimeout(r, 600));
+  }
+  return total;
+}
+
+async function backfillVideosSafe(conn: any): Promise<void> {
+  try {
+    const st = await bfGet(conn.id, 'tt_videos');
+    if (st.done) return;
+    const secret = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+    if (!secret) throw new Error('App Secret belum diisi');
+    const token = await tiktokAccessToken(conn, secret);
+    const started = Date.now();
+    let cur = st;
+    while (!cur.done && Date.now() - started < BF_BUDGET_MS) {
+      const day = cur.end ?? bfYesterday();
+      if (day < BF_FLOOR) { cur = { ...cur, done: true }; break; }
+      let n = 0;
+      try { n = await bfTtVideosDay(conn, secret, token, day); } catch (e) {
+        if (/36009002/.test((e as Error).message)) break; // batas laju TikTok: lanjut di run berikutnya
+        throw e;
+      }
+      const streak = n === 0 ? cur.streak + 1 : 0;
+      cur = {
+        end: bfAddDays(day, -1), streak, windows: cur.windows + 1, records: cur.records + n,
+        done: streak >= BF_EMPTY_DAYS || bfAddDays(day, -1) < BF_FLOOR,
+        last: { start: day, end: day, records: n, at: new Date().toISOString() },
+      };
+      await bfSet(conn.id, 'tt_videos', cur);
+    }
+    await bfSet(conn.id, 'tt_videos', cur);
+    await setState(`bf:${conn.id}:tt_videos:last_error`, '');
+  } catch (e) {
+    await setState(`bf:${conn.id}:tt_videos:last_error`, (e as Error).message.slice(0, 400));
+  }
+}
+
+// Tiga hari terakhir dicatat ulang tiap jam, karena angka video bisa berubah setelah hari berlalu
+async function refreshVideosRecentSafe(conn: any): Promise<void> {
+  try {
+    const next = Number(await getState(`vidd:${conn.id}:next_at`)) || 0;
+    if (Date.now() < next) return;
+    await setState(`vidd:${conn.id}:next_at`, String(Date.now() + 60 * 60 * 1000));
+    const secret = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+    if (!secret) throw new Error('App Secret belum diisi');
+    const token = await tiktokAccessToken(conn, secret);
+    for (const k of [1, 2, 3]) await bfTtVideosDay(conn, secret, token, bfAddDays(bfYesterday(), -(k - 1)));
+    await setState(`vidd:${conn.id}:last_error`, '');
+  } catch (e) {
+    await setState(`vidd:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
+    await setState(`vidd:${conn.id}:next_at`, String(Date.now() + 10 * 60 * 1000));
+  }
+}
+
+// Video affiliate dan brand dalam rentang tanggal: satu baris per video, dijumlahkan dari baris harian (tanpa dobel per hari)
+async function ttVideoAgg(cid: string, lo: string, hi: string, creatorId?: string): Promise<any[]> {
+  const rows = await amsRows(cid, 'tt.videos_daily');
+  const seenDay = new Set<string>();
+  const m = new Map<string, any>();
+  for (const r of rows) {
+    const day = /^d(\d{4}-\d{2}-\d{2})/.exec(String(r.item_key ?? ''))?.[1] ?? '';
+    if (!kolInRange(day, lo, hi)) continue;
+    for (const v of (r.payload?.videos ?? [])) {
+      const id = String(v.id ?? '');
+      if (!id) continue;
+      if (creatorId && String(v.creator?.open_id ?? '') !== creatorId) continue;
+      const dk = `${id}|${day}`;
+      if (seenDay.has(dk)) continue;
+      seenDay.add(dk);
+      const uname = String(v.creator?.user_name ?? '');
+      const cur = m.get(id) ?? {
+        id, title: v.title ?? null, creator: { open_id: v.creator?.open_id ?? null, username: uname || null, nick_name: v.creator?.nick_name ?? null },
+        is_brand: KOL_BRAND_USERNAMES.includes(uname.toLowerCase()), scope: KOL_BRAND_USERNAMES.includes(uname.toLowerCase()) ? 'brand' : 'affiliate',
+        gmv: 0, currency: v.gmv?.currency ?? 'USD', views: 0, likes: 0, shares: 0, items_sold: 0, product_clicks: 0, days: 0, thumbnail: null,
+      };
+      cur.gmv += amsN(v.gmv?.amount); cur.views += amsN(v.views); cur.likes += amsN(v.likes); cur.shares += amsN(v.shares);
+      cur.items_sold += amsN(v.items_sold); cur.product_clicks += amsN(v.product_clicks); cur.days += 1;
+      m.set(id, cur);
+    }
+  }
+  return [...m.values()].map((v) => ({ ...v, has_sales: v.gmv > 0 }));
+}
+
+// ---------- Logistik TikTok: paket (histori per jendela 30 hari) dan gudang (dicatat harian) ----------
+async function bfTtPackages(conn: any, secret: string, token: string, start: string, end: string): Promise<number> {
+  const ge = Math.floor(Date.parse(`${start}T00:00:00+07:00`) / 1000), lt = Math.floor(Date.parse(`${end}T23:59:59+07:00`) / 1000);
+  let cur = '', total = 0;
+  for (let i = 1; i <= BF_MAX_PAGES; i++) {
+    const d: any = await tiktokApi(conn, secret, token, '/fulfillment/202309/packages/search', { page_size: '50', ...(cur ? { page_token: cur } : {}) }, { create_time_ge: ge, create_time_lt: lt }, 'POST');
+    const packages: any[] = d?.packages ?? [];
+    total += packages.length;
+    await affPullSave(conn.id, 'tt.packages', `w${start}:p${i}`, { packages, window: { start, end } });
+    cur = d?.next_page_token ?? '';
+    if (!cur || !packages.length) break;
+    await new Promise((r) => setTimeout(r, 800));
+  }
+  return total;
+}
+
+async function backfillPackagesSafe(conn: any): Promise<void> {
+  try {
+    const st = await bfGet(conn.id, 'tt_packages');
+    if (st.done) return;
+    const secret = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+    if (!secret) throw new Error('App Secret belum diisi');
+    const token = await tiktokAccessToken(conn, secret);
+    const started = Date.now();
+    let cur = st;
+    while (!cur.done && Date.now() - started < BF_BUDGET_MS) {
+      const end = cur.end ?? bfYesterday();
+      const start = bfAddDays(end, -(BF_WIN - 1));
+      if (end < BF_FLOOR) { cur = { ...cur, done: true }; break; }
+      let n = 0;
+      try { n = await bfTtPackages(conn, secret, token, start, end); } catch (e) {
+        if (/36009002/.test((e as Error).message)) break;
+        throw e;
+      }
+      const streak = n === 0 ? cur.streak + 1 : 0;
+      cur = { end: bfAddDays(start, -1), streak, windows: cur.windows + 1, records: cur.records + n, done: streak >= BF_EMPTY_STOP || bfAddDays(start, -1) < BF_FLOOR, last: { start, end, records: n, at: new Date().toISOString() } };
+      await bfSet(conn.id, 'tt_packages', cur);
+    }
+    await bfSet(conn.id, 'tt_packages', cur);
+    await setState(`bf:${conn.id}:tt_packages:last_error`, '');
+  } catch (e) {
+    await setState(`bf:${conn.id}:tt_packages:last_error`, (e as Error).message.slice(0, 400));
+  }
+}
+
+// Gudang: tidak punya parameter tanggal, jadi dicatat harian (kunci d{tanggal})
+async function warehousesDailySafe(conn: any): Promise<void> {
+  try {
+    const next = Number(await getState(`wh:${conn.id}:next_at`)) || 0;
+    if (Date.now() < next) return;
+    await setState(`wh:${conn.id}:next_at`, String(Date.now() + 60 * 60 * 1000));
+    const secret = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+    if (!secret) throw new Error('App Secret belum diisi');
+    const token = await tiktokAccessToken(conn, secret);
+    const d: any = await tiktokApi(conn, secret, token, '/logistics/202309/warehouses', {}, null, 'GET');
+    await affPullSave(conn.id, 'tt.warehouses', `d${todayDash()}`, { warehouses: d?.warehouses ?? d?.warehouse_list ?? [], raw_keys: Object.keys(d ?? {}) });
+    await setState(`wh:${conn.id}:last_error`, '');
+  } catch (e) {
+    await setState(`wh:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
+  }
+}
+
+// Paket dalam rentang (create_time), satu baris per ID paket
+async function ttPackagesInRange(cid: string, lo: string, hi: string): Promise<any[]> {
+  const loS = Math.floor(Date.parse(`${lo}T00:00:00+07:00`) / 1000), hiS = Math.floor(Date.parse(`${hi}T23:59:59+07:00`) / 1000);
+  const m = new Map<string, any>();
+  for (const r of await amsRows(cid, 'tt.packages')) for (const p of (r.payload?.packages ?? [])) {
+    const id = String(p.id ?? ''); if (!id || m.has(id)) continue;
+    const ct = Number(p.create_time ?? 0);
+    if (ct < loS || ct > hiS) continue;
+    m.set(id, { id, status: String(p.status ?? ''), create_time: new Date(ct * 1000).toISOString(), update_time: p.update_time ? new Date(Number(p.update_time) * 1000).toISOString() : null, order_ids: (p.orders ?? []).map((o: any) => String(o.id ?? '')) });
+  }
+  return [...m.values()];
 }
 
 // Pesanan affiliate TikTok (affiliate seller): 28 hari terakhir, dipaging, diulang tiap jam.
@@ -3943,13 +4159,15 @@ async function syncAll(req: Request, h: Record<string, string>): Promise<Respons
     const adsCampJob = c.label === 'tiktok_ads' ? adsCampaignSafe(c) : null;
     const convJob = c.label === 'shopee_affiliate' ? shopeeAffConversionSafe(c) : null;
     const sampleJob = c.label === 'tiktok_shop' ? ttSampleSafe(c) : null;
+    const vidJob = c.label === 'tiktok_shop' ? Promise.all([backfillVideosSafe(c), refreshVideosRecentSafe(c)]) : null;
+    const logJob = c.label === 'tiktok_shop' ? Promise.all([backfillPackagesSafe(c), warehousesDailySafe(c)]) : null;
     const amsDayJob = c.label === 'shopee_affiliate' ? amsDailySafe(c) : null;
-    const bfJob = (c.label === 'tiktok_shop' || c.label === 'shopee_affiliate') ? backfillSafe(c) : null;
+    const bfJob = (c.label === 'tiktok_shop' || c.label === 'shopee_affiliate') ? backfillSafe(c) : c.label === 'tiktok_ads' ? backfillAdsSafe(c) : null;
     const optJob = c.label === 'shopee_affiliate' ? shopeeAffOptimizationSafe(c) : null;
     const finJob2 = (c.marketplace === 'tiktok' && c.label === 'tiktok_shop') ? finSafe(c) : null;
     const liveItemsJob = c.label === 'shopee_live' ? Promise.all([liveItemsSafe(c), liveExtrasProbe(c).catch((e) => setState(`probe9:${c.id}:fatal`, String((e as Error)?.message ?? e).slice(0, 300)))]) : null;
     const outreachJob = (c.marketplace === 'tiktok' && c.label === 'tiktok_shop') ? Promise.all([outreachSafe(c), outreachTimeProbe(c).catch((e) => setState(`probe8:${c.id}:fatal`, String((e as Error)?.message ?? e).slice(0, 300)))]) : null;
-    const extra = [bfJob, sampleJob, amsDayJob, liveJob, prodJob, retJob, affJob, finJob, adsJob, phJob, apJob, tcJob, slJob, vpJob, epJob, vdJob, apv6Job, affoJob, convJob, optJob, finJob2, outreachJob, liveItemsJob, adsCampJob].filter(Boolean) as Promise<unknown>[];
+    const extra = [vidJob, logJob, bfJob, sampleJob, amsDayJob, liveJob, prodJob, retJob, affJob, finJob, adsJob, phJob, apJob, tcJob, slJob, vpJob, epJob, vdJob, apv6Job, affoJob, convJob, optJob, finJob2, outreachJob, liveItemsJob, adsCampJob].filter(Boolean) as Promise<unknown>[];
     if (typeof EdgeRuntime !== 'undefined') {
       EdgeRuntime.waitUntil(job);
       for (const x of extra) EdgeRuntime.waitUntil(x);
@@ -5330,7 +5548,7 @@ async function shopeeCallback(url: URL): Promise<Response> {
 const DATA_SCOPE_LIST = [
   'connections:read', 'overview:read', 'sync:read', 'fx:read',
   'seller:read', 'orders:read', 'products:read', 'returns:read',
-  'ads:read', 'ams:read', 'video:read', 'live:read', 'affiliate:read', 'finance:read', 'chats:read',
+  'ads:read', 'ams:read', 'video:read', 'live:read', 'affiliate:read', 'finance:read', 'chats:read', 'logistics:read',
 ];
 
 type DataRoute = { scope: string; run: (url: URL, h: Record<string, string>) => Promise<Response> };
@@ -5358,6 +5576,23 @@ function dataRoute(p: string): DataRoute | null {
     '/data/v1/seller/returns/summary': { scope: 'seller:read', run: (u, h) => tiktokReturnsSummary(u, h) },
     '/data/v1/finance': { scope: 'finance:read', run: (u, h) => dataTable('tiktok_finance', '*', null, u, h) },
     '/data/v1/finance/tiktok': { scope: 'finance:read', run: (u, h) => finSummary(u, h) },
+    '/data/v1/logistics/packages': { scope: 'logistics:read', run: async (u, h) => {
+      const cid = u.searchParams.get('connection_id') ?? '';
+      const rg = kolRangeOf(u);
+      if (!/^[0-9a-f-]{36}$/.test(cid) || !rg) return json({ error: 'connection_id dan from/to wajib' }, 400, h);
+      const pk = await ttPackagesInRange(cid, rg.lo, rg.hi);
+      const byStatus: Record<string, number> = {};
+      const byDay: Record<string, number> = {};
+      for (const x of pk) { byStatus[x.status] = (byStatus[x.status] ?? 0) + 1; const d = x.create_time.slice(0, 10); byDay[d] = (byDay[d] ?? 0) + 1; }
+      return json({ data: { range: rg, total: pk.length, by_status: byStatus, by_day: Object.entries(byDay).sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, n]) => ({ day, packages: n })), packages: pk.slice(0, 200) } }, 200, h);
+    } },
+    '/data/v1/logistics/warehouses': { scope: 'logistics:read', run: async (u, h) => {
+      const cid = u.searchParams.get('connection_id') ?? '';
+      if (!/^[0-9a-f-]{36}$/.test(cid)) return json({ error: 'connection_id wajib' }, 400, h);
+      const rows = await amsRows(cid, 'tt.warehouses');
+      const latest = rows.filter((r) => /^d/.test(String(r.item_key))).sort((a, b) => (a.item_key < b.item_key ? 1 : -1))[0];
+      return json({ data: { as_of: latest?.item_key?.slice(1) ?? null, warehouses: latest?.payload?.warehouses ?? [] } }, 200, h);
+    } },
     '/data/v1/affiliate/creators': { scope: 'affiliate:read', run: (u, h) => affiliateCreators(u, h) },
     '/data/v1/affiliate/tiktok/orders': { scope: 'affiliate:read', run: (u, h) => affOrdersSummary(u, h) },
     '/data/v1/affiliate/shopee': { scope: 'affiliate:read', run: (u, h) => shopeeAffiliateList(u, h) },

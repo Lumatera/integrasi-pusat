@@ -55,7 +55,7 @@ Semua memakai `connection_id` koneksi `shopee_affiliate`.
 - `GET /data/v1/ams/suggested-rate`: batas saran komisi toko.
 - `GET /data/v1/ams/affiliates`: affiliate yang direkomendasikan Shopee.
 
-### video:read (video TikTok Shop)
+### video:read (video TikTok Shop, mengikuti rentang tanggal)
 - `GET /data/v1/video/overview`: interval harian, dalam USD seperti dari TikTok. Kurs ada di `fx:read`.
 - `GET /data/v1/video/products`: performa produk per video.
 
@@ -87,9 +87,9 @@ Semua memakai `connection_id` koneksi `shopee_affiliate`.
 ### sync:read
 - `GET /data/v1/sync-status`: status sinkronisasi tiap koneksi.
 
-### logistics (belum tersedia)
-Data gudang dan pengiriman (fulfillment dan logistics) sudah diuji ke API marketplace, tetapi belum disimpan
-ke database. Scope logistics akan ditambahkan setelah datanya disinkronkan.
+### logistics:read (paket dan gudang TikTok Shop)
+- `GET /data/v1/logistics/packages?connection_id=&from=&to=`: paket berdasarkan tanggal pembuatan, dengan jumlah per status dan per hari.
+- `GET /data/v1/logistics/warehouses?connection_id=`: daftar gudang, versi terakhir yang tercatat harian.
 
 ## Format respons
 

@@ -959,7 +959,7 @@ function kolRenderTtDetail(err) {
       + table([{ t: 'Tanggal' }, { t: 'Live ID' }, { t: 'GMV', num: true }, { t: 'Item', num: true }, { t: 'Pembeli', num: true }, { t: 'Views', num: true }],
         d.lives.map((x) => `<tr>${td(esc(x.day))}${td(esc(x.live_id))}${td(kolRp(x.gmv), true)}${td(fmtInt(x.items), true)}${td(fmtInt(x.customers), true)}${td(fmtInt(x.views), true)}</tr>`), 'Belum ada live pada periode ini.');
   } else {
-    body = `<p class="muted" style="font-size:13px">Data video dari API, tidak mengikuti rentang tanggal.</p>` + table([{ t: 'Video' }, { t: 'GMV', num: true }, { t: 'Views', num: true }, { t: 'Likes', num: true }, { t: 'Produk terjual', num: true }],
+    body = `<p class="muted" style="font-size:13px">Mengikuti rentang tanggal yang dipilih.</p>` + table([{ t: 'Video' }, { t: 'GMV', num: true }, { t: 'Views', num: true }, { t: 'Likes', num: true }, { t: 'Produk terjual', num: true }],
       d.videos.map((v) => `<tr>${td(`<div style="display:flex;gap:10px;align-items:center">${kolAvatar(v.title, null)}<span>${esc((v.title ?? '-').slice(0, 80))}</span></div>`)}${td(fmtCompact(v.gmv, v.currency), true)}${td(fmtInt(v.views), true)}${td(fmtInt(v.likes), true)}${td(fmtInt(v.items_sold), true)}</tr>`), 'Belum ada video dari creator ini.');
   }
   box.innerHTML = `<div class="card"><div class="card-head"><h2>Detail creator</h2><span class="muted">${esc(p.nick_name ?? '-')} · @${esc(p.username ?? '-')}</span></div>
@@ -1000,12 +1000,12 @@ async function appendTtKolPanels(token) {
 async function appendTtKolVideos(token) {
   const conn = state.conns.find((c) => c.label === 'tiktok_shop' && c.status === 'aktif');
   const box = $('kolTtVideos'); if (!conn || !box) return;
-  const res = await api(`/admin/tiktok/kol/videos?connection_id=${conn.id}&scope=${KOL.ttVideoScope}&sales=${KOL.ttVideoSales}`).catch(() => null);
+  const res = await api(`/admin/tiktok/kol/videos?connection_id=${conn.id}&${rangeQs()}&scope=${KOL.ttVideoScope}&sales=${KOL.ttVideoSales}`).catch(() => null);
   if (token !== state.token) return;
   const d = res?.data;
   const scopes = [['all', 'Semua'], ['brand', 'Brand'], ['affiliate', 'Affiliate']];
   const tabs = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px">${scopes.map(([k, l]) => `<button type="button" onclick="kolSetTtVideo('${k}', undefined)"${KOL.ttVideoScope === k ? ' style="font-weight:700"' : ''}>${l}${d ? ` (${fmtInt(k === 'all' ? d.counts.all : d.counts[k])})` : ''}</button>`).join('')}</div>`;
-  box.innerHTML = `<div class="card"><div class="card-head"><h2>Video toko: brand dan affiliate</h2><span class="muted">data dari API, tidak punya tanggal per video (snapshot). Thumbnail belum tersedia dari endpoint ini.</span></div>
+  box.innerHTML = `<div class="card"><div class="card-head"><h2>Video toko: brand dan affiliate</h2><span class="muted">mengikuti rentang tanggal · thumbnail belum tersedia dari endpoint ini</span></div>
     ${tabs}
     <div style="margin:0 0 10px">${kolSelect(kolSalesOpts, KOL.ttVideoSales, 'kolSetTtVideo(undefined, this.value)')}</div>
     ${table([{ t: 'Video' }, { t: 'Kreator' }, { t: 'Tipe' }, { t: 'GMV', num: true }, { t: 'Views', num: true }, { t: 'Likes', num: true }, { t: 'Produk terjual', num: true }],
