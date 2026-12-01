@@ -26,9 +26,10 @@ select connection_id, platform, endpoint, max(fetched_at) last_seen, count(*) hi
   max(coalesce(body->>'message', body->>'msg', body->>'error')) message
 from public.raw_api_responses
 where fetched_at > now() - interval '3 days'
+  and coalesce(body->>'message', '') not ilike '%too many requests%'
   and (
     (platform in ('tiktok_shop') and body->>'code' in ('105005','105001','36009003','36009004','105002'))
-    or (platform = 'tiktok_ads' and body->>'code' in ('40001','40002','40100','40105','51002'))
+    or (platform = 'tiktok_ads' and body->>'code' in ('40001','40002','40105','51002'))
     or (platform = 'shopee' and body->>'error' in ('error_permission','error_auth','error_scope','invalid_access_token'))
     or body::text ilike '%permission%' or body::text ilike '%scope%not%'
   )
