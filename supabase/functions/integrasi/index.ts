@@ -27,8 +27,17 @@ function rawClean(params: Record<string, unknown> | undefined): Record<string, u
   for (const [k, v] of Object.entries(params ?? {})) if (!RAW_SECRET_KEYS.has(k)) out[k] = v;
   return out;
 }
+// Kunci rahasia di isi respons (mis. URL/kunci push livestream, token) diganti '[redacted]' sebelum disimpan
+const RAW_SECRET_BODY = /^(access_token|refresh_token|token|secret|app_secret|client_secret|password|sign|signature|push_url|push_key|stream_key|stream_url|stream_url_list|rtmp_url|push_stream_url|ingest_url)$/i;
+function rawRedact(v: unknown, depth = 0): unknown {
+  if (depth > 12 || v === null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) return v.map((x) => rawRedact(x, depth + 1));
+  const out: Record<string, unknown> = {};
+  for (const [k, x] of Object.entries(v as Record<string, unknown>)) out[k] = RAW_SECRET_BODY.test(k) ? '[redacted]' : rawRedact(x, depth + 1);
+  return out;
+}
 function rawLog(platform: string, connId: string | null, endpoint: string, params: Record<string, unknown> | undefined, status: number, body: unknown) {
-  RAW_BUF.push({ platform, connection_id: connId, endpoint, params: rawClean(params), status, body: body ?? null, fetched_at: new Date().toISOString() });
+  RAW_BUF.push({ platform, connection_id: connId, endpoint, params: rawRedact(rawClean(params)), status, body: rawRedact(body ?? null), fetched_at: new Date().toISOString() });
   if (RAW_BUF.length >= 25) rawSchedule();
 }
 async function rawFlush(): Promise<void> {
