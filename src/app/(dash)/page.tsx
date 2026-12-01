@@ -1,0 +1,127 @@
+import Link from 'next/link';
+import { Kpi } from '@/components/kpi';
+import { TrendChart } from '@/components/charts';
+import { DataTable } from '@/components/data-table';
+import { ErrorPanel, PageHead } from '@/components/page-head';
+import { rpc } from '@/lib/db';
+import { parseFilters } from '@/lib/filters';
+import { dateTime, num, safeDiv } from '@/lib/format';
+
+type Agg = Record<string, number> | null;
+interface Overview {
+  cur: Agg; prev: Agg; daily: Record<string, unknown>[]; by_platform: Record<string, unknown>[];
+  health: Record<string, { score: number; date: string; components: Record<string, unknown> }>;
+  alerts: { id: number; module: string; severity: string; title: string; created_at: string; link: string | null }[];
+  computed_at: string | null;
+}
+
+const MODULES: { key: string; label: string; href: string }[] = [
+  { key: 'total', label: 'Total', href: '/' },
+  { key: 'shop', label: 'Shop', href: '/shop' },
+  { key: 'live', label: 'Live', href: '/live' },
+  { key: 'video', label: 'Video', href: '/video' },
+  { key: 'kol', label: 'KOL & Affiliate', href: '/kol' },
+  { key: 'ads', label: 'Ads', href: '/ads' },
+];
+
+export default async function OverviewPage({ searchParams }: PageProps<'/'>) {
+  const f = parseFilters(await searchParams);
+  let d: Overview;
+  try {
+    d = await rpc<Overview>('dash_overview', { p_from: f.from, p_to: f.to, p_platform: f.platform });
+  } catch (e) {
+    return <><PageHead title="Overview" f={f} /><ErrorPanel error={e} /></>;
+  }
+  const c = d.cur ?? {}; const p = d.prev ?? {};
+  const roas = safeDiv(c.ads_revenue, c.ads_spend); const roasPrev = safeDiv(p.ads_revenue, p.ads_spend);
+  const share = safeDiv(c.affiliate_gmv, c.gmv); const sharePrev = safeDiv(p.affiliate_gmv, p.gmv);
+  const aov = safeDiv(c.gmv, c.orders); const aovPrev = safeDiv(p.gmv, p.orders);
+  return (
+    <>
+      <PageHead title="Overview" desc="Ringkasan lintas modul. Pembanding = periode sebelumnya dengan panjang yang sama."
+        f={f} updated={d.computed_at} source="mart_overview_daily (Shop, Ads, Live, KOL, Video)" />
+
+      <section className="kpis" aria-label="KPI utama">
+        <Kpi lead label="GMV (gross)" cur={c.gmv} prev={p.gmv} f="rp" />
+        <Kpi label="Cancel" cur={c.cancel_amount} prev={p.cancel_amount} f="rp" invert />
+        <Kpi label="Refund" cur={c.refund_amount} prev={p.refund_amount} f="rp" invert />
+        <Kpi label="Net revenue" cur={c.net_revenue} prev={p.net_revenue} f="rp" />
+        <Kpi label="Order" cur={c.orders} prev={p.orders} f="int" />
+        <Kpi label="AOV" cur={aov} prev={aovPrev} f="rp" />
+        <Kpi label="Spend ads" cur={c.ads_spend} prev={p.ads_spend} f="rp" invert />
+        <Kpi label="ROAS" cur={roas} prev={roasPrev} f="ratio" />
+        <Kpi label="GMV live" cur={c.live_gmv} prev={p.live_gmv} f="rp" />
+        <Kpi label="GMV affiliate" cur={c.affiliate_gmv} prev={p.affiliate_gmv} f="rp" />
+        <Kpi label="Affiliate share" cur={share} prev={sharePrev} f="pct" ratioDelta />
+        <Kpi label="Views video" cur={c.video_views} prev={p.video_views} f="int" />
+      </section>
+
+      <div className="grid grid-main">
+        <section className="panel">
+          <div className="panel-head">
+            <h2>GMV lintas modul per hari</h2>
+            <p>GMV toko vs GMV yang datang dari live, affiliate, dan omzet atribusi iklan</p>
+          </div>
+          <TrendChart data={d.daily} series={[
+            { key: 'gmv', label: 'GMV toko', color: 'var(--ink)' },
+            { key: 'live_gmv', label: 'GMV live', color: 'var(--accent)' },
+            { key: 'affiliate_gmv', label: 'GMV affiliate', color: 'var(--tiktok)' },
+            { key: 'ads_revenue', label: 'Omzet iklan', color: 'var(--shopee)' },
+          ]} />
+        </section>
+        <section className="panel">
+          <div className="panel-head">
+            <h2>Health score</h2>
+            <p>{d.health.total ? `per ${d.health.total.date}` : 'belum dihitung'}</p>
+          </div>
+          <div className="health">
+            {MODULES.map((m) => {
+              const h = d.health[m.key];
+              const s = h ? num(h.score) : null;
+              return (
+                <Link key={m.key} href={m.href} className="score" style={{ textDecoration: 'none' }}>
+                  <span className="small muted">{m.label}</span>
+                  <b>{s == null ? '–' : s.toFixed(0)}</b>
+                  <span className="bar"><i style={{ width: `${Math.max(0, Math.min(100, s ?? 0))}%` }} /></span>
+                </Link>
+              );
+            })}
+          </div>
+          <p className="small muted" style={{ marginTop: 10 }}>
+            Skor = 60% tren vs rata-rata 7 hari + 40% kualitas (cancel, ROAS, CVR live, porsi affiliate). Bobot total diatur di Settings.
+          </p>
+        </section>
+      </div>
+
+      <div className="grid grid-2">
+        <section className="panel">
+          <div className="panel-head"><h2>Per platform</h2></div>
+          <DataTable search={false} rows={d.by_platform} cols={[
+            { key: 'platform', label: 'Platform', fmt: 'platform' },
+            { key: 'gmv', label: 'GMV', fmt: 'rp' },
+            { key: 'net_revenue', label: 'Net revenue', fmt: 'rp' },
+            { key: 'orders', label: 'Order', fmt: 'int' },
+            { key: 'ads_spend', label: 'Spend ads', fmt: 'rp' },
+            { key: 'ads_revenue', label: 'Omzet iklan', fmt: 'rp' },
+          ]} />
+        </section>
+        <section className="panel">
+          <div className="panel-head">
+            <h2>Alert aktif</h2>
+            <Link href="/decisions" className="small">Buka Decision Center</Link>
+          </div>
+          {d.alerts.length ? (
+            <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+              {d.alerts.map((a) => (
+                <li key={a.id} className="row" style={{ justifyContent: 'space-between', borderBottom: '1px solid var(--line)', paddingBottom: 8 }}>
+                  <span><b className={`sev-${a.severity}`}>{a.severity}</b> · {a.title}</span>
+                  <span className="small muted">{dateTime(a.created_at)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <div className="empty">Tidak ada alert aktif.</div>}
+        </section>
+      </div>
+    </>
+  );
+}

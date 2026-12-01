@@ -1,5 +1,5 @@
-supabase
-BRIEF_pusat_integrasi.md
-README.md
-.env
-.env.*
+backup
+node_modules
+.next
+.env*
+supabase/.temp

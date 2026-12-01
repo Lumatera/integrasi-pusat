@@ -1,0 +1,67 @@
+import { Kpi } from '@/components/kpi';
+import { TrendChart } from '@/components/charts';
+import { DataTable } from '@/components/data-table';
+import { ErrorPanel, PageHead } from '@/components/page-head';
+import { rpc } from '@/lib/db';
+import { parseFilters } from '@/lib/filters';
+import { safeDiv } from '@/lib/format';
+
+type Agg = Record<string, number> | null;
+interface Live { cur: Agg; prev: Agg; daily: Record<string, unknown>[]; by_hour: Record<string, unknown>[]; sessions: Record<string, unknown>[]; computed_at: string | null }
+
+export default async function LivePage({ searchParams }: PageProps<'/live'>) {
+  const f = parseFilters(await searchParams);
+  let d: Live;
+  try {
+    d = await rpc<Live>('dash_live', { p_from: f.from, p_to: f.to, p_platform: f.platform });
+  } catch (e) {
+    return <><PageHead title="Live Commerce" f={f} /><ErrorPanel error={e} /></>;
+  }
+  const c = d.cur ?? {}; const p = d.prev ?? {};
+  const hours = Array.from({ length: 24 }, (_, h) => {
+    const r = d.by_hour.find((x) => Number(x.hour) === h);
+    return { hour: `${String(h).padStart(2, '0')}:00`, gmv_per_session: r ? Number(r.gmv_per_session) : 0, sessions: r ? Number(r.sessions) : 0 };
+  });
+  return (
+    <>
+      <PageHead title="Live Commerce" desc="Sesi live Shopee dan TikTok Shop. Sesi dengan mata uang selain IDR tidak dihitung."
+        f={f} updated={d.computed_at} source="shopee livestream get_session_list/metric · tiktok analytics live sessions → live_sessions" />
+      <section className="kpis">
+        <Kpi lead label="GMV live" cur={c.gmv} prev={p.gmv} f="rp" />
+        <Kpi label="Sesi" cur={c.sessions} prev={p.sessions} f="int" />
+        <Kpi label="Order" cur={c.orders} prev={p.orders} f="int" />
+        <Kpi label="Viewers" cur={c.viewers} prev={p.viewers} f="int" />
+        <Kpi label="Live CVR" cur={c.cvr} prev={p.cvr} f="pct" ratioDelta note="order / viewers" />
+        <Kpi label="GMV per sesi" cur={safeDiv(c.gmv, c.sessions)} prev={safeDiv(p.gmv, p.sessions)} f="rp" />
+        <Kpi label="GMV per jam live" cur={safeDiv(c.gmv, (c.duration_min ?? 0) / 60)} prev={safeDiv(p.gmv, (p.duration_min ?? 0) / 60)} f="rp" />
+      </section>
+      <div className="grid grid-2">
+        <section className="panel">
+          <div className="panel-head"><h2>GMV live per hari</h2></div>
+          <TrendChart data={d.daily} kind="bar" series={[{ key: 'gmv', label: 'GMV', color: 'var(--accent)' }]} />
+        </section>
+        <section className="panel">
+          <div className="panel-head"><h2>Jam terbaik</h2><p>Rata-rata GMV per sesi menurut jam mulai (WIB)</p></div>
+          <TrendChart data={hours} x="hour" kind="bar" series={[{ key: 'gmv_per_session', label: 'GMV per sesi', color: 'var(--ink)' }]} />
+        </section>
+      </div>
+      <section className="panel">
+        <div className="panel-head"><h2>Daftar sesi</h2><p>Maksimal 300 sesi dengan GMV tertinggi</p></div>
+        <DataTable rows={d.sessions} initialSort={{ key: 'gmv' }} cols={[
+          { key: 'platform', label: 'Platform', fmt: 'platform' },
+          { key: 'start_time', label: 'Mulai', fmt: 'datetime' },
+          { key: 'title', label: 'Judul', fmt: 'clip' },
+          { key: 'host', label: 'Host' },
+          { key: 'host_type', label: 'Jenis' },
+          { key: 'duration_min', label: 'Durasi (menit)', fmt: 'int' },
+          { key: 'gmv', label: 'GMV', fmt: 'rp' },
+          { key: 'orders', label: 'Order', fmt: 'int' },
+          { key: 'viewers', label: 'Viewers', fmt: 'int' },
+          { key: 'peak_viewers', label: 'Puncak', fmt: 'int' },
+          { key: 'conversion_rate', label: 'CVR', fmt: 'pct' },
+          { key: 'likes', label: 'Likes', fmt: 'int' },
+        ]} />
+      </section>
+    </>
+  );
+}

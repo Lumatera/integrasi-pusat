@@ -1,7 +1,46 @@
 {
-  "cleanUrls": true,
-  "outputDirectory": "public",
+  "framework": "nextjs",
   "rewrites": [
+    {
+      "source": "/beranda",
+      "destination": "/landing.html"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms.html"
+    },
+    {
+      "source": "/support",
+      "destination": "/support.html"
+    },
+    {
+      "source": "/ui-copy",
+      "destination": "/ui-copy/index.html"
+    },
+    {
+      "source": "/docs",
+      "destination": "/docs/index.html"
+    },
+    {
+      "source": "/docs/api",
+      "destination": "/docs/api/index.html"
+    },
+    {
+      "source": "/docs/pusat-integrasi",
+      "destination": "/docs/pusat-integrasi/index.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/",
+      "destination": "/admin/index.html"
+    },
     {
       "source": "/api/tiktok/callback",
       "destination": "https://pmulgfhxpqlsdkqhzhbh.supabase.co/functions/v1/integrasi/tiktok/callback"
