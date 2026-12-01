@@ -21,11 +21,11 @@ export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
   }
   const c = d.cur ?? {}; const p = d.prev ?? {};
   const coverage = safeDiv(c.hpp_covered_revenue, c.net_revenue);
-  const byPlatform = d.by_platform.map((r) => ({
+  const byPlatform = d.by_platform.map((r): Record<string, unknown> => ({
     ...r, aov: safeDiv(r.gmv, r.orders), cancel_rate: safeDiv(r.cancel_amount, r.gmv),
     margin: safeDiv(num(r.hpp_covered_revenue) - num(r.hpp), r.hpp_covered_revenue),
   }));
-  const top = d.top_products.map((r) => ({
+  const top = d.top_products.map((r): Record<string, unknown> => ({
     ...r, margin: r.hpp_unit != null && num(r.units) ? safeDiv(num(r.gmv) - num(r.hpp_unit) * num(r.units), r.gmv) : null,
   }));
   return (

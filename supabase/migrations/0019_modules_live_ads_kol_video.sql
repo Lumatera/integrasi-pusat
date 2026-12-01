@@ -137,7 +137,7 @@ begin
   -- Shopee Ads: level toko per hari
   insert into ads_campaign_daily (platform, account_id, campaign_id, date, campaign_name, spend, impressions, clicks, conversions, revenue, source_endpoint)
   select 'shopee_ads', connection_id::text, '_account', stat_date, 'Semua iklan toko', coalesce(expense, 0), coalesce(impression, 0), coalesce(clicks, 0),
-    coalesce(broad_conversions, 0), coalesce(broad_gmv, 0), 'ads/get_all_cpc_ads_daily_performance (broad)'
+    coalesce(broad_order, 0), coalesce(broad_gmv, 0), 'ads/get_all_cpc_ads_daily_performance (broad)'
   from shopee_ads_daily where synced_at >= p_since and coalesce(currency, 'IDR') = 'IDR'
   on conflict (platform, account_id, campaign_id, date) do update set spend = excluded.spend, impressions = excluded.impressions,
     clicks = excluded.clicks, conversions = excluded.conversions, revenue = excluded.revenue, normalized_at = now();

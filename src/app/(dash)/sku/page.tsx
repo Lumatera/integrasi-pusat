@@ -42,7 +42,7 @@ export default async function SkuPage({ searchParams }: PageProps<'/sku'>) {
       const bmap = new Map((bundles ?? []).map((b) => [b.id, b.bundle_code]));
       const smap = new Map(s.map((r) => [r.id, r.sku_code]));
       const codes = [...s.map((r) => r.sku_code), ...(bundles ?? []).map((b) => b.bundle_code as string)];
-      const mapRows = (maps ?? []).map((m) => ({ ...m, target: m.target_type === 'single' ? smap.get(m.target_id) : bmap.get(m.target_id) }));
+      const mapRows = (maps ?? []).map((m): Record<string, unknown> => ({ ...m, target: m.target_type === 'single' ? smap.get(m.target_id) : bmap.get(m.target_id) }));
       body = (
         <div className="stack">
           <section className="panel stack">
@@ -112,14 +112,14 @@ export default async function SkuPage({ searchParams }: PageProps<'/sku'>) {
         <div className="grid grid-2">
           <section className="panel stack">
             <h2>Log stok</h2>
-            <DataTable rows={(stockLog ?? []).map((l) => ({ ...l, sku: code.get(l.sku_id), delta: Number(l.new_qty) - Number(l.old_qty) }))} cols={[
+            <DataTable rows={(stockLog ?? []).map((l): Record<string, unknown> => ({ ...l, sku: code.get(l.sku_id), delta: Number(l.new_qty) - Number(l.old_qty) }))} cols={[
               { key: 'changed_at', label: 'Waktu', fmt: 'datetime' }, { key: 'sku', label: 'SKU' }, { key: 'old_qty', label: 'Lama', fmt: 'int' },
               { key: 'new_qty', label: 'Baru', fmt: 'int' }, { key: 'delta', label: 'Selisih', fmt: 'int' }, { key: 'reason', label: 'Alasan' }, { key: 'ref', label: 'Referensi' },
             ]} />
           </section>
           <section className="panel stack">
             <h2>Log harga & HPP</h2>
-            <DataTable rows={(priceLog ?? []).map((l) => ({ ...l, sku: l.target_type === 'bundle' ? `bundling #${l.target_id}` : code.get(l.target_id) }))} cols={[
+            <DataTable rows={(priceLog ?? []).map((l): Record<string, unknown> => ({ ...l, sku: l.target_type === 'bundle' ? `bundling #${l.target_id}` : code.get(l.target_id) }))} cols={[
               { key: 'changed_at', label: 'Waktu', fmt: 'datetime' }, { key: 'target_type', label: 'Jenis' }, { key: 'sku', label: 'SKU' },
               { key: 'old_price', label: 'Lama', fmt: 'rp' }, { key: 'new_price', label: 'Baru', fmt: 'rp' },
             ]} />

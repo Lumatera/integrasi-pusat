@@ -6,7 +6,18 @@ import { getSession } from '@/lib/auth';
 import { listShops } from '@/lib/shops';
 import { logoutAction } from '../login/actions';
 
-export default async function DashLayout({ children }: LayoutProps<'/'>) {
+// Semua halaman dashboard membaca sesi dan data saat request, jadi dirender di server per request.
+export const instant = false;
+
+export default function DashLayout({ children }: LayoutProps<'/'>) {
+  return (
+    <Suspense fallback={<div className="login"><p className="muted">Memuat dashboard…</p></div>}>
+      <Shell>{children}</Shell>
+    </Suspense>
+  );
+}
+
+async function Shell({ children }: { children: React.ReactNode }) {
   const session = await getSession();
   if (!session) redirect('/login');
   const shops = await listShops();
@@ -27,7 +38,9 @@ export default async function DashLayout({ children }: LayoutProps<'/'>) {
         <header className="topbar">
           <Suspense fallback={null}><FilterBar shops={shops} /></Suspense>
         </header>
-        <main className="content">{children}</main>
+        <main className="content">
+          <Suspense fallback={<div className="empty">Memuat data…</div>}>{children}</Suspense>
+        </main>
       </div>
     </div>
   );

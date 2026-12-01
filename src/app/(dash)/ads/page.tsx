@@ -18,7 +18,7 @@ export default async function AdsPage({ searchParams }: PageProps<'/ads'>) {
     return <><PageHead title="Ads" f={f} /><ErrorPanel error={e} /></>;
   }
   const c = d.cur ?? {}; const p = d.prev ?? {};
-  const daily = d.daily.map((r) => ({ ...r, roas: safeDiv(r.revenue, r.spend) }));
+  const daily = d.daily.map((r): Record<string, unknown> => ({ ...r, roas: safeDiv(r.revenue, r.spend) }));
   // Anomali: hari dengan spend > 1,5x rata-rata harian rentang ini
   const avgSpend = daily.length ? daily.reduce((s, r) => s + num(r.spend), 0) / daily.length : 0;
   const anomalies = daily.filter((r) => avgSpend > 0 && num(r.spend) > 1.5 * avgSpend);
@@ -50,7 +50,7 @@ export default async function AdsPage({ searchParams }: PageProps<'/ads'>) {
         </section>
         <section className="panel">
           <div className="panel-head"><h2>Per platform</h2></div>
-          <DataTable search={false} rows={d.by_platform.map((r) => ({ ...r, roas: safeDiv(r.revenue, r.spend), ctr: safeDiv(r.clicks, r.impressions) }))} cols={[
+          <DataTable search={false} rows={d.by_platform.map((r): Record<string, unknown> => ({ ...r, roas: safeDiv(r.revenue, r.spend), ctr: safeDiv(r.clicks, r.impressions) }))} cols={[
             { key: 'platform', label: 'Platform', fmt: 'platform' },
             { key: 'spend', label: 'Spend', fmt: 'rp' },
             { key: 'revenue', label: 'Omzet', fmt: 'rp' },
