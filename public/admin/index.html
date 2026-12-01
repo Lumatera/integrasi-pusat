@@ -185,10 +185,6 @@ tr:hover td{background:#fafaff}
     </div>
     <div class="grp">Dashboard</div>
     <button class="nav" data-view="utama">Utama</button>
-    <button class="nav" data-view="omni">Penjualan Omnichannel</button>
-    <button class="nav" data-view="live-video">Live &amp; Video</button>
-    <button class="nav" data-view="affiliate">Affiliate</button>
-    <button class="nav" data-view="ads">Ads</button>
     <div class="grp">Marketplace · Shopee</div>
     <button class="nav" data-view="shopee-products">Produk</button>
     <button class="nav" data-view="shopee-orders">Penjualan &amp; Order</button>
@@ -1822,6 +1818,9 @@ async function viewUtama(token) {
   const net = s.total.orders - s.total.cancelled;
   const liveIdr = live ? live.data.days.slice(-30).reduce((t, d) => t + (toIdr(d.gmv, d.currency ?? 'USD', d.day) ?? 0), 0) : 0;
   const affIdr = aff ? aff.data.totals.gmv : 0;
+  const liveDaily = live ? live.data.days.map((d) => ({ label: String(d.day).slice(5), value: toIdr(d.gmv, d.currency ?? 'USD', d.day) ?? 0 })) : [];
+  const liveChartCard = barChart(liveDaily, { fmt: (v) => fmtMoney(v, 'IDR') });
+  const topCreators = aff ? aff.data.creators.slice(0, 5).map((c) => `<tr>${td(esc(c.creator_nick_name || c.creator_user_name || '-'))}${td(fmtInt(c.sessions), true)}${td(fmtMoney(toIdr(c.gmv, 'IDR') ?? c.gmv ?? 0, 'IDR'), true)}</tr>`) : [];
   const mpRows = Object.entries(s.byMp).map(([mp, m]) => `<tr>${td(MP_LABEL[mp] ?? mp)}${td(fmtInt(m.orders - m.cancelled), true)}${td(fmtInt(m.cancelled), true)}${td(fmtMoney(m.idr, 'IDR'), true)}${td(s.total.idr ? ((m.idr / s.total.idr) * 100).toFixed(1) + '%' : '-', true)}</tr>`);
   const chart = barChart(s.days.map((d) => ({ label: String(d.day).slice(5), value: d.idr })), { fmt: (v) => fmtMoney(v, 'IDR') });
   const notes = [];
@@ -1835,7 +1834,6 @@ async function viewUtama(token) {
       <div class="hero-meta"><span>${esc(state.range.preset === 'today' ? 'Hari ini' : `${currentRange().from} s/d ${currentRange().to}`)}</span><span>${state.conns.filter((c) => c.status === 'aktif').length} koneksi aktif</span></div>
     </div>
     <div class="qa">
-      <button onclick="go('omni')">Penjualan omnichannel</button>
       <button onclick="go('shopee-live')">Live Shopee</button>
       <button onclick="go('tiktok-kol')">KOL &amp; affiliate</button>
       <button onclick="go('shopee-ads')">Ads Shopee</button>
@@ -1853,6 +1851,11 @@ async function viewUtama(token) {
         ${table([{ t: 'Marketplace' }, { t: 'Pesanan', num: true }, { t: 'Dibatalkan', num: true }, { t: 'Omzet', num: true }, { t: 'Kontribusi', num: true }], mpRows, 'Belum ada order dalam periode ini.')}
         <p class="muted" style="margin:10px 0 0">Omzet = total order yang tidak dibatalkan, dalam Rupiah memakai kurs harian.</p>
       </div>
+    </div>
+    <div class="two" style="margin-top:14px">
+      <div class="card chart-card"><div class="card-head"><h2>GMV live TikTok per hari</h2><span class="muted">periode terpilih</span></div>${liveChartCard}</div>
+      <div class="card"><div class="card-head"><h2>Top 5 creator affiliate</h2><span class="muted">TikTok, periode terpilih</span></div>
+        ${table([{ t: 'Creator' }, { t: 'Live', num: true }, { t: 'GMV', num: true }], topCreators, 'Belum ada creator pada periode ini.')}</div>
     </div>`;
   await appendModuleOverview(token, s);
 }
