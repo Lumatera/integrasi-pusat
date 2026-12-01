@@ -1,3 +1,4 @@
+import { requireSession } from '@/lib/auth';
 import { Kpi } from '@/components/kpi';
 import { TrendChart } from '@/components/charts';
 import { DataTable } from '@/components/data-table';
@@ -13,6 +14,7 @@ interface Kol {
 }
 
 export default async function KolPage({ searchParams }: PageProps<'/kol'>) {
+  await requireSession();
   const f = parseFilters(await searchParams);
   let d: Kol;
   try {

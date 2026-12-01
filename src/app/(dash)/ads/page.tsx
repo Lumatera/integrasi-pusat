@@ -1,3 +1,4 @@
+import { requireSession } from '@/lib/auth';
 import { Kpi } from '@/components/kpi';
 import { TrendChart } from '@/components/charts';
 import { DataTable } from '@/components/data-table';
@@ -10,6 +11,7 @@ type Agg = Record<string, number> | null;
 interface Ads { cur: Agg; prev: Agg; daily: Record<string, unknown>[]; by_platform: Record<string, unknown>[]; campaigns: Record<string, unknown>[]; computed_at: string | null }
 
 export default async function AdsPage({ searchParams }: PageProps<'/ads'>) {
+  await requireSession();
   const f = parseFilters(await searchParams);
   let d: Ads;
   try {

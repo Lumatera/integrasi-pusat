@@ -1,3 +1,4 @@
+import { requireSession } from '@/lib/auth';
 import Link from 'next/link';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
@@ -14,6 +15,7 @@ const TABS = [
 ];
 
 export default async function SkuPage({ searchParams }: PageProps<'/sku'>) {
+  await requireSession();
   const sp = await searchParams;
   const tab = TABS.some((t) => t.id === sp.tab) ? String(sp.tab) : 'single';
   const sb = db();

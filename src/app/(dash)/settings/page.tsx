@@ -1,8 +1,10 @@
+import { requireSession } from '@/lib/auth';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { SettingsForm } from './form';
 
 export default async function SettingsPage() {
+  await requireSession();
   try {
     const { data } = await db().from('ops_settings').select('key, value, updated_at');
     const get = (k: string) => (data ?? []).find((r) => r.key === k)?.value ?? {};

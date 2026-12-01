@@ -1,3 +1,4 @@
+import { requireSession } from '@/lib/auth';
 import { Kpi } from '@/components/kpi';
 import { TrendChart } from '@/components/charts';
 import { DataTable } from '@/components/data-table';
@@ -10,6 +11,7 @@ type Agg = Record<string, number> | null;
 interface Video { cur: Agg; prev: Agg; daily: Record<string, unknown>[]; by_author: Record<string, unknown>[]; top: Record<string, unknown>[]; computed_at: string | null }
 
 export default async function VideoPage({ searchParams }: PageProps<'/video'>) {
+  await requireSession();
   const f = parseFilters(await searchParams);
   let d: Video;
   try {

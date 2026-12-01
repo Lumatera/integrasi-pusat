@@ -1,3 +1,4 @@
+import { requireSession } from '@/lib/auth';
 import Link from 'next/link';
 import { Kpi } from '@/components/kpi';
 import { TrendChart } from '@/components/charts';
@@ -25,6 +26,7 @@ const MODULES: { key: string; label: string; href: string }[] = [
 ];
 
 export default async function OverviewPage({ searchParams }: PageProps<'/'>) {
+  await requireSession();
   const f = parseFilters(await searchParams);
   let d: Overview;
   try {

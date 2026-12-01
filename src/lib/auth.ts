@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { db } from './db';
 
 // Login memakai akun admin yang sudah ada (tabel admin_sessions, token disimpan sebagai hash sha256).
@@ -20,4 +21,11 @@ export function functionUrl(path: string): string {
   const base = process.env.SUPABASE_URL;
   if (!base) throw new Error('SUPABASE_URL belum diset');
   return `${base}/functions/v1/integrasi${path}`;
+}
+
+// Dipanggil di awal setiap halaman, sebelum data apa pun dibaca (jangan hanya mengandalkan layout).
+export async function requireSession(): Promise<{ adminId: string; expiresAt: string }> {
+  const s = await getSession();
+  if (!s) redirect('/login');
+  return s;
 }

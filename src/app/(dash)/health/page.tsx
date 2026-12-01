@@ -1,3 +1,4 @@
+import { requireSession } from '@/lib/auth';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { rpc } from '@/lib/db';
@@ -15,6 +16,7 @@ const FRESH: { key: string; label: string }[] = [
 ];
 
 export default async function HealthPage() {
+  await requireSession();
   let d: Health;
   try { d = await rpc<Health>('dash_health'); } catch (e) { return <><PageHead title="Sync & Data Health" /><ErrorPanel error={e} /></>; }
   const conn = d.connections.map((c): Record<string, unknown> => ({ ...c, state: c.health === 'connected' ? 'connected' : c.health === 'needs_reauth' ? 'needs_reauth' : 'not_connected' }));
