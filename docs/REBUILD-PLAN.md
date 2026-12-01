@@ -64,3 +64,23 @@ Data tabel lama dipindah dengan migrasi terverifikasi (jumlah baris dan total di
 ## 4. Yang perlu diverifikasi sebelum Fase 0 dimulai
 - Migrasi DDL akan dijalankan di database produksi yang sama. Setiap migrasi dicek hasilnya sebelum lanjut.
 - Tabel lama tidak dihapus sebelum data tersalin dan dicocokkan.
+
+## 5. Status pelaksanaan (2026-12-02)
+
+| Fase | Status | Bukti |
+|---|---|---|
+| 0 Fondasi | Selesai | Migrasi 0015–0023 diterapkan. Next.js 16 + TS di `src/`, build Vercel lulus, production di integrasi-pusat.vercel.app |
+| 1 Shop + Live + SKU | Selesai | 1.954.404 order ternormalisasi = jumlah baris sumber (Shopee 843.485, TikTok 1.106.507, WA 4.412). Import CSV: 191 SKU tunggal, 96 stok, 828 bundling. Re-import: 0 perubahan. HPP bundling = jumlah komponen (dicek di `sku_bundle_view`). 20 test lulus |
+| 2 Overview + Data Health | Selesai | `mart_shop_daily`, `mart_overview_daily`, `mart_health_score_daily`; backfill historis berjalan otomatis per bulan |
+| 3 Ads, KOL, Video | Selesai (dari data yang sudah ditarik) | ads_campaign_daily 26.5 rb baris, kol_affiliate_orders 130 rb, video_metrics_daily 305 rb, live_sessions 9,7 rb; tabel `*_history` mencatat perubahan angka |
+| 4 Alert & Decision Center | Selesai | 9 rule; diuji dengan data dummy dalam transaksi yang di-rollback (gmv_drop, roas_low, spend_jump terpicu) |
+| 5 Push stok | Tidak dikerjakan | Menunggu permintaan eksplisit |
+
+## 6. Penyimpangan dari spesifikasi (perlu diketahui)
+
+1. **Schema**: modul dipisah dengan prefix tabel di `public` (`shop_orders`, bukan `shop.orders`) karena API Supabase hanya membuka `public`.
+2. **Login tetap aktif**: spesifikasi tahap awal tanpa login, tetapi situs ini sudah dipakai produksi dan berisi data bisnis. Dashboard baru memakai akun admin yang sama dengan dashboard lama. Metode login produksi tetap keputusan user (GATE PRODUKSI).
+3. **Konektor**: penarikan API tetap di Edge Function `integrasi` (sudah berjalan, token & backfill aktif). Lapisan raw = tabel per aplikasi API & per endpoint yang sudah ada; normalisasi ke tabel modul berjalan di database.
+4. **OAuth connect / re-auth** masih lewat dashboard lama `/admin/`.
+5. **Tidak ada DELETE/DROP** di migrasi rombak. Komponen bundling yang hilang dari CSV ditandai `active = false`. Tabel lama tidak dihapus.
+6. **Definisi GMV**: nilai item (harga jual × qty) semua order kecuali yang belum dibayar (UNPAID), termasuk yang kemudian batal. Batal & refund terpisah.
