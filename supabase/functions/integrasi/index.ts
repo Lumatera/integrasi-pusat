@@ -1315,24 +1315,21 @@ async function shopeeLiveItemsSummary(url: URL, h: Record<string, string>): Prom
       if (!data || data.length < 1000) break;
     }
     const products = new Map<string, any>();
-    let sessions = 0;
+    const withItems = new Set<string>();
     for (let f = 0; ; f += 1000) {
-      const { data, error } = await db.from('affiliate_api_data').select('item_key,payload')
-        .eq('connection_id', cid).eq('api', 'shopee.live_items').range(f, f + 999);
+      const { data, error } = await db.from('shopee_live_items').select('session_id,item_id,name,image_url,current_price,currency')
+        .eq('connection_id', cid).neq('item_id', '-').range(f, f + 999);
       if (error) throw new Error(error.message);
       for (const r of data ?? []) {
-        if (!inRange.has(String(r.item_key))) continue;
-        sessions += 1;
-        for (const it of (r.payload?.list ?? [])) {
-          const id = String(it.item_id ?? '');
-          if (!id) continue;
-          const cur = products.get(id) ?? { item_id: id, name: it.name ?? null, image: it.image_url ?? null, price: it.price?.current_price ?? null, currency: it.price?.currency ?? 'IDR', sessions: 0 };
-          cur.sessions += 1;
-          products.set(id, cur);
-        }
+        if (!inRange.has(String(r.session_id))) continue;
+        withItems.add(String(r.session_id));
+        const cur = products.get(r.item_id) ?? { item_id: r.item_id, name: r.name ?? null, image: r.image_url ?? null, price: r.current_price ?? null, currency: r.currency ?? 'IDR', sessions: 0 };
+        cur.sessions += 1;
+        products.set(r.item_id, cur);
       }
       if (!data || data.length < 1000) break;
     }
+    const sessions = withItems.size;
     const list = [...products.values()].sort((a, b) => b.sessions - a.sessions).slice(0, 30);
     return json({ data: { sessions_with_items: sessions, sessions_in_range: inRange.size, products: list } }, 200, h);
   } catch (e) {
@@ -1342,6 +1339,64 @@ async function shopeeLiveItemsSummary(url: URL, h: Record<string, string>): Prom
 
 // Daftar produk per sesi Shopee Live (get_item_list), untuk semua sesi di shopee_live_watch.
 // Diproses bertahap: sesi yang sudah punya baris di affiliate_api_data dilewati. Batas 60 detik per run.
+// Produk per sesi (get_item_list) disimpan per baris ke shopee_live_items. Sesi tanpa produk diberi penanda item_id '-'.
+async function liveItemsUpsert(connId: string, sid: string, list: any[]): Promise<void> {
+  const now = new Date().toISOString();
+  let rows = list.map((it: any) => ({
+    connection_id: connId, session_id: sid, item_id: String(it.item_id ?? it.item?.item_id ?? ''),
+    name: it.name ?? it.item?.name ?? null, image_url: it.image_url ?? it.item?.image_url ?? null,
+    current_price: it.price?.current_price ?? null, original_price: it.price?.original_price ?? null,
+    currency: it.price?.currency ?? null, commission_rate: it.affiliate?.commission_rate ?? null,
+    payload: it, fetched_at: now,
+  })).filter((r: any) => r.item_id);
+  if (!rows.length) rows = [{ connection_id: connId, session_id: sid, item_id: '-', name: null, image_url: null, current_price: null, original_price: null, currency: null, commission_rate: null, payload: {}, fetched_at: now }];
+  const { error } = await db.from('shopee_live_items').upsert(rows, { onConflict: 'connection_id,session_id,item_id' });
+  if (error) throw new Error(error.message);
+}
+
+// Metrik per produk dalam sesi (get_session_item_metric) dan komentar terbaru (get_latest_comment_list).
+// Hanya berhasil saat sesi sedang live; sesi lain dilewati tanpa menghentikan job.
+const LIVE_METRIC_EVERY_MS = 5 * 60 * 1000;
+async function liveSessionLiveSafe(conn: any): Promise<void> {
+  try {
+    const next = Number(await getState(`livem:${conn.id}:next_at`)) || 0;
+    if (Date.now() < next) return;
+    await setState(`livem:${conn.id}:next_at`, String(Date.now() + LIVE_METRIC_EVERY_MS));
+    const partnerKey = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+    if (!partnerKey) return;
+    const { token, userId } = await shopeeLiveToken(conn, partnerKey);
+    const { data: ws } = await db.from('shopee_live_watch').select('session_id,start_time').eq('connection_id', conn.id)
+      .gte('start_time', new Date(Date.now() - 12 * 3600 * 1000).toISOString()).limit(20);
+    const notes: string[] = [];
+    for (const w of ws ?? []) {
+      const sid = String(w.session_id);
+      try {
+        let offset = 0;
+        for (let page = 1; page <= 10; page++) {
+          const d: any = await shopeeLiveGet(conn, partnerKey, token, userId, '/api/v2/livestream/get_session_item_metric', { session_id: sid, offset, page_size: 50 });
+          const now = new Date().toISOString();
+          const rows = (d?.list ?? []).map((x: any) => ({ connection_id: conn.id, session_id: sid, item_id: String(x.item?.item_id ?? x.item_id ?? ''), payload: x, fetched_at: now })).filter((r: any) => r.item_id);
+          if (rows.length) { const { error } = await db.from('shopee_live_item_metric').upsert(rows, { onConflict: 'connection_id,session_id,item_id' }); if (error) throw new Error(error.message); }
+          if (!d?.more) break;
+          offset = Number(d?.next_offset ?? offset + 50);
+        }
+      } catch (e) { notes.push(`metrik ${sid}: ${(e as Error).message.slice(0, 120)}`); }
+      try {
+        const d: any = await shopeeLiveGet(conn, partnerKey, token, userId, '/api/v2/livestream/get_latest_comment_list', { session_id: sid, offset: 0 });
+        const now = new Date().toISOString();
+        const rows = (d?.list ?? []).map((c: any, i: number) => ({
+          connection_id: conn.id, session_id: sid, comment_id: String(c.comment_id ?? c.id ?? `${c.create_time ?? ''}-${c.user_id ?? ''}-${i}`),
+          created_at: c.create_time ? new Date(Number(c.create_time) * 1000).toISOString() : null, payload: c, fetched_at: now,
+        }));
+        if (rows.length) { const { error } = await db.from('shopee_live_comments').upsert(rows, { onConflict: 'connection_id,session_id,comment_id' }); if (error) throw new Error(error.message); }
+      } catch (e) { notes.push(`komentar ${sid}: ${(e as Error).message.slice(0, 120)}`); }
+    }
+    await setState(`livem:${conn.id}:last_error`, notes.slice(0, 3).join(' | '));
+  } catch (e) {
+    await setState(`livem:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
+  }
+}
+
 async function liveItemsSafe(conn: any): Promise<void> {
   try {
     const partnerKey = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
@@ -1349,8 +1404,8 @@ async function liveItemsSafe(conn: any): Promise<void> {
     const { token, userId } = await shopeeLiveToken(conn, partnerKey);
     const have = new Set<string>();
     for (let from = 0; ; from += 1000) {
-      const { data } = await db.from('affiliate_api_data').select('item_key').eq('connection_id', conn.id).eq('api', 'shopee.live_items').range(from, from + 999);
-      for (const r of data ?? []) have.add(String(r.item_key));
+      const { data } = await db.from('shopee_live_items').select('session_id').eq('connection_id', conn.id).range(from, from + 999);
+      for (const r of data ?? []) have.add(String(r.session_id));
       if (!data || data.length < 1000) break;
     }
     const sids: string[] = [];
@@ -1374,10 +1429,10 @@ async function liveItemsSafe(conn: any): Promise<void> {
           offset = Number(d?.next_offset ?? offset + 100);
           await new Promise((r) => setTimeout(r, 800));
         }
-        await affPullSave(conn.id, 'shopee.live_items', sid, { list, count: list.length });
+        await liveItemsUpsert(conn.id, sid, list);
       } catch (e) {
         // Sesi yang gagal tetap ditandai selesai, supaya tidak menghalangi sesi lain
-        await affPullSave(conn.id, 'shopee.live_items', sid, { list: [], error: (e as Error).message.slice(0, 300) });
+        await liveItemsUpsert(conn.id, sid, []);
       }
       saved += 1;
       await new Promise((r) => setTimeout(r, 800));
@@ -2652,6 +2707,10 @@ function shopeeThreeMonthFloor(): string {
 // Backfill kampanye TikTok Ads per jendela 30 hari untuk setiap akun iklan (baris per kampanye per hari)
 const BF_ADS_WIN = 30;
 async function backfillAdsSafe(conn: any): Promise<void> {
+  // Jeda antar run supaya beban CPU per menit tidak melampaui batas Edge Function
+  const thrKey = `thr:${conn.id}:bf_ads`;
+  if (Date.now() < (Number(await getState(thrKey)) || 0)) return;
+  await setState(thrKey, String(Date.now() + 5 * 60 * 1000));
   try {
     const st = await bfGet(conn.id, 'tt_ads');
     if (st.done) return;
@@ -2696,6 +2755,10 @@ async function backfillAdsSafe(conn: any): Promise<void> {
 }
 
 async function backfillSafe(conn: any): Promise<void> {
+  // Jeda antar run supaya beban CPU per menit tidak melampaui batas Edge Function
+  const thrKey = `thr:${conn.id}:bf_orders`;
+  if (Date.now() < (Number(await getState(thrKey)) || 0)) return;
+  await setState(thrKey, String(Date.now() + 5 * 60 * 1000));
   const src = conn.label === 'tiktok_shop' ? 'tt_orders' : conn.label === 'shopee_affiliate' ? 'shopee_conv' : null;
   if (!src) return;
   try {
@@ -2755,6 +2818,10 @@ async function ttVideosDayResume(conn: any, secret: string, token: string, day: 
 }
 
 async function backfillVideosSafe(conn: any): Promise<void> {
+  // Jeda antar run supaya beban CPU per menit tidak melampaui batas Edge Function
+  const thrKey = `thr:${conn.id}:bf_videos`;
+  if (Date.now() < (Number(await getState(thrKey)) || 0)) return;
+  await setState(thrKey, String(Date.now() + 5 * 60 * 1000));
   try {
     const st = await bfGet(conn.id, 'tt_videos');
     if (st.done) return;
@@ -2858,6 +2925,10 @@ async function bfTtPackages(conn: any, secret: string, token: string, start: str
 }
 
 async function backfillPackagesSafe(conn: any): Promise<void> {
+  // Jeda antar run supaya beban CPU per menit tidak melampaui batas Edge Function
+  const thrKey = `thr:${conn.id}:bf_packages`;
+  if (Date.now() < (Number(await getState(thrKey)) || 0)) return;
+  await setState(thrKey, String(Date.now() + 5 * 60 * 1000));
   try {
     const st = await bfGet(conn.id, 'tt_pkg7');
     if (st.done) return;
@@ -4204,12 +4275,13 @@ async function syncAll(req: Request, h: Record<string, string>): Promise<Respons
     const vidJob = c.label === 'tiktok_shop' ? Promise.all([backfillVideosSafe(c), refreshVideosRecentSafe(c)]) : null;
     const logJob = c.label === 'tiktok_shop' ? Promise.all([backfillPackagesSafe(c), warehousesDailySafe(c)]) : null;
     const amsDayJob = c.label === 'shopee_affiliate' ? amsDailySafe(c) : null;
+    const liveMetJob = c.label === 'shopee_live' ? liveSessionLiveSafe(c) : null;
     const bfJob = (c.label === 'tiktok_shop' || c.label === 'shopee_affiliate') ? backfillSafe(c) : c.label === 'tiktok_ads' ? backfillAdsSafe(c) : null;
     const optJob = c.label === 'shopee_affiliate' ? shopeeAffOptimizationSafe(c) : null;
     const finJob2 = (c.marketplace === 'tiktok' && c.label === 'tiktok_shop') ? finSafe(c) : null;
     const liveItemsJob = c.label === 'shopee_live' ? Promise.all([liveItemsSafe(c), liveExtrasProbe(c).catch((e) => setState(`probe9:${c.id}:fatal`, String((e as Error)?.message ?? e).slice(0, 300)))]) : null;
     const outreachJob = (c.marketplace === 'tiktok' && c.label === 'tiktok_shop') ? Promise.all([outreachSafe(c), outreachTimeProbe(c).catch((e) => setState(`probe8:${c.id}:fatal`, String((e as Error)?.message ?? e).slice(0, 300)))]) : null;
-    const extra = [vidJob, logJob, bfJob, sampleJob, amsDayJob, liveJob, prodJob, retJob, affJob, finJob, adsJob, phJob, apJob, tcJob, slJob, vpJob, epJob, vdJob, apv6Job, affoJob, convJob, optJob, finJob2, outreachJob, liveItemsJob, adsCampJob].filter(Boolean) as Promise<unknown>[];
+    const extra = [liveMetJob, vidJob, logJob, bfJob, sampleJob, amsDayJob, liveJob, prodJob, retJob, affJob, finJob, adsJob, phJob, apJob, tcJob, slJob, vpJob, epJob, vdJob, apv6Job, affoJob, convJob, optJob, finJob2, outreachJob, liveItemsJob, adsCampJob].filter(Boolean) as Promise<unknown>[];
     if (typeof EdgeRuntime !== 'undefined') {
       EdgeRuntime.waitUntil(job);
       for (const x of extra) EdgeRuntime.waitUntil(x);
