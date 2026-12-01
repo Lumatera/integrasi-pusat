@@ -26,8 +26,8 @@ export default async function AdsPage({ searchParams }: PageProps<'/ads'>) {
   const anomalies = daily.filter((r) => avgSpend > 0 && num(r.spend) > 1.5 * avgSpend);
   return (
     <>
-      <PageHead title="Ads" desc="Shopee Ads (level toko) dan TikTok Ads (per kampanye). Omzet = gross revenue dari API bila tersedia."
-        f={f} updated={d.computed_at} source="shopee ads get_all_cpc_ads_daily_performance · tiktok report/integrated/get → ads_campaign_daily" />
+      <PageHead title="Ads" desc="Shopee Ads (level toko) dan TikTok Ads per kampanye: kampanye reguler + GMV Max. Omzet GMV Max = gross revenue sesuai definisi TikTok."
+        f={f} updated={d.computed_at} source="shopee ads get_all_cpc_ads_daily_performance · tiktok report/integrated/get + gmv_max/report/get → ads_campaign_daily" />
       <section className="kpis">
         <Kpi lead label="Spend" cur={c.spend} prev={p.spend} f="rp" invert />
         <Kpi label="Omzet atribusi" cur={c.revenue} prev={p.revenue} f="rp" />
@@ -35,7 +35,7 @@ export default async function AdsPage({ searchParams }: PageProps<'/ads'>) {
         <Kpi label="Klik" cur={c.clicks} prev={p.clicks} f="int" />
         <Kpi label="CTR" cur={safeDiv(c.clicks, c.impressions)} prev={safeDiv(p.clicks, p.impressions)} f="pct" ratioDelta />
         <Kpi label="CPC" cur={safeDiv(c.spend, c.clicks)} prev={safeDiv(p.spend, p.clicks)} f="rp" invert />
-        <Kpi label="Konversi" cur={c.conversions} prev={p.conversions} f="int" />
+        <Kpi label="Order dari iklan" cur={c.conversions} prev={p.conversions} f="int" note="Shopee broad order + GMV Max orders" />
       </section>
       {anomalies.length ? (
         <div className="notice">

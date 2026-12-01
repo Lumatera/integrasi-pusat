@@ -4,6 +4,10 @@ import { ErrorPanel, PageHead } from '@/components/page-head';
 import { rpc } from '@/lib/db';
 import { dateTime } from '@/lib/format';
 
+interface Extra {
+  scopes: Record<string, unknown>[]; permission_errors: Record<string, unknown>[];
+  reconciliation: Record<string, unknown>[]; raw: { rows_24h: number; last: string | null };
+}
 interface Health {
   connections: Record<string, unknown>[]; runs: Record<string, unknown>[]; failed_runs: Record<string, unknown>[];
   freshness: Record<string, string | null>; source_errors: Record<string, unknown>[]; unmapped: Record<string, unknown>[];
@@ -17,8 +21,13 @@ const FRESH: { key: string; label: string }[] = [
 
 export default async function HealthPage() {
   await requireSession();
-  let d: Health;
-  try { d = await rpc<Health>('dash_health'); } catch (e) { return <><PageHead title="Sync & Data Health" /><ErrorPanel error={e} /></>; }
+  let d: Health; let x: Extra;
+  try {
+    [d, x] = await Promise.all([rpc<Health>('dash_health'), rpc<Extra>('dash_health_extra')]);
+  } catch (e) { return <><PageHead title="Sync & Data Health" /><ErrorPanel error={e} /></>; }
+  const recon = x.reconciliation.map((r): Record<string, unknown> => ({ ...r, diff_pct: r.diff_pct == null ? null : Number(r.diff_pct) / 100 }));
+  const integrity = ['order_count_vs_source', 'mart_gmv_vs_orders', 'campaign_sum_vs_account'];
+  const bad = recon.filter((r) => integrity.includes(String(r.check_name)) && Math.abs(Number(r.diff_pct ?? 1)) > 0.005);
   const conn = d.connections.map((c): Record<string, unknown> => ({ ...c, state: c.health === 'connected' ? 'connected' : c.health === 'needs_reauth' ? 'needs_reauth' : 'not_connected' }));
   return (
     <>
@@ -42,6 +51,49 @@ export default async function HealthPage() {
           </table>
         </div>
       </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Rekonsiliasi (14 hari)</h2>
+          <p>Integritas: dashboard harus sama dengan sumbernya. Pembanding platform: selisih karena definisi berbeda ditampilkan apa adanya.</p>
+        </div>
+        {bad.length ? <div className="notice" role="alert">{bad.length} pemeriksaan integritas berselisih lebih dari 0,5%. Lihat baris bertanda.</div>
+          : <p className="small pos" style={{ marginBottom: 8 }}>Semua pemeriksaan integritas cocok (selisih ≤ 0,5%).</p>}
+        <DataTable rows={recon} initialSort={{ key: 'date' }} cols={[
+          { key: 'date', label: 'Tanggal', fmt: 'date' }, { key: 'module', label: 'Modul' }, { key: 'platform', label: 'Platform', fmt: 'platform' },
+          { key: 'check_name', label: 'Pemeriksaan' }, { key: 'dashboard_value', label: 'Dashboard', fmt: 'int' }, { key: 'platform_value', label: 'Sumber/platform', fmt: 'int' },
+          { key: 'diff_pct', label: 'Selisih', fmt: 'pct' }, { key: 'note', label: 'Catatan', fmt: 'clip' },
+        ]} />
+      </section>
+      <div className="grid grid-2">
+        <section className="panel">
+          <div className="panel-head"><h2>Scope per koneksi</h2><p>Dari respons token API. Atur scope wajib di Settings.</p></div>
+          <div className="table-wrap">
+            <table className="t">
+              <thead><tr><th>Aplikasi</th><th>Scope diberikan</th><th>Dicek</th></tr></thead>
+              <tbody>
+                {x.scopes.map((c) => {
+                  const g = Array.isArray(c.granted_scopes) ? (c.granted_scopes as unknown[]).map(String) : null;
+                  return (
+                    <tr key={String(c.id)}>
+                      <td>{String(c.label)}</td>
+                      <td className="small">{g ? <span title={g.join(', ')}>{g.length} scope: {g.slice(0, 6).join(', ')}{g.length > 6 ? ', …' : ''}</span> : <span className="muted">belum tercatat</span>}</td>
+                      <td className="nowrap small">{dateTime(c.scopes_checked_at)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section className="panel">
+          <div className="panel-head"><h2>Endpoint ditolak (izin/scope)</h2><p>Dari log respons API 3 hari terakhir</p></div>
+          <DataTable rows={x.permission_errors} search={false} empty="Tidak ada endpoint yang ditolak karena izin." cols={[
+            { key: 'label', label: 'Aplikasi' }, { key: 'endpoint', label: 'Endpoint', fmt: 'clip' }, { key: 'hits', label: 'Kali', fmt: 'int' },
+            { key: 'message', label: 'Pesan', fmt: 'clip' }, { key: 'last_seen', label: 'Terakhir', fmt: 'datetime' },
+          ]} />
+          <p className="small muted" style={{ marginTop: 8 }}>Log respons API mentah (append-only): {x.raw.rows_24h.toLocaleString('id-ID')} respons dalam 24 jam, terakhir {dateTime(x.raw.last)}.</p>
+        </section>
+      </div>
       <div className="grid grid-2">
         <section className="panel">
           <div className="panel-head"><h2>Kesegaran data</h2></div>

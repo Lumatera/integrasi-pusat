@@ -17,6 +17,32 @@ const db: SupabaseClient = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
+// ---------- raw API log (append-only, disimpan selamanya) ----------
+// Setiap respons API data disimpan apa adanya ke raw_api_responses. Parameter rahasia (token, sign) dibuang.
+// Endpoint token/OAuth tidak dicatat karena isinya rahasia.
+const RAW_SECRET_KEYS = new Set(['access_token', 'refresh_token', 'sign', 'app_secret', 'partner_key', 'code']);
+let RAW_BUF: Record<string, unknown>[] = [];
+function rawClean(params: Record<string, unknown> | undefined): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(params ?? {})) if (!RAW_SECRET_KEYS.has(k)) out[k] = v;
+  return out;
+}
+function rawLog(platform: string, connId: string | null, endpoint: string, params: Record<string, unknown> | undefined, status: number, body: unknown) {
+  RAW_BUF.push({ platform, connection_id: connId, endpoint, params: rawClean(params), status, body: body ?? null, fetched_at: new Date().toISOString() });
+  if (RAW_BUF.length >= 25) rawSchedule();
+}
+async function rawFlush(): Promise<void> {
+  while (RAW_BUF.length) {
+    const batch = RAW_BUF.splice(0, 25);
+    const { error } = await db.from('raw_api_responses').insert(batch);
+    if (error) console.error('raw_api_responses insert gagal:', error.message);
+  }
+}
+function rawSchedule() {
+  const p = rawFlush();
+  try { (globalThis as any).EdgeRuntime?.waitUntil(p); } catch { /* lingkungan tanpa waitUntil */ }
+}
+
 const SHOPEE_HOSTS: Record<string, string> = {
   sandbox: 'https://partner.test-stable.shopeemobile.com',
   production: 'https://partner.shopeemobile.com',
@@ -217,17 +243,17 @@ async function tiktokSign(secret: string, path: string, params: Record<string, s
   return hmacHex(secret, secret + base + body + secret);
 }
 
-async function authorizeTiktok(conn: any, h: Record<string, string>): Promise<Response> {
+async function authorizeTiktok(conn: any, h: Record<string, string>, statePrefix = ''): Promise<Response> {
   if (!conn.service_id) return json({ error: 'Service ID belum diisi' }, 400, h);
   if (!conn.app_key || !conn.app_secret_vault_name) return json({ error: 'App Key atau App Secret belum diisi' }, 400, h);
-  const state = randomToken(24);
+  const state = statePrefix + randomToken(24);
   const { error: stErr } = await db.from('oauth_states').insert({
     state,
     connection_id: conn.id,
     expires_at: new Date(Date.now() + STATE_TTL_MS).toISOString(),
   });
   if (stErr) return json({ error: 'Gagal membuat state otorisasi' }, 500, h);
-  await db.from('marketplace_connections').update({ status: 'menunggu_otorisasi', last_error: null }).eq('id', conn.id);
+  if (conn.status !== 'aktif') await db.from('marketplace_connections').update({ status: 'menunggu_otorisasi', last_error: null }).eq('id', conn.id);
   return json({ url: `${TIKTOK_AUTHORIZE}?service_id=${encodeURIComponent(conn.service_id)}&state=${state}` }, 200, h);
 }
 
@@ -280,6 +306,9 @@ async function tiktokCallback(url: URL): Promise<Response> {
       shop_cipher: shop?.cipher ?? null,
       refresh_token_vault_id: refreshId,
       token_expires_at: new Date(expAt * 1000).toISOString(),
+      granted_scopes: Array.isArray(data.granted_scopes) ? data.granted_scopes : null,
+      scopes_checked_at: new Date().toISOString(),
+      authorized_at: new Date().toISOString(),
     }).eq('id', conn.id);
   } catch (e) {
     const msg = (e as Error).message ?? 'Gagal';
@@ -287,7 +316,7 @@ async function tiktokCallback(url: URL): Promise<Response> {
     return fail(msg, 502);
   }
 
-  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + '/admin/?connected=' + conn.id, 302);
+  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + (state.startsWith('n_') ? '/settings?connected=' : '/admin/?connected=') + conn.id, 302);
   return htmlPage('Toko terhubung', 'Otorisasi TikTok Shop berhasil. Anda bisa menutup halaman ini.');
 }
 
@@ -299,14 +328,14 @@ const TIKTOK_ADS_PORTAL = 'https://business-api.tiktok.com/portal/auth';
 const ADS_SYNC_EVERY_MS = 60 * 60 * 1000;
 const tiktokAdsRedirect = () => `${PUBLIC_BASE_URL || 'https://integrasi-pusat.vercel.app'}/api/tiktok-ads/callback`;
 
-async function authorizeTiktokAds(conn: any, h: Record<string, string>): Promise<Response> {
+async function authorizeTiktokAds(conn: any, h: Record<string, string>, statePrefix = ''): Promise<Response> {
   if (!conn.app_key || !conn.app_secret_vault_name) return json({ error: 'App ID atau Secret belum diisi' }, 400, h);
-  const state = randomToken(24);
+  const state = statePrefix + randomToken(24);
   const { error: stErr } = await db.from('oauth_states').insert({
     state, connection_id: conn.id, expires_at: new Date(Date.now() + STATE_TTL_MS).toISOString(),
   });
   if (stErr) return json({ error: 'Gagal membuat state otorisasi' }, 500, h);
-  await db.from('marketplace_connections').update({ status: 'menunggu_otorisasi', last_error: null }).eq('id', conn.id);
+  if (conn.status !== 'aktif') await db.from('marketplace_connections').update({ status: 'menunggu_otorisasi', last_error: null }).eq('id', conn.id);
   const url = `${TIKTOK_ADS_PORTAL}?app_id=${encodeURIComponent(conn.app_key)}&state=${state}&redirect_uri=${encodeURIComponent(tiktokAdsRedirect())}`;
   return json({ url }, 200, h);
 }
@@ -337,13 +366,16 @@ async function tiktokAdsCallback(url: URL): Promise<Response> {
     await setState(`ads:${conn.id}:advertisers`, JSON.stringify(advIds));
     await db.from('marketplace_connections').update({
       status: 'aktif', last_error: null, shop_id: advIds[0] ?? null,
+      granted_scopes: Array.isArray(j.data.scope) ? j.data.scope.map((x: unknown) => String(x)) : null,
+      scopes_checked_at: new Date().toISOString(),
+      authorized_at: new Date().toISOString(),
     }).eq('id', conn.id);
   } catch (e) {
     const msg = (e as Error).message ?? 'Gagal';
     await db.from('marketplace_connections').update({ status: 'error', last_error: msg }).eq('id', conn.id);
     return callbackFail(msg, 502);
   }
-  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + '/admin/?connected=' + conn.id, 302);
+  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + (state.startsWith('n_') ? '/settings?connected=' : '/admin/?connected=') + conn.id, 302);
   return htmlPage('Akun iklan terhubung', 'Otorisasi TikTok Ads berhasil. Anda bisa menutup halaman ini.');
 }
 
@@ -351,6 +383,7 @@ async function adsGet(token: string, path: string, params: Record<string, unknow
   const qs = new URLSearchParams(Object.fromEntries(Object.entries(params).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)])));
   const res = await fetch(`${TIKTOK_ADS_API}${path}?${qs}`, { headers: { 'Access-Token': token }, signal: AbortSignal.timeout(20000) });
   const j: any = await res.json();
+  rawLog('tiktok_ads', null, path, params as Record<string, unknown>, res.status, j);
   if (j.code !== 0) throw new Error(`TikTok Ads ${path}: code=${j.code} ${j.message ?? ''}`.trim());
   return j.data ?? {};
 }
@@ -473,6 +506,110 @@ async function adsCampaignSafe(conn: any): Promise<void> {
     await adsCampaignSync(conn);
   } catch (e) {
     await setState(`adsc:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
+  }
+}
+
+// ---------- TikTok Ads: GMV Max (omzet & order atribusi iklan toko) ----------
+// Laporan /report/integrated/get tidak memberi omzet untuk kampanye GMV Max. Endpoint khusus: /gmv_max/report/get/
+// (maks 30 hari per permintaan untuk data harian, satu store per permintaan).
+const GMVMAX_METRICS = ['cost', 'net_cost', 'orders', 'cost_per_order', 'gross_revenue', 'roi'];
+const GMVMAX_EVERY_MS = 60 * 60 * 1000;
+
+async function gmvMaxStores(conn: any, token: string, adv: string): Promise<string[]> {
+  const key = `gmvmax:${conn.id}:stores:${adv}`;
+  const cached = await getState(key);
+  if (cached) {
+    const c = JSON.parse(cached);
+    if (Date.now() - (c.at ?? 0) < 24 * 60 * 60 * 1000) return c.ids ?? [];
+  }
+  const d: any = await adsGet(token, '/gmv_max/store/list/', { advertiser_id: adv });
+  await affPullSave(conn.id, 'tt_ads.gmv_max_stores', adv, d);
+  const ids = [...new Set<string>((d.store_list ?? []).filter((x: any) => x.is_gmv_max_available !== false).map((x: any) => String(x.store_id)))];
+  await setState(key, JSON.stringify({ ids, at: Date.now() }));
+  return ids;
+}
+
+async function gmvMaxWindow(conn: any, token: string, adv: string, store: string, start: string, end: string, keyPrefix: string): Promise<number> {
+  let n = 0;
+  for (let page = 1; page <= 30; page++) {
+    const d: any = await adsGet(token, '/gmv_max/report/get/', {
+      advertiser_id: adv, store_ids: [store], start_date: start, end_date: end,
+      dimensions: ['campaign_id', 'stat_time_day'], metrics: GMVMAX_METRICS,
+      filtering: { campaign_statuses: ['STATUS_ALL'] }, page, page_size: 200,
+    });
+    const list = d.list ?? [];
+    n += list.length;
+    await affPullSave(conn.id, 'tt_ads.gmv_max_daily', `${keyPrefix}:${adv}:${store}:p${page}`, { list, page_info: d.page_info ?? null, window: { start, end }, advertiser_id: adv, store_id: store });
+    if (Number(d.page_info?.total_page ?? 1) <= page || !list.length) break;
+    await new Promise((r) => setTimeout(r, 400)); // batas QPS laporan GMV Max
+  }
+  return n;
+}
+
+// Nama & status kampanye GMV Max (untuk tampilan)
+async function gmvMaxCampaigns(conn: any, token: string, adv: string): Promise<void> {
+  const list: any[] = [];
+  for (let page = 1; page <= 10; page++) {
+    const d: any = await adsGet(token, '/gmv_max/campaign/get/', { advertiser_id: adv, filtering: { gmv_max_promotion_types: ['PRODUCT', 'LIVE'] }, page, page_size: 100 });
+    for (const x of d.list ?? []) list.push({ campaign_id: String(x.campaign_id ?? ''), campaign_name: x.campaign_name ?? null, operation_status: x.operation_status ?? null, promotion_type: x.gmv_max_promotion_type ?? x.shopping_ads_type ?? null });
+    if (Number(d.page_info?.total_page ?? 1) <= page) break;
+  }
+  await affPullSave(conn.id, 'tt_ads.gmv_max_campaigns', adv, { list });
+}
+
+async function gmvMaxSafe(conn: any): Promise<void> {
+  try {
+    const next = Number(await getState(`gmvmax:${conn.id}:next_at`)) || 0;
+    if (Date.now() < next) return;
+    await setState(`gmvmax:${conn.id}:next_at`, String(Date.now() + GMVMAX_EVERY_MS));
+    const token = await readSecret(secretName(conn.id, 'access_token'));
+    if (!token) throw new Error('Akses TikTok Ads belum ada. Hubungkan ulang akun.');
+    const ids: string[] = JSON.parse((await getState(`ads:${conn.id}:advertisers`)) || '[]');
+    const end = bfYesterday();
+    const start = bfAddDays(end, -29);
+    let n = 0;
+    for (const adv of ids) {
+      const stores = await gmvMaxStores(conn, token, adv);
+      if (stores.length) await gmvMaxCampaigns(conn, token, adv).catch((e) => setState(`gmvmax:${conn.id}:campaigns_error`, String((e as Error).message).slice(0, 300)));
+      for (const store of stores) n += await gmvMaxWindow(conn, token, adv, store, start, end, 'r');
+    }
+    await setState(`gmvmax:${conn.id}:last`, JSON.stringify({ records: n, range: `${start}..${end}`, at: new Date().toISOString() }));
+    await setState(`gmvmax:${conn.id}:last_error`, '');
+  } catch (e) {
+    await setState(`gmvmax:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
+    await setState(`gmvmax:${conn.id}:next_at`, String(Date.now() + 10 * 60 * 1000)); // coba lagi 10 menit
+  }
+}
+
+async function backfillGmvMaxSafe(conn: any): Promise<void> {
+  const thrKey = `thr:${conn.id}:bf_gmvmax`;
+  if (Date.now() < (Number(await getState(thrKey)) || 0)) return;
+  await setState(thrKey, String(Date.now() + 5 * 60 * 1000));
+  try {
+    const st = await bfGet(conn.id, 'tt_gmvmax');
+    if (st.done) return;
+    const token = await readSecret(secretName(conn.id, 'access_token'));
+    if (!token) throw new Error('Akses TikTok Ads belum ada. Hubungkan ulang akun.');
+    const ids: string[] = JSON.parse((await getState(`ads:${conn.id}:advertisers`)) || '[]');
+    const started = Date.now();
+    let cur = st;
+    while (!cur.done && Date.now() - started < BF_BUDGET_MS) {
+      const end = cur.end ?? bfAddDays(bfYesterday(), -30);
+      let start = bfAddDays(end, -29);
+      if (start < BF_FLOOR) start = BF_FLOOR;
+      if (end < BF_FLOOR) { cur = { ...cur, done: true }; break; }
+      let n = 0;
+      for (const adv of ids) {
+        for (const store of await gmvMaxStores(conn, token, adv)) n += await gmvMaxWindow(conn, token, adv, store, start, end, `w${start}`);
+      }
+      const streak = n === 0 ? cur.streak + 1 : 0;
+      cur = { end: bfAddDays(start, -1), streak, windows: cur.windows + 1, records: cur.records + n,
+        done: streak >= BF_EMPTY_STOP || bfAddDays(start, -1) < BF_FLOOR, last: { start, end, records: n, at: new Date().toISOString() } };
+      await bfSet(conn.id, 'tt_gmvmax', cur);
+    }
+    await setState(`bf:${conn.id}:tt_gmvmax:last_error`, '');
+  } catch (e) {
+    await setState(`bf:${conn.id}:tt_gmvmax:last_error`, (e as Error).message.slice(0, 400));
   }
 }
 
@@ -954,12 +1091,12 @@ const SHOPEE_LIVE_AUTH = 'https://open.shopee.com/auth';
 const SHOPEE_LIVE_CALLBACK = () => `${PUBLIC_BASE_URL || 'https://integrasi-pusat.vercel.app'}/api/shopee-live/callback`;
 const SHOPEE_LIVE_TOKEN_PREFIX = (id: string) => `conn:${id}:ls_`;
 
-async function authorizeShopeeLive(conn: any, h: Record<string, string>): Promise<Response> {
+async function authorizeShopeeLive(conn: any, h: Record<string, string>, statePrefix = ''): Promise<Response> {
   if (!conn.partner_id || !conn.app_secret_vault_name) return json({ error: 'Partner ID atau Partner Key belum diisi' }, 400, h);
-  const state = randomToken(24);
+  const state = statePrefix + randomToken(24);
   const { error: stErr } = await db.from('oauth_states').insert({ state, connection_id: conn.id, expires_at: new Date(Date.now() + STATE_TTL_MS).toISOString() });
   if (stErr) return json({ error: 'Gagal membuat state otorisasi' }, 500, h);
-  await db.from('marketplace_connections').update({ status: 'menunggu_otorisasi', last_error: null }).eq('id', conn.id);
+  if (conn.status !== 'aktif') await db.from('marketplace_connections').update({ status: 'menunggu_otorisasi', last_error: null }).eq('id', conn.id);
   const url = `${SHOPEE_LIVE_AUTH}?partner_id=${encodeURIComponent(conn.partner_id)}&auth_type=seller&redirect_uri=${encodeURIComponent(SHOPEE_LIVE_CALLBACK())}&response_type=code&state=${state}`;
   return json({ url }, 200, h);
 }
@@ -1008,7 +1145,7 @@ async function shopeeLiveCallback(url: URL): Promise<Response> {
     await db.from('marketplace_connections').update({ status: 'error', last_error: msg }).eq('id', conn.id);
     return fail(msg, 502);
   }
-  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + '/admin/?connected=' + conn.id, 302);
+  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + (state.startsWith('n_') ? '/settings?connected=' : '/admin/?connected=') + conn.id, 302);
   return htmlPage('Livestream terhubung', 'Otorisasi Shopee Livestream berhasil. Anda bisa menutup halaman ini.');
 }
 
@@ -1053,6 +1190,7 @@ async function shopeeLiveGet(conn: any, partnerKey: string, token: string, userI
   for (const [k, v] of Object.entries(params)) qs.set(k, String(v));
   const res = await fetch(`${SHOPEE_HOSTS[conn.environment]}${path}?${qs}`, { signal: AbortSignal.timeout(20000) });
   const body: any = await res.json();
+  rawLog('shopee', conn.id, path, params, res.status, body);
   if (!res.ok || body.error) throw new Error(`Shopee ${path}: ${body.error ?? res.status} ${body.message ?? ''}`.trim());
   return body.response ?? body;
 }
@@ -1066,7 +1204,8 @@ async function shopeeLivePost(conn: any, partnerKey: string, token: string, user
   const res = await fetch(`${SHOPEE_HOSTS[conn.environment]}${path}?${qs}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
   const text = await res.text();
   let b: any;
-  try { b = JSON.parse(text); } catch { throw new Error(`Shopee ${path}: HTTP ${res.status} respons bukan JSON: ${text.slice(0, 160)}`); }
+  try { b = JSON.parse(text); } catch { rawLog('shopee', conn.id, path, body, res.status, { non_json: text.slice(0, 2000) }); throw new Error(`Shopee ${path}: HTTP ${res.status} respons bukan JSON: ${text.slice(0, 160)}`); }
+  rawLog('shopee', conn.id, path, body, res.status, b);
   if (!res.ok || b.error) throw new Error(`Shopee ${path}: ${b.error ?? res.status} ${b.message ?? ''}`.trim());
   return b.response ?? b;
 }
@@ -3431,18 +3570,18 @@ async function videoPerfProbe(conn: any): Promise<void> {
   }
 }
 
-async function authorizeConnection(id: string, h: Record<string, string>): Promise<Response> {
+async function authorizeConnection(id: string, h: Record<string, string>, statePrefix = ''): Promise<Response> {
   const { data: conn } = await db.from('marketplace_connections').select('*').eq('id', id).maybeSingle();
   if (!conn) return json({ error: 'Koneksi tidak ditemukan' }, 404, h);
-  if (conn.marketplace === 'tiktok') return authorizeTiktok(conn, h);
-  if (conn.marketplace === 'tiktok_ads') return authorizeTiktokAds(conn, h);
-  if (conn.marketplace === 'shopee' && conn.label === 'shopee_live') return authorizeShopeeLive(conn, h);
+  if (conn.marketplace === 'tiktok') return authorizeTiktok(conn, h, statePrefix);
+  if (conn.marketplace === 'tiktok_ads') return authorizeTiktokAds(conn, h, statePrefix);
+  if (conn.marketplace === 'shopee' && conn.label === 'shopee_live') return authorizeShopeeLive(conn, h, statePrefix);
   if (conn.marketplace !== 'shopee') return json({ error: 'Otorisasi untuk marketplace ini belum tersedia' }, 400, h);
   if (!conn.partner_id || !conn.app_secret_vault_name) return json({ error: 'Partner ID atau Partner Key belum diisi' }, 400, h);
   const partnerKey = await readSecret(conn.app_secret_vault_name);
   if (!partnerKey) return json({ error: 'Partner Key tidak ditemukan di Vault' }, 400, h);
 
-  const state = randomToken(24);
+  const state = statePrefix + randomToken(24);
   const { error: stErr } = await db.from('oauth_states').insert({
     state,
     connection_id: conn.id,
@@ -3459,7 +3598,7 @@ async function authorizeConnection(id: string, h: Record<string, string>): Promi
     host + apiPath + '?partner_id=' + conn.partner_id + '&timestamp=' + ts + '&sign=' + sign +
     '&redirect=' + encodeURIComponent(redirect);
 
-  await db.from('marketplace_connections').update({ status: 'menunggu_otorisasi', last_error: null }).eq('id', conn.id);
+  if (conn.status !== 'aktif') await db.from('marketplace_connections').update({ status: 'menunggu_otorisasi', last_error: null }).eq('id', conn.id);
   return json({ url }, 200, h);
 }
 
@@ -3657,6 +3796,7 @@ async function shopeeGet(conn: any, partnerKey: string, token: string, path: str
   for (const [k, v] of Object.entries(params)) qs.set(k, String(v));
   const res = await fetch(`${SHOPEE_HOSTS[conn.environment]}${path}?${qs}`);
   const body = await res.json();
+  rawLog('shopee', conn.id, path, params, res.status, body);
   if (!res.ok || body.error) throw new Error(`Shopee ${path}: ${body.error ?? res.status} ${body.message ?? ''}`.trim());
   return body.response ?? body;
 }
@@ -3783,6 +3923,7 @@ async function tiktokAccessToken(conn: any, appSecret: string): Promise<string> 
   await db.from('marketplace_connections').update({
     token_expires_at: new Date((expIn > 1e9 ? expIn : now + expIn) * 1000).toISOString(),
     last_error: null,
+    ...(Array.isArray(d.granted_scopes) ? { granted_scopes: d.granted_scopes, scopes_checked_at: new Date().toISOString() } : {}),
   }).eq('id', conn.id);
   return d.access_token;
 }
@@ -3799,6 +3940,7 @@ async function tiktokApi(conn: any, appSecret: string, token: string, path: stri
     signal: AbortSignal.timeout(20000), // panggilan yang menggantung tidak boleh menghentikan seluruh job
   });
   const j = await res.json();
+  rawLog('tiktok_shop', conn.id, path, { ...query, ...(body && method !== 'GET' ? { body } : {}) }, res.status, j);
   if (!res.ok || j.code !== 0) throw new Error(`TikTok ${path}: code=${j.code} ${j.message ?? ''}`.trim());
   return j.data ?? {};
 }
@@ -4269,7 +4411,7 @@ async function syncAll(req: Request, h: Record<string, string>): Promise<Respons
       ? affiliateProbeV6(c).catch((e) => setState(`probe4:${c.id}:fatal`, String((e as Error)?.message ?? e).slice(0, 400)))
       : null;
     const affoJob = (c.marketplace === 'tiktok' && c.label === 'tiktok_shop') ? affOrdersSafe(c) : null;
-    const adsCampJob = c.label === 'tiktok_ads' ? adsCampaignSafe(c) : null;
+    const adsCampJob = c.label === 'tiktok_ads' ? Promise.all([adsCampaignSafe(c), gmvMaxSafe(c), backfillGmvMaxSafe(c)]) : null;
     const convJob = c.label === 'shopee_affiliate' ? shopeeAffConversionSafe(c) : null;
     const sampleJob = c.label === 'tiktok_shop' ? ttSampleSafe(c) : null;
     const vidJob = c.label === 'tiktok_shop' ? Promise.all([backfillVideosSafe(c), refreshVideosRecentSafe(c)]) : null;
@@ -4491,8 +4633,9 @@ async function waFetch(conn: any, path: string): Promise<any[]> {
   const key = await readSecret(conn.app_secret_vault_name ?? secretName(conn.id, 'partner_key'));
   if (!key) throw new Error('API key Wacommerce belum diisi');
   const res = await fetch(`${WA_BASE}${path}`, { headers: { authorization: `Bearer ${key}`, accept: 'application/json' } });
-  if (!res.ok) throw new Error(`Wacommerce ${path}: HTTP ${res.status}`);
+  if (!res.ok) { rawLog('whatsapp', conn.id, path, {}, res.status, { error: `HTTP ${res.status}` }); throw new Error(`Wacommerce ${path}: HTTP ${res.status}`); }
   const j: any = await res.json();
+  rawLog('whatsapp', conn.id, path, {}, res.status, j);
   if (!Array.isArray(j?.data)) throw new Error(`Wacommerce ${path}: format respons tidak dikenali`);
   return j.data;
 }
@@ -5501,7 +5644,7 @@ async function admin(req: Request, p: string, h: Record<string, string>): Promis
   if (m && req.method === 'PUT') return setSecret(req, m[1], h);
 
   m = p.match(/^\/admin\/connections\/([0-9a-f-]{36})\/authorize$/);
-  if (m && req.method === 'POST') return authorizeConnection(m[1], h);
+  if (m && req.method === 'POST') return authorizeConnection(m[1], h, new URL(req.url).searchParams.get('ui') === 'new' ? 'n_' : '');
 
   m = p.match(/^\/admin\/connections\/([0-9a-f-]{36})$/);
   if (m && req.method === 'DELETE') return deleteConnection(m[1], h);
@@ -5656,7 +5799,7 @@ async function shopeeCallback(url: URL): Promise<Response> {
   // user_id akun seller dari respons token (dibutuhkan API livestream Shopee)
   if (tokUserId) await setState(`shopee:user_id:${conn.id}`, String(tokUserId));
   await trace('berhasil', { connection_id: conn.id, label: conn.label, user_id: tokUserId ?? null });
-  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + '/admin/?connected=' + conn.id, 302);
+  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + (state.startsWith('n_') ? '/settings?connected=' : '/admin/?connected=') + conn.id, 302);
   return htmlPage('Toko terhubung', 'Otorisasi Shopee berhasil. Anda bisa menutup halaman ini.');
 }
 
@@ -6209,6 +6352,15 @@ async function adsCampaignDailyData(url: URL, h: Record<string, string>): Promis
 // ---------- router ----------
 
 Deno.serve(async (req) => {
+  try {
+    return await route(req);
+  } finally {
+    // Simpan log respons API yang tersisa tanpa menahan respons
+    if (RAW_BUF.length) rawSchedule();
+  }
+});
+
+async function route(req: Request): Promise<Response> {
   const h = corsHeaders(req);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
   const url = new URL(req.url);
@@ -6232,4 +6384,4 @@ Deno.serve(async (req) => {
     console.error('integrasi error:', (e as Error).message);
     return json({ error: 'Terjadi kesalahan internal' }, 500, h);
   }
-});
+}

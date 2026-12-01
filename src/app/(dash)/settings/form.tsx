@@ -9,7 +9,7 @@ const T = [
   ['spend_jump_pct', 'Lonjakan spend (%)'], ['stale_hours', 'Data basi setelah (jam)'], ['margin_min_pct', 'Margin minimum (%)'], ['stock_min', 'Stok minimum (unit)'],
 ];
 
-export function SettingsForm({ weights, thresholds }: { weights: Record<string, number>; thresholds: Record<string, number> }) {
+export function SettingsForm({ weights, thresholds, labels = [], required = {} }: { weights: Record<string, number>; thresholds: Record<string, number>; labels?: string[]; required?: Record<string, string[]> }) {
   const [state, action, pending] = useActionState(saveSettings, undefined);
   return (
     <form action={action} className="stack">
@@ -23,6 +23,16 @@ export function SettingsForm({ weights, thresholds }: { weights: Record<string, 
       <div className="row">
         {T.map(([k, l]) => (
           <label key={k} className="field">{l}<input name={`t_${k}`} defaultValue={thresholds[k] ?? ''} inputMode="decimal" style={{ width: 70 }} /></label>
+        ))}
+      </div>
+      <h2>Scope wajib per aplikasi</h2>
+      <p className="small muted">Pisahkan dengan koma. Bila scope ini tidak ada di token, muncul alert. Kosongkan bila belum ditentukan.</p>
+      <div className="stack">
+        {labels.map((l) => (
+          <label key={l} className="field" style={{ alignItems: 'flex-start' }}>
+            <span style={{ width: 140 }}>{l}</span>
+            <input name={`rs_${l}`} defaultValue={(required[l] ?? []).join(', ')} style={{ flex: 1, minWidth: 260 }} />
+          </label>
         ))}
       </div>
       <div className="row">
