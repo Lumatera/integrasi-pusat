@@ -20,7 +20,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
   const onlyUnmapped = sp.sesi !== 'semua';
   try {
     const d = await loadLiveMonth(month);
-    const hosts = d.hosts; const active = hosts.filter((h) => h.active);
+    const hosts = d.hosts.filter((h) => h.code !== 'PART_TIME'); const active = hosts.filter((h) => h.active);
     const [y, m] = month.split('-').map(Number);
     const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
     let q = db().from('live_sessions_host').select('platform, session_id, title, start_time, gmv, host_code, host_source, host_detected')
