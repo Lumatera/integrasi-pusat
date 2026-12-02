@@ -3,11 +3,20 @@ import { Kpi } from '@/components/kpi';
 import { TrendChart } from '@/components/charts';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
-import { rpc } from '@/lib/db';
+import Link from 'next/link';
+import { db, rpc } from '@/lib/db';
+import { edge } from '@/lib/edge';
 import { parseFilters } from '@/lib/filters';
 import { int, rp, safeDiv } from '@/lib/format';
 
 type Agg = Record<string, number> | null;
+interface Opt {
+  totals: { items: number; by_filter: Record<string, number> };
+  items: { item_id: string; name: string | null; display_price: string | null; sold: number; suggest_min_rate: number | null; suggest_max_rate: number | null; prefill_rate: number | null; filters: string[] }[];
+}
+const OPT_LABEL: Record<string, string> = {
+  product_opportunities: 'Peluang produk', optimize_increase_commission_rate: 'Naikkan komisi', optimize_extend_promotion_period: 'Perpanjang promosi',
+};
 interface Kol {
   cur: Agg; prev: Agg; shop_gmv: number | null; daily: Record<string, unknown>[]; by_channel: Record<string, unknown>[];
   creators: Record<string, unknown>[]; new_vs_returning: { kind: string; creators: number; gmv: number }[]; computed_at: string | null;
@@ -24,12 +33,28 @@ export default async function KolPage({ searchParams }: PageProps<'/kol'>) {
     return <><PageHead title="KOL & Affiliate" f={f} /><ErrorPanel error={e} /></>;
   }
   const c = d.cur ?? {}; const p = d.prev ?? {};
+  // Data tambahan dari Edge Function (pindahan dashboard lama). Gagal di sini tidak menghentikan halaman.
+  const { data: conns } = await db().from('marketplace_connections').select('id, label').in('label', ['tiktok_shop', 'shopee_affiliate']);
+  const cid = (l: string) => (conns ?? []).find((x) => x.label === l)?.id;
+  const [opt, outreach, samples] = await Promise.all([
+    cid('shopee_affiliate') ? edge<{ data: Opt }>(`/admin/shopee/affiliate-optimization?connection_id=${cid('shopee_affiliate')}`).then((r) => r.data).catch(() => null) : null,
+    cid('tiktok_shop') ? edge<{ data: { total: number } }>(`/admin/tiktok/creator-outreach?connection_id=${cid('tiktok_shop')}`).then((r) => r.data).catch(() => null) : null,
+    cid('tiktok_shop') ? edge<{ data: { by_status: Record<string, number> } }>(`/admin/tiktok/kol/samples?connection_id=${cid('tiktok_shop')}&status=PENDING`).then((r) => r.data).catch(() => null) : null,
+  ]);
+  const optRows = (opt?.items ?? []).map((it) => ({
+    ...it, saran: it.suggest_min_rate != null && it.suggest_max_rate != null ? `${it.suggest_min_rate}–${it.suggest_max_rate}%` : '–',
+    awal: it.prefill_rate != null ? `${it.prefill_rate}%` : '–', kategori: it.filters.map((f) => OPT_LABEL[f] ?? f).join(', '),
+  }));
   const lc = d.live_cur ?? {}; const lp = d.live_prev ?? {};
   const baru = d.new_vs_returning.find((x) => x.kind === 'baru'); const lama = d.new_vs_returning.find((x) => x.kind === 'lama');
   return (
     <>
       <PageHead title="KOL & Affiliate" desc="Hanya data affiliate: order atribusi kreator, komisi, dan channel. Shopee: 3 bulan kalender terakhir (batas API)."
         f={f} updated={d.computed_at} source="shopee affiliate get_conversion_report · tiktok affiliate_seller orders/search → kol_affiliate_orders" />
+      <div className="notice" role="status">
+        <b>{int(samples?.by_status?.PENDING ?? 0)}</b> permintaan sampel kreator TikTok menunggu tinjauan. <Link href="/kol/samples">Buka permintaan sampel</Link>
+        {outreach ? <span className="muted"> · Creator outreach tersimpan: {int(outreach.total)} record</span> : null}
+      </div>
       <section className="kpis">
         <Kpi lead label="GMV affiliate" cur={c.gmv} prev={p.gmv} f="rp" />
         <Kpi label="Komisi" cur={c.commission} prev={p.commission} f="rp" invert />
@@ -119,6 +144,28 @@ export default async function KolPage({ searchParams }: PageProps<'/kol'>) {
           { key: 'likes', label: 'Likes', fmt: 'int' },
           { key: 'peak_viewers', label: 'Puncak', fmt: 'int' },
           { key: 'conversion_rate', label: 'CVR', fmt: 'pct' },
+        ]} />
+      </section>
+      <section className="panel stack">
+        <div className="panel-head">
+          <h2>Saran optimasi affiliate Shopee</h2>
+          <p>Produk yang disarankan Shopee untuk dipromosikan affiliate, ditarik tiap 6 jam, tidak mengikuti rentang tanggal. 30 teratas menurut terjual.</p>
+        </div>
+        {opt ? (
+          <div className="kpis">
+            <Kpi lead label="Produk disarankan" cur={opt.totals.items} f="int" />
+            <Kpi label="Peluang produk" cur={opt.totals.by_filter.product_opportunities ?? 0} f="int" />
+            <Kpi label="Naikkan komisi" cur={opt.totals.by_filter.optimize_increase_commission_rate ?? 0} f="int" />
+            <Kpi label="Perpanjang promosi" cur={opt.totals.by_filter.optimize_extend_promotion_period ?? 0} f="int" />
+          </div>
+        ) : <p className="small muted">Data optimasi belum tersedia.</p>}
+        <DataTable rows={optRows} initialSort={{ key: 'sold' }} cols={[
+          { key: 'name', label: 'Produk', fmt: 'clip' },
+          { key: 'display_price', label: 'Harga' },
+          { key: 'saran', label: 'Saran komisi' },
+          { key: 'awal', label: 'Komisi awal' },
+          { key: 'sold', label: 'Terjual', fmt: 'int' },
+          { key: 'kategori', label: 'Kategori' },
         ]} />
       </section>
     </>

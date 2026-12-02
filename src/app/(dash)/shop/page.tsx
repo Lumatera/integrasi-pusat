@@ -3,7 +3,8 @@ import { Kpi } from '@/components/kpi';
 import { TrendChart } from '@/components/charts';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
-import { rpc } from '@/lib/db';
+import { db, rpc } from '@/lib/db';
+import { edge } from '@/lib/edge';
 import { parseFilters } from '@/lib/filters';
 import { num, pct, safeDiv } from '@/lib/format';
 
@@ -22,6 +23,11 @@ export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
     return <><PageHead title="Shop" f={f} /><ErrorPanel error={e} /></>;
   }
   const c = d.cur ?? {}; const p = d.prev ?? {};
+  // Retur TikTok menurut waktu update retur (pindahan dashboard lama). Gagal di sini tidak menghentikan halaman.
+  const showReturns = f.platform === 'all' || f.platform === 'tiktok_shop';
+  const { data: tt } = showReturns ? await db().from('marketplace_connections').select('id').eq('label', 'tiktok_shop').maybeSingle() : { data: null };
+  const returns = tt ? await edge<{ data: { count: number; by_status: Record<string, number> } }>(`/admin/tiktok/returns/summary?connection_id=${tt.id}&from=${f.from}&to=${f.to}`).then((r) => r.data).catch(() => null) : null;
+  const returnRows = Object.entries(returns?.by_status ?? {}).map(([status, n]) => ({ status, n })).sort((a, b) => b.n - a.n);
   const coverage = safeDiv(c.hpp_covered_revenue, c.net_revenue);
   const byPlatform = d.by_platform.map((r): Record<string, unknown> => ({
     ...r, aov: safeDiv(r.gmv, r.orders), cancel_rate: safeDiv(r.cancel_amount, r.gmv),
@@ -94,6 +100,15 @@ export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
           { key: 'margin', label: 'Margin', fmt: 'pct' },
         ]} />
       </section>
+      {returns ? (
+        <section className="panel">
+          <div className="panel-head"><h2>Retur TikTok Shop</h2><p>{returns.count} retur/refund diperbarui di rentang ini, menurut status terakhir</p></div>
+          <DataTable search={false} rows={returnRows} initialSort={{ key: 'n' }} cols={[
+            { key: 'status', label: 'Status' },
+            { key: 'n', label: 'Jumlah', fmt: 'int' },
+          ]} />
+        </section>
+      ) : null}
     </>
   );
 }

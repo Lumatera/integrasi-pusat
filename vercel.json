@@ -34,14 +34,6 @@
       "destination": "/docs/pusat-integrasi/index.html"
     },
     {
-      "source": "/admin",
-      "destination": "/admin/index.html"
-    },
-    {
-      "source": "/admin/",
-      "destination": "/admin/index.html"
-    },
-    {
       "source": "/api/tiktok/callback",
       "destination": "https://pmulgfhxpqlsdkqhzhbh.supabase.co/functions/v1/integrasi/tiktok/callback"
     },
@@ -72,6 +64,23 @@
     {
       "source": "/data/:path*",
       "destination": "https://pmulgfhxpqlsdkqhzhbh.supabase.co/functions/v1/integrasi/data/:path*"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/admin",
+      "destination": "/settings",
+      "permanent": false
+    },
+    {
+      "source": "/admin/",
+      "destination": "/settings",
+      "permanent": false
+    },
+    {
+      "source": "/admin/index.html",
+      "destination": "/settings",
+      "permanent": false
     }
   ]
 }

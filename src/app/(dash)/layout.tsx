@@ -30,7 +30,6 @@ async function Shell({ children }: { children: React.ReactNode }) {
         </div>
         <Suspense fallback={null}><Nav /></Suspense>
         <div className="nav-foot">
-          <a href="/admin/" className="small">Dashboard lama</a>
           <form action={logoutAction}><button type="submit">Keluar</button></form>
         </div>
       </nav>
