@@ -6,16 +6,34 @@ import { ErrorPanel, PageHead } from '@/components/page-head';
 import { rpc } from '@/lib/db';
 import { parseFilters } from '@/lib/filters';
 import { safeDiv } from '@/lib/format';
+import Link from 'next/link';
 
 type Agg = Record<string, number> | null;
-interface Live { cur: Agg; prev: Agg; daily: Record<string, unknown>[]; by_hour: Record<string, unknown>[]; sessions: Record<string, unknown>[]; computed_at: string | null }
+interface Live { cur: Agg; prev: Agg; by_host: Record<string, unknown>[]; daily: Record<string, unknown>[]; by_hour: Record<string, unknown>[]; sessions: Record<string, unknown>[]; computed_at: string | null }
+
+const HOSTS = [
+  { id: 'toko', label: 'Akun toko' },
+  { id: 'affiliate', label: 'Kreator affiliate' },
+  { id: 'all', label: 'Semua' },
+] as const;
+type Host = (typeof HOSTS)[number]['id'];
 
 export default async function LivePage({ searchParams }: PageProps<'/live'>) {
   await requireSession();
-  const f = parseFilters(await searchParams);
+  const sp = await searchParams;
+  const f = parseFilters(sp);
+  const hostParam = Array.isArray(sp.host) ? sp.host[0] : sp.host;
+  const host: Host = HOSTS.some((h) => h.id === hostParam) ? (hostParam as Host) : 'toko';
+  const hostHref = (id: Host) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(sp)) { const x = Array.isArray(v) ? v[0] : v; if (x && k !== 'host') qs.set(k, x); }
+    if (id !== 'toko') qs.set('host', id);
+    const q = qs.toString();
+    return q ? `/live?${q}` : '/live';
+  };
   let d: Live;
   try {
-    d = await rpc<Live>('dash_live', { p_from: f.from, p_to: f.to, p_platform: f.platform });
+    d = await rpc<Live>('dash_live_host', { p_from: f.from, p_to: f.to, p_platform: f.platform, p_host: host });
   } catch (e) {
     return <><PageHead title="Live Commerce" f={f} /><ErrorPanel error={e} /></>;
   }
@@ -26,8 +44,11 @@ export default async function LivePage({ searchParams }: PageProps<'/live'>) {
   });
   return (
     <>
-      <PageHead title="Live Commerce" desc="Sesi live Shopee dan TikTok Shop. Sesi dengan mata uang selain IDR tidak dihitung."
-        f={f} updated={d.computed_at} source="shopee livestream get_session_list/metric · tiktok analytics live sessions → live_sessions" />
+      <PageHead title="Live Commerce" desc="Sesi live Shopee dan TikTok Shop. TikTok mencatat GMV sesi akun toko dalam USD; dashboard mengonversinya ke rupiah dengan GMV live harian TikTok (IDR), jadi total per hari sama dengan Seller Center."
+        f={f} updated={d.computed_at} source="shopee livestream get_session_list/metric · tiktok analytics live sessions + live overview harian → live_sessions" />
+      <nav className="seg" aria-label="Jenis host">
+        {HOSTS.map((h) => <Link key={h.id} href={hostHref(h.id)} aria-current={host === h.id ? 'true' : undefined}>{h.label}</Link>)}
+      </nav>
       <section className="kpis">
         <Kpi lead label="GMV live" cur={c.gmv} prev={p.gmv} f="rp" />
         <Kpi label="Sesi" cur={c.sessions} prev={p.sessions} f="int" />
@@ -47,6 +68,18 @@ export default async function LivePage({ searchParams }: PageProps<'/live'>) {
           <TrendChart data={hours} x="hour" kind="bar" series={[{ key: 'gmv_per_session', label: 'GMV per sesi', color: 'var(--ink)' }]} />
         </section>
       </div>
+      <section className="panel">
+        <div className="panel-head"><h2>Per jenis host</h2><p>Semua sesi di periode ini. Sesi kreator affiliate tanpa penjualan memang tercatat GMV 0 oleh TikTok.</p></div>
+        <DataTable rows={d.by_host} initialSort={{ key: 'gmv' }} cols={[
+          { key: 'platform', label: 'Platform', fmt: 'platform' },
+          { key: 'host_type', label: 'Jenis host' },
+          { key: 'sessions', label: 'Sesi', fmt: 'int' },
+          { key: 'sessions_with_sales', label: 'Sesi dengan penjualan', fmt: 'int' },
+          { key: 'gmv', label: 'GMV', fmt: 'rp' },
+          { key: 'orders', label: 'Order', fmt: 'int' },
+          { key: 'viewers', label: 'Viewers', fmt: 'int' },
+        ]} />
+      </section>
       <section className="panel">
         <div className="panel-head"><h2>Daftar sesi</h2><p>Maksimal 300 sesi dengan GMV tertinggi</p></div>
         <DataTable rows={d.sessions} initialSort={{ key: 'gmv' }} cols={[
