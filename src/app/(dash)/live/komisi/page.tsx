@@ -19,7 +19,7 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
   const s = c.summary; const ads = d.history[0].ads;
   const missing: string[] = [];
   if (tg.division == null) missing.push('target divisi TikTok dan Shopee');
-  if (ads?.sp_total == null) missing.push('biaya iklan live Shopee');
+  if (ads?.sp_total == null) missing.push('biaya iklan Shopee');
   if (ads?.tt_total == null) missing.push('biaya iklan live TikTok');
   if (!d.attendance.length) missing.push('kehadiran host');
   const rows = c.rows.map((r) => ({ ...r, hadirTxt: r.hadir == null ? null : `${r.hadir} / ${d.params.shift_wajib}` }));
@@ -42,7 +42,7 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
       <section className="panel">
         <div className="panel-head">
           <h2>Rincian komisi per host</h2>
-          <p>Biaya iklan TikTok: {ads?.tt_total == null ? 'belum ada' : `${rp(ads.tt_total, true)} (${ads.tt_source}), dibagi menurut omzet kecuali host dengan input sendiri`} · Shopee: {ads?.sp_total == null ? 'belum diinput' : rp(ads.sp_total, true)}</p>
+          <p>Biaya iklan TikTok: {ads?.tt_total == null ? 'belum ada' : `${rp(ads.tt_total, true)} (${ads.tt_source}), dibagi menurut omzet kecuali host dengan input sendiri`} · Shopee: {ads?.sp_total == null ? 'belum ada' : `${rp(ads.sp_total, true)} (${ads.sp_source === 'manual' ? 'manual' : 'total Shopee Ads, otomatis'}), dibagi menurut omzet Shopee`}</p>
         </div>
         <DataTable rows={rows} initialSort={{ key: 'total' }} cols={[
           { key: 'host', label: 'Host' },

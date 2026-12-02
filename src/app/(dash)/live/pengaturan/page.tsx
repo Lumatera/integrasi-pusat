@@ -186,14 +186,14 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
           <h2>Biaya iklan live {monthLabel(month)}</h2>
           <p className="small muted">
             TikTok: otomatis dari &quot;TikTok LIVE Ads (GMV Max LIVE)&quot; Performance Ads{ads?.tt_source === 'otomatis' && ads.tt_total != null ? ` (${rp(ads.tt_total)})` : ''}; isi untuk mengganti.
-            Biaya per host (opsional) dipakai langsung; sisanya dibagi menurut omzet. Shopee: isi total sebulan, dibagi menurut porsi omzet Shopee.
+            Biaya per host (opsional) dipakai langsung; sisanya dibagi menurut omzet. Shopee: otomatis memakai total Shopee Ads bulan itu (Shopee tidak menyediakan rincian iklan live){ads?.sp_source === 'otomatis' && ads.sp_total != null ? ` (${rp(ads.sp_total)})` : ''}, dibagi menurut porsi omzet Shopee; isi untuk mengganti.
           </p>
           <ActionForm action={saveAdsCostAction} submit="Simpan biaya iklan">
             <input type="hidden" name="month" value={month} />
             <fieldset disabled={disabled} className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                 <input name="c:tiktok:" defaultValue={ads?.tt_source === 'manual' ? fmtNum(ads.tt_total) : ''} placeholder={ads?.tt_source === 'otomatis' ? `TikTok total (otomatis ${rp(ads.tt_total ?? 0, true)})` : 'TikTok total (Rp)'} inputMode="numeric" />
-                <input name="c:shopee:" defaultValue={fmtNum(ads?.sp_total)} placeholder="Shopee total (Rp)" inputMode="numeric" />
+                <input name="c:shopee:" defaultValue={ads?.sp_source === 'manual' ? fmtNum(ads.sp_total) : ''} placeholder={ads?.sp_source === 'otomatis' ? `Shopee total (otomatis ${rp(ads.sp_total ?? 0, true)})` : 'Shopee total (Rp)'} inputMode="numeric" />
               </div>
               <details>
                 <summary className="small">Biaya iklan TikTok per host (opsional)</summary>

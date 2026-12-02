@@ -9,7 +9,7 @@
 
 export interface Params { tarif_utama: number; faktor_divisi_bawah: number; plafon_total: number; plafon_bonus: number; shift_wajib: number }
 export interface HostMonth { host_code: string; tt_omzet: number | null; sp_omzet: number | null; tt_sessions: number; sp_sessions: number }
-export interface AdsMonth { tt_total: number | null; tt_source: string | null; sp_total: number | null; tt_host: Record<string, number> }
+export interface AdsMonth { tt_total: number | null; tt_source: string | null; sp_total: number | null; sp_source: string | null; tt_host: Record<string, number> }
 export interface MonthData { month: string; hosts: HostMonth[]; ads: AdsMonth | null }
 export interface TargetRow { host_code: string; platform: 'tiktok' | 'shopee'; target: number }
 export interface Attendance { host_code: string; hadir: number | null; izin: number | null; sakit: number | null; cuti: number | null; alpa: number | null; note: string | null }
