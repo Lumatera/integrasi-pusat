@@ -1,4 +1,4 @@
-import { requireSession } from '@/lib/auth';
+import { requirePage } from '@/lib/access';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { dateTime } from '@/lib/format';
@@ -18,7 +18,7 @@ const RULES: { rule: string; desc: (t: Record<string, number>) => string; sev: s
 ];
 
 export default async function DecisionsPage() {
-  await requireSession();
+  await requirePage('sistem', 'decisions');
   const sb = db();
   try {
     const [{ data: alerts }, { data: log }, { data: th }] = await Promise.all([

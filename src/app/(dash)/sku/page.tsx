@@ -1,4 +1,4 @@
-import { requireSession } from '@/lib/auth';
+import { canEditModule, requirePage } from '@/lib/access';
 import Link from 'next/link';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
@@ -15,7 +15,8 @@ const TABS = [
 ];
 
 export default async function SkuPage({ searchParams }: PageProps<'/sku'>) {
-  await requireSession();
+  const me = await requirePage('gudang', 'sku');
+  const canEdit = canEditModule(me, 'gudang');
   const sp = await searchParams;
   const tab = TABS.some((t) => t.id === sp.tab) ? String(sp.tab) : 'single';
   const sb = db();
@@ -134,6 +135,7 @@ export default async function SkuPage({ searchParams }: PageProps<'/sku'>) {
       <>
         <PageHead title="SKU & Bundling" desc="Master SKU dari CSV dan input dashboard. Stok dashboard adalah sumber kebenaran. Push stok ke marketplace belum aktif."
           updated={s.reduce((m, r) => (r.updated_at > m ? r.updated_at : m), '')} source="raw_csv_imports → sku_single, sku_bundle, sku_bundle_component" />
+        {canEdit ? null : <div className="notice" role="status">Mode lihat saja. Perubahan SKU, HPP, dan stok hanya bisa dilakukan leader divisi Gudang.</div>}
         <section className="kpis">
           <div className="kpi lead"><span className="label">SKU tunggal aktif</span><span className="value">{int(active.length)}</span><span className="sub">dari {int(s.length)} SKU</span></div>
           <div className="kpi"><span className="label">Bundling</span><span className="value">{int(bundleCount ?? 0)}</span></div>

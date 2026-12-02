@@ -1,4 +1,4 @@
-import { requireSession } from '@/lib/auth';
+import { requirePage } from '@/lib/access';
 import { Kpi } from '@/components/kpi';
 import { TrendChart } from '@/components/charts';
 import { DataTable } from '@/components/data-table';
@@ -11,7 +11,7 @@ type Agg = Record<string, number> | null;
 interface Live { cur: Agg; prev: Agg; daily: Record<string, unknown>[]; by_hour: Record<string, unknown>[]; sessions: Record<string, unknown>[]; computed_at: string | null }
 
 export default async function LivePage({ searchParams }: PageProps<'/live'>) {
-  await requireSession();
+  await requirePage('live', 'dashboard');
   const f = parseFilters(await searchParams);
   let d: Live;
   try {

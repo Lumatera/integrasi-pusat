@@ -1,0 +1,30 @@
+import { redirect } from 'next/navigation';
+import { getMe } from '@/lib/access';
+import { db } from '@/lib/db';
+import { PageHead } from '@/components/page-head';
+import { ChangePasswordForm } from '../settings/admin-forms';
+
+const ROLE: Record<string, string> = { developer: 'Developer', superadmin: 'Superadmin', member: 'Anggota divisi' };
+
+export default async function AccountPage() {
+  const me = await getMe();
+  if (!me) redirect('/login');
+  const { data: div } = me.division ? await db().from('divisions').select('name').eq('key', me.division).maybeSingle() : { data: null };
+  return (
+    <>
+      <PageHead title="Akun saya" bare />
+      <section className="panel stack">
+        <div className="kpis" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+          <div className="kpi"><span className="label">Username</span><span className="value" style={{ fontSize: 20 }}>{me.username}</span></div>
+          <div className="kpi"><span className="label">Peran</span><span className="value" style={{ fontSize: 20 }}>{ROLE[me.role] ?? me.role}</span></div>
+          <div className="kpi"><span className="label">Divisi</span><span className="value" style={{ fontSize: 20 }}>{me.full ? 'Semua modul' : div?.name ?? 'Belum diatur'}</span>
+            {!me.full && me.division ? <span className="sub">{me.divisionRole === 'leader' ? 'Leader: bisa melihat dan mengubah' : 'Staff: hanya melihat'}</span> : null}</div>
+        </div>
+      </section>
+      <section className="panel stack">
+        <h2>Ganti password</h2>
+        <ChangePasswordForm />
+      </section>
+    </>
+  );
+}

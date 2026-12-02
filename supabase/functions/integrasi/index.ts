@@ -145,16 +145,47 @@ async function readSecret(name: string): Promise<string | null> {
 // Session admin: token acak dikirim ke klien, yang disimpan di database hanya hash-nya.
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
-async function requireAdmin(req: Request): Promise<boolean> {
+interface AdminMe { id: string; role: string; division: string | null; division_role: string | null; modules: string[]; full: boolean }
+
+async function adminFromReq(req: Request): Promise<AdminMe | null> {
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
-  if (!token) return false;
+  if (!token) return null;
   const { data } = await db
     .from('admin_sessions')
     .select('admin_id, expires_at')
     .eq('token_hash', await sha256Hex(token))
     .maybeSingle();
-  if (!data || new Date(data.expires_at).getTime() < Date.now()) return false;
-  return true;
+  if (!data || new Date(data.expires_at).getTime() < Date.now()) return null;
+  const { data: u } = await db.from('admin_users').select('id, role, division, division_role').eq('id', data.admin_id).maybeSingle();
+  if (!u) return null;
+  const full = u.role === 'developer' || u.role === 'superadmin';
+  let modules: string[] = [];
+  if (!full && u.division) {
+    const { data: dm } = await db.from('division_modules').select('module').eq('division', u.division);
+    modules = (dm ?? []).map((r: any) => String(r.module));
+  }
+  return { id: u.id, role: u.role, division: u.division, division_role: u.division_role, modules, full };
+}
+
+async function requireAdmin(req: Request): Promise<boolean> {
+  return (await adminFromReq(req)) !== null;
+}
+
+// Akses endpoint admin untuk anggota divisi (akun akses penuh selalu boleh). Default: tolak.
+//   [method, pola path, modul, butuh leader]
+const MEMBER_ROUTES: [string, RegExp, string, boolean][] = [
+  ['GET', /^\/admin\/tiktok\/kol\/samples$/, 'kol', false],
+  ['POST', /^\/admin\/tiktok\/kol\/samples\/review$/, 'kol', true],
+  ['GET', /^\/admin\/tiktok\/creator-outreach$/, 'kol', false],
+  ['GET', /^\/admin\/shopee\/affiliate-optimization$/, 'kol', false],
+  ['GET', /^\/admin\/tiktok\/returns\/summary$/, 'marketplace', false],
+  ['GET', /^\/admin\/tiktok\/finance$/, 'marketplace', true],
+];
+function memberAllowed(me: AdminMe, method: string, p: string): boolean {
+  if (me.full) return true;
+  const r = MEMBER_ROUTES.find(([m, re]) => m === method && re.test(p));
+  if (!r) return false;
+  return me.modules.includes(r[2]) && (!r[3] || me.division_role === 'leader');
 }
 
 async function login(req: Request, h: Record<string, string>): Promise<Response> {
@@ -1320,7 +1351,8 @@ async function shopeeLiveSafe(conn: any): Promise<void> {
 
 // Tambah session ID live (dari admin/agen). Metrik sesi tersebut ditarik otomatis oleh job live.
 async function shopeeLiveAddSessions(req: Request, h: Record<string, string>): Promise<Response> {
-  if (!(await requireAdmin(req))) return json({ error: 'Tidak diizinkan' }, 401, h);
+  const me = await adminFromReq(req);
+  if (!me?.full) return json({ error: 'Tidak diizinkan' }, me ? 403 : 401, h);
   const b = await req.json().catch(() => null);
   const cid = typeof b?.connection_id === 'string' ? b.connection_id : '';
   if (!/^[0-9a-f-]{36}$/.test(cid)) return json({ error: 'connection_id tidak valid' }, 400, h);
@@ -5644,7 +5676,9 @@ async function affiliateCreators(url: URL, h: Record<string, string>): Promise<R
 }
 
 async function admin(req: Request, p: string, h: Record<string, string>): Promise<Response> {
-  if (!(await requireAdmin(req))) return json({ error: 'Tidak diizinkan' }, 401, h);
+  const me = await adminFromReq(req);
+  if (!me) return json({ error: 'Tidak diizinkan' }, 401, h);
+  if (!memberAllowed(me, req.method, p)) return json({ error: 'Akun kamu tidak punya akses ke data ini' }, 403, h);
 
   if (req.method === 'GET' && p === '/admin/connections') return listConnections();
   if (req.method === 'POST' && p === '/admin/connections') return createConnection(req, h);

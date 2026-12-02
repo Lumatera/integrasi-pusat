@@ -1,5 +1,6 @@
 'use server';
 
+import { editGuard } from '@/lib/access';
 import { createHash } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
@@ -31,19 +32,24 @@ const str = (form: FormData, k: string) => String(form.get(k) ?? '').trim();
 const fail = (r: { status: number; data: any }, what: string): AdminState => ({ error: r.data?.error ?? `${what} gagal (HTTP ${r.status}).` });
 
 export async function addUserAction(_: AdminState | undefined, form: FormData): Promise<AdminState> {
-  if (!(await getSession())) return { error: 'Sesi habis. Silakan masuk lagi.' };
+  const g = await editGuard('sistem'); if ('error' in g) return { error: g.error };
   const username = str(form, 'username'); const email = str(form, 'email'); const password = String(form.get('password') ?? '');
   if (username.length < 3) return { error: 'Username minimal 3 karakter.' };
   if (password.length < 8) return { error: 'Password minimal 8 karakter.' };
+  const role = str(form, 'role') || 'member'; const division = str(form, 'division') || null; const divRole = str(form, 'division_role') || null;
+  if (!['superadmin', 'member', 'developer'].includes(role)) return { error: 'Peran tidak valid.' };
+  if (role === 'developer' && g.me.role !== 'developer') return { error: 'Peran Developer hanya bisa diberikan oleh Developer.' };
+  if (role === 'member' && (!division || !divRole)) return { error: 'Anggota divisi wajib punya divisi dan peran (Leader/Staff).' };
   const r = await call('/admin/users', 'POST', { username, email, password });
   if (!r.ok) return fail(r, 'Menambah akun');
+  if (r.data?.data?.id) await db().from('admin_users').update({ role, division: role === 'member' ? division : null, division_role: role === 'member' ? divRole : null }).eq('id', r.data.data.id);
   await log('admin_user_add', { username });
   revalidatePath('/settings');
   return { ok: `Akun "${username}" ditambahkan.` };
 }
 
 export async function deleteUserAction(_: AdminState | undefined, form: FormData): Promise<AdminState> {
-  if (!(await getSession())) return { error: 'Sesi habis. Silakan masuk lagi.' };
+  { const g = await editGuard('sistem'); if ('error' in g) return { error: g.error }; }
   const id = str(form, 'id');
   if (!UUID.test(id)) return { error: 'Akun tidak valid.' };
   const r = await call(`/admin/users/${id}`, 'DELETE');
@@ -54,7 +60,7 @@ export async function deleteUserAction(_: AdminState | undefined, form: FormData
 }
 
 export async function addConnectionAction(_: AdminState | undefined, form: FormData): Promise<AdminState> {
-  if (!(await getSession())) return { error: 'Sesi habis. Silakan masuk lagi.' };
+  { const g = await editGuard('sistem'); if ('error' in g) return { error: g.error }; }
   const body = {
     marketplace: str(form, 'marketplace'), environment: str(form, 'environment'),
     label: str(form, 'label') || null, partner_id: str(form, 'partner_id') || null, app_key: str(form, 'app_key') || null,
@@ -67,7 +73,7 @@ export async function addConnectionAction(_: AdminState | undefined, form: FormD
 }
 
 export async function deleteConnectionAction(_: AdminState | undefined, form: FormData): Promise<AdminState> {
-  if (!(await getSession())) return { error: 'Sesi habis. Silakan masuk lagi.' };
+  { const g = await editGuard('sistem'); if ('error' in g) return { error: g.error }; }
   const id = str(form, 'id');
   if (!UUID.test(id)) return { error: 'Koneksi tidak valid.' };
   const r = await call(`/admin/connections/${id}`, 'DELETE');
@@ -78,7 +84,7 @@ export async function deleteConnectionAction(_: AdminState | undefined, form: Fo
 }
 
 export async function saveSecretAction(_: AdminState | undefined, form: FormData): Promise<AdminState> {
-  if (!(await getSession())) return { error: 'Sesi habis. Silakan masuk lagi.' };
+  { const g = await editGuard('sistem'); if ('error' in g) return { error: g.error }; }
   const id = str(form, 'id'); const secret = String(form.get('secret') ?? '').trim(); const serviceId = str(form, 'service_id');
   if (!UUID.test(id)) return { error: 'Pilih koneksi.' };
   if (!secret && !serviceId) return { error: 'Isi kunci rahasia atau Service ID.' };
@@ -90,7 +96,7 @@ export async function saveSecretAction(_: AdminState | undefined, form: FormData
 }
 
 export async function savePushKeyAction(_: AdminState | undefined, form: FormData): Promise<AdminState> {
-  if (!(await getSession())) return { error: 'Sesi habis. Silakan masuk lagi.' };
+  { const g = await editGuard('sistem'); if ('error' in g) return { error: g.error }; }
   const secret = String(form.get('secret') ?? '').trim();
   if (!secret) return { error: 'Isi Push Key.' };
   const r = await call('/admin/shopee/push-key', 'PUT', { secret });
@@ -100,7 +106,7 @@ export async function savePushKeyAction(_: AdminState | undefined, form: FormDat
 }
 
 export async function createApiClientAction(_: AdminState | undefined, form: FormData): Promise<AdminState> {
-  if (!(await getSession())) return { error: 'Sesi habis. Silakan masuk lagi.' };
+  { const g = await editGuard('sistem'); if ('error' in g) return { error: g.error }; }
   const name = str(form, 'name');
   const scopes = str(form, 'scopes').split(',').map((s) => s.trim()).filter((s) => /^[a-z]+:read$/.test(s));
   if (!name) return { error: 'Nama sistem wajib diisi.' };
@@ -113,7 +119,7 @@ export async function createApiClientAction(_: AdminState | undefined, form: For
 }
 
 export async function testWaAction(_: AdminState | undefined, form: FormData): Promise<AdminState> {
-  if (!(await getSession())) return { error: 'Sesi habis. Silakan masuk lagi.' };
+  { const g = await editGuard('sistem'); if ('error' in g) return { error: g.error }; }
   const id = str(form, 'id');
   if (!UUID.test(id)) return { error: 'Koneksi tidak valid.' };
   const r = await call('/admin/wacommerce/probe', 'POST', { connection_id: id, path: '/me' });
@@ -138,4 +144,52 @@ export async function changePasswordAction(_: AdminState | undefined, form: Form
   if (!data) return { error: 'Password lama salah.' };
   await log('admin_password_change', { admin_id: s.adminId });
   return { ok: 'Password diganti. Sesi login di perangkat lain sudah dikeluarkan.' };
+}
+
+const ROLES = ['developer', 'superadmin', 'member'];
+const DIV_ROLES = ['leader', 'staff'];
+
+// Atur peran, divisi, dan peran divisi satu akun. Peran Developer hanya bisa diberikan/dicabut oleh Developer.
+export async function setUserAccessAction(_: AdminState | undefined, form: FormData): Promise<AdminState> {
+  const g = await editGuard('sistem'); if ('error' in g) return { error: g.error };
+  const id = str(form, 'id'); const role = str(form, 'role'); const division = str(form, 'division') || null; const divRole = str(form, 'division_role') || null;
+  if (!UUID.test(id)) return { error: 'Akun tidak valid.' };
+  if (!ROLES.includes(role)) return { error: 'Peran tidak valid.' };
+  if (divRole && !DIV_ROLES.includes(divRole)) return { error: 'Peran divisi tidak valid.' };
+  if (role === 'member' && (!division || !divRole)) return { error: 'Anggota divisi wajib punya divisi dan peran (Leader/Staff).' };
+  const { data: target } = await db().from('admin_users').select('id, role').eq('id', id).maybeSingle();
+  if (!target) return { error: 'Akun tidak ditemukan.' };
+  if ((role === 'developer' || target.role === 'developer') && g.me.role !== 'developer') return { error: 'Peran Developer hanya bisa diatur oleh Developer.' };
+  if (id === g.me.id && role !== g.me.role) return { error: 'Tidak bisa mengubah peran akun sendiri.' };
+  const { error } = await db().from('admin_users').update({
+    role, division: role === 'member' ? division : null, division_role: role === 'member' ? divRole : null,
+  }).eq('id', id);
+  if (error) return { error: 'Gagal menyimpan akses.' };
+  await log('admin_user_access', { id, role, division, division_role: divRole });
+  revalidatePath('/settings');
+  return { ok: 'Akses disimpan.' };
+}
+
+// Matriks modul per divisi (checkbox dm:<divisi>:<modul>).
+export async function saveDivisionModulesAction(_: AdminState | undefined, form: FormData): Promise<AdminState> {
+  const g = await editGuard('sistem'); if ('error' in g) return { error: g.error };
+  const { ACCESS_MODULES } = await import('@/lib/modules');
+  const allowed = new Set(ACCESS_MODULES.map((m) => m.key));
+  const { data: divs } = await db().from('divisions').select('key');
+  const divKeys = new Set((divs ?? []).map((d) => d.key));
+  const rows: { division: string; module: string }[] = [];
+  for (const [k] of form.entries()) {
+    const m = k.match(/^dm:([a-z_]+):([a-z_]+)$/);
+    if (m && divKeys.has(m[1]) && allowed.has(m[2])) rows.push({ division: m[1], module: m[2] });
+  }
+  const sb = db();
+  const { error: e1 } = await sb.from('division_modules').delete().in('division', [...divKeys]);
+  if (e1) return { error: 'Gagal menyimpan akses modul.' };
+  if (rows.length) {
+    const { error: e2 } = await sb.from('division_modules').insert(rows);
+    if (e2) return { error: 'Gagal menyimpan akses modul.' };
+  }
+  await log('division_modules', { rows });
+  revalidatePath('/settings');
+  return { ok: 'Akses modul per divisi disimpan.' };
 }

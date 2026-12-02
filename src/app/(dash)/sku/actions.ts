@@ -1,12 +1,12 @@
 'use server';
 
+import { editGuard } from '@/lib/access';
 import { revalidatePath } from 'next/cache';
 import { db, rpc } from '@/lib/db';
-import { getSession } from '@/lib/auth';
 import { validateBundle, validateHpp, validateSingle, validateStock, type ImportKind, type ImportResult } from '@/lib/sku/import';
 
 async function guard() {
-  if (!(await getSession())) throw new Error('Sesi habis. Silakan masuk lagi.');
+  const g = await editGuard('gudang'); if ('error' in g) throw new Error(g.error);
 }
 
 const toNum = (v: FormDataEntryValue | null) => {

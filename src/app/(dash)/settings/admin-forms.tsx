@@ -2,7 +2,7 @@
 
 import { useActionState } from 'react';
 import {
-  addConnectionAction, addUserAction, changePasswordAction, createApiClientAction, deleteConnectionAction, deleteUserAction,
+  addConnectionAction, addUserAction, changePasswordAction, saveDivisionModulesAction, setUserAccessAction, createApiClientAction, deleteConnectionAction, deleteUserAction,
   savePushKeyAction, saveSecretAction, testWaAction, type AdminState,
 } from './admin-actions';
 
@@ -23,17 +23,83 @@ function useForm(action: Action) {
   return useActionState<AdminState | undefined, FormData>(action, undefined);
 }
 
-export function AddUserForm() {
+export interface Div { key: string; name: string }
+
+function AccessFields({ divisions, role, division, divisionRole, canDev }: { divisions: Div[]; role?: string; division?: string | null; divisionRole?: string | null; canDev: boolean }) {
+  return (
+    <>
+      <select name="role" defaultValue={role ?? 'member'} aria-label="Peran">
+        <option value="member">Anggota divisi</option>
+        <option value="superadmin">Superadmin</option>
+        {canDev || role === 'developer' ? <option value="developer">Developer</option> : null}
+      </select>
+      <select name="division" defaultValue={division ?? ''} aria-label="Divisi">
+        <option value="">Tanpa divisi</option>
+        {divisions.map((d) => <option key={d.key} value={d.key}>{d.name}</option>)}
+      </select>
+      <select name="division_role" defaultValue={divisionRole ?? ''} aria-label="Peran divisi">
+        <option value="">–</option>
+        <option value="leader">Leader (lihat + ubah)</option>
+        <option value="staff">Staff (lihat saja)</option>
+      </select>
+    </>
+  );
+}
+
+export function AddUserForm({ divisions, canDev }: { divisions: Div[]; canDev: boolean }) {
   const [s, act, pending] = useForm(addUserAction);
   return (
     <form action={act} className="stack" style={{ gap: 8 }}>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         <input name="username" placeholder="Username (min. 3 karakter)" autoComplete="off" required />
         <input name="email" type="email" placeholder="Email (opsional)" autoComplete="off" />
-        <input name="password" type="password" placeholder="Password (min. 8 karakter)" autoComplete="new-password" required />
+        <input name="password" type="password" placeholder="Password awal (min. 8 karakter)" autoComplete="new-password" required />
+        <AccessFields divisions={divisions} canDev={canDev} />
         <button className="btn" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Tambah akun'}</button>
       </div>
       <Msg s={s} />
+    </form>
+  );
+}
+
+export function UserAccessForm({ id, role, division, divisionRole, divisions, canDev }: { id: string; role: string; division: string | null; divisionRole: string | null; divisions: Div[]; canDev: boolean }) {
+  const [s, act, pending] = useForm(setUserAccessAction);
+  return (
+    <form action={act} className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+      <input type="hidden" name="id" value={id} />
+      <AccessFields divisions={divisions} role={role} division={division} divisionRole={divisionRole} canDev={canDev} />
+      <button className="btn ghost" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan'}</button>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+export function DivisionModulesForm({ divisions, modules, current }: { divisions: Div[]; modules: { key: string; label: string }[]; current: string[] }) {
+  const [s, act, pending] = useForm(saveDivisionModulesAction);
+  const has = new Set(current);
+  return (
+    <form action={act} className="stack" style={{ gap: 8 }}>
+      <div className="table-wrap">
+        <table className="t">
+          <thead><tr><th>Divisi</th>{modules.map((m) => <th key={m.key} style={{ textAlign: 'center' }}>{m.label}</th>)}</tr></thead>
+          <tbody>
+            {divisions.map((d) => (
+              <tr key={d.key}>
+                <td>{d.name}</td>
+                {modules.map((m) => (
+                  <td key={m.key} style={{ textAlign: 'center' }}>
+                    <input type="checkbox" name={`dm:${d.key}:${m.key}`} defaultChecked={has.has(`${d.key}:${m.key}`)} aria-label={`${d.name} boleh membuka ${m.label}`} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="row" style={{ gap: 8 }}>
+        <button className="btn" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan akses modul'}</button>
+        <Msg s={s} />
+      </div>
     </form>
   );
 }

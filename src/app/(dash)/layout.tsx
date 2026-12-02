@@ -2,12 +2,18 @@ import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { Nav } from '@/components/nav';
 import { FilterBar } from '@/components/filter-bar';
-import { getSession } from '@/lib/auth';
+import { getMe, visibleTree } from '@/lib/access';
 import { listShops } from '@/lib/shops';
 import { logoutAction } from '../login/actions';
 
 // Semua halaman dashboard membaca sesi dan data saat request, jadi dirender di server per request.
 export const instant = false;
+
+function ROLE_LABEL(me: { role: string; division: string | null; divisionRole: string | null }) {
+  if (me.role === 'developer') return 'Developer';
+  if (me.role === 'superadmin') return 'Superadmin';
+  return me.division ? `${me.division} · ${me.divisionRole === 'leader' ? 'Leader' : 'Staff'}` : 'Belum ada divisi';
+}
 
 export default function DashLayout({ children }: LayoutProps<'/'>) {
   return (
@@ -18,8 +24,9 @@ export default function DashLayout({ children }: LayoutProps<'/'>) {
 }
 
 async function Shell({ children }: { children: React.ReactNode }) {
-  const session = await getSession();
-  if (!session) redirect('/login');
+  const me = await getMe();
+  if (!me) redirect('/login');
+  const groups = visibleTree(me);
   const shops = await listShops();
   return (
     <div className="shell">
@@ -28,8 +35,9 @@ async function Shell({ children }: { children: React.ReactNode }) {
           <b>Pusat Integrasi</b>
           <span>Marketplace control</span>
         </div>
-        <Suspense fallback={null}><Nav /></Suspense>
+        <Suspense fallback={null}><Nav groups={groups} /></Suspense>
         <div className="nav-foot">
+          <a href="/akun" className="small">{me.username} · {ROLE_LABEL(me)}</a>
           <form action={logoutAction}><button type="submit">Keluar</button></form>
         </div>
       </nav>

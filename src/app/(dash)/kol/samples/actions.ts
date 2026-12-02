@@ -1,8 +1,8 @@
 'use server';
 
+import { editGuard } from '@/lib/access';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
-import { getSession } from '@/lib/auth';
 import { edge } from '@/lib/edge';
 
 export interface ReviewState { ok?: string; error?: string }
@@ -11,7 +11,7 @@ const REASONS = ['NOT_MATCH', 'OFFLINE', 'OUT_OF_STOCK', 'OTHER'];
 
 // Tinjauan permintaan sampel dikirim ke TikTok (aksi nyata). Konfirmasi dilakukan di tampilan sebelum submit.
 export async function reviewSampleAction(_: ReviewState | undefined, form: FormData): Promise<ReviewState> {
-  if (!(await getSession())) return { error: 'Sesi habis. Silakan masuk lagi.' };
+  { const g = await editGuard('kol'); if ('error' in g) return { error: g.error }; }
   const id = String(form.get('id') ?? '');
   const result = String(form.get('result') ?? '');
   const reason = String(form.get('reason') ?? '');

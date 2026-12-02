@@ -1,4 +1,6 @@
-import { requireSession } from '@/lib/auth';
+import { redirect } from 'next/navigation';
+import { canViewSub, firstHref, getMe } from '@/lib/access';
+import { findSub } from '@/lib/modules';
 import Link from 'next/link';
 import { Kpi } from '@/components/kpi';
 import { TrendChart } from '@/components/charts';
@@ -26,7 +28,10 @@ const MODULES: { key: string; label: string; href: string }[] = [
 ];
 
 export default async function OverviewPage({ searchParams }: PageProps<'/'>) {
-  await requireSession();
+  const me = await getMe();
+  if (!me) redirect('/login');
+  const ov = findSub('ringkasan', 'overview')!;
+  if (!canViewSub(me, ov.mod, ov.sub)) redirect(firstHref(me) ?? '/akses');
   const f = parseFilters(await searchParams);
   let d: Overview;
   try {

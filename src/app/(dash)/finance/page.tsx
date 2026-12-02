@@ -1,4 +1,4 @@
-import { requireSession } from '@/lib/auth';
+import { requirePage } from '@/lib/access';
 import { Kpi } from '@/components/kpi';
 import { TrendChart } from '@/components/charts';
 import { DataTable } from '@/components/data-table';
@@ -24,7 +24,7 @@ const REASON: Record<string, string> = {
 };
 
 export default async function FinancePage({ searchParams }: PageProps<'/finance'>) {
-  await requireSession();
+  await requirePage('marketplace', 'finance');
   const f = parseFilters(await searchParams);
   let d: Fin;
   try {

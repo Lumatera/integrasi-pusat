@@ -1,21 +1,25 @@
-import { requireSession } from '@/lib/auth';
+import { requirePage } from '@/lib/access';
+import { ACCESS_MODULES } from '@/lib/modules';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { SettingsForm } from './form';
 import { AuthorizeButton } from './connections';
-import { AddConnectionForm, AddUserForm, ApiClientForm, ChangePasswordForm, DeleteButton, PushKeyForm, SecretForm, WaTestButton } from './admin-forms';
+import { AddConnectionForm, AddUserForm, ApiClientForm, ChangePasswordForm, DeleteButton, DivisionModulesForm, UserAccessForm, PushKeyForm, SecretForm, WaTestButton } from './admin-forms';
 import { dateTime } from '@/lib/format';
 
-const ROLE: Record<string, string> = { developer: 'Developer', superadmin: 'Superadmin', member: 'Anggota divisi' };
 
 export default async function SettingsPage({ searchParams }: PageProps<'/settings'>) {
-  const session = await requireSession();
+  const me = await requirePage('sistem', 'settings');
+  const session = { adminId: me.id };
   const sp = await searchParams;
   try {
     const { data } = await db().from('ops_settings').select('key, value, updated_at');
     const { data: conns } = await db().from('marketplace_connections')
       .select('id, marketplace, environment, label, status, token_expires_at, granted_scopes, scopes_checked_at, authorized_at, last_error, app_secret_vault_name').order('marketplace');
-    const { data: users } = await db().from('admin_users').select('id, username, email, role, created_at').order('created_at');
+    const { data: users } = await db().from('admin_users').select('id, username, email, role, division, division_role, created_at').order('created_at');
+    const { data: divisions } = await db().from('divisions').select('key, name').order('sort');
+    const { data: dm } = await db().from('division_modules').select('division, module');
+    const canDev = me.role === 'developer';
     const { data: clients } = await db().from('api_clients').select('id, name, key_prefix, scopes, active, created_at, last_used_at').order('created_at');
     const required = ((data ?? []).find((r) => r.key === 'required_scopes')?.value ?? {}) as Record<string, string[]>;
     const get = (k: string) => (data ?? []).find((r) => r.key === k)?.value ?? {};
@@ -76,24 +80,32 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
           <p className="small muted">Zona waktu: Asia/Jakarta (WIB). Mata uang: IDR saja, data selain IDR ditolak dan dicatat. Push stok ke marketplace: <b>nonaktif</b>, hanya diaktifkan atas permintaan.</p>
         </section>
         <section className="panel stack">
-          <h2>Akun admin</h2>
-          <p className="small muted">Akun yang bisa masuk ke dashboard ini.</p>
+          <h2>Akun & akses</h2>
+          <p className="small muted">
+            Developer dan Superadmin bisa membuka semua modul. Anggota divisi hanya membuka modul divisinya: Leader bisa melihat dan mengubah, Staff hanya melihat.
+            Modul Sistem (Health, Decision Center, Settings) hanya untuk Developer dan Superadmin.
+          </p>
           <div className="table-wrap">
             <table className="t">
-              <thead><tr><th>Username</th><th>Email</th><th>Peran</th><th>Dibuat</th><th /></tr></thead>
+              <thead><tr><th>Username</th><th>Email</th><th>Akses</th><th>Dibuat</th><th /></tr></thead>
               <tbody>
                 {(users ?? []).map((u) => (
                   <tr key={u.id}>
-                    <td>{u.username}{u.id === session.adminId ? <span className="small muted"> (kamu)</span> : null}</td><td>{u.email ?? '–'}</td><td>{ROLE[u.role] ?? u.role}</td><td className="nowrap small">{dateTime(u.created_at)}</td>
+                    <td>{u.username}{u.id === session.adminId ? <span className="small muted"> (kamu)</span> : null}</td><td>{u.email ?? '–'}</td><td><UserAccessForm id={u.id} role={u.role} division={u.division} divisionRole={u.division_role} divisions={divisions ?? []} canDev={canDev} /></td><td className="nowrap small">{dateTime(u.created_at)}</td>
                     <td><DeleteButton kind="user" id={u.id} name={u.username} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <AddUserForm />
+          <AddUserForm divisions={divisions ?? []} canDev={canDev} />
           <h3>Ganti password akun kamu</h3>
           <ChangePasswordForm />
+        </section>
+        <section className="panel stack">
+          <h2>Modul per divisi</h2>
+          <p className="small muted">Centang modul yang boleh dibuka tiap divisi. Sub-modul Keuangan hanya untuk Leader.</p>
+          <DivisionModulesForm divisions={divisions ?? []} modules={ACCESS_MODULES} current={(dm ?? []).map((r) => `${r.division}:${r.module}`)} />
         </section>
         <section className="panel stack">
           <h2>Kunci API untuk sistem lain</h2>

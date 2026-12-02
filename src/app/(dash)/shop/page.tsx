@@ -1,4 +1,4 @@
-import { requireSession } from '@/lib/auth';
+import { requirePage } from '@/lib/access';
 import { Kpi } from '@/components/kpi';
 import { TrendChart } from '@/components/charts';
 import { DataTable } from '@/components/data-table';
@@ -14,7 +14,7 @@ interface Shop { cur: Agg; prev: Agg; daily: Record<string, unknown>[]; by_platf
 const margin = (a: Agg) => (a ? safeDiv(num(a.hpp_covered_revenue) - num(a.hpp), a.hpp_covered_revenue) : null);
 
 export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
-  await requireSession();
+  await requirePage('marketplace', 'shop');
   const f = parseFilters(await searchParams);
   let d: Shop;
   try {

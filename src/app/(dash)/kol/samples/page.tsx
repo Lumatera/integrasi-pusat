@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { requireSession } from '@/lib/auth';
+import { canEditModule, requirePage } from '@/lib/access';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { edge } from '@/lib/edge';
@@ -22,7 +22,8 @@ const STATUS: Record<string, string> = {
 };
 
 export default async function SamplesPage({ searchParams }: PageProps<'/kol/samples'>) {
-  await requireSession();
+  const me = await requirePage('kol', 'samples');
+  const canEdit = canEditModule(me, 'kol');
   const sp = await searchParams;
   const status = typeof sp.status === 'string' ? sp.status : 'PENDING';
   let d: Samples;
@@ -36,7 +37,7 @@ export default async function SamplesPage({ searchParams }: PageProps<'/kol/samp
   const statuses = Object.entries(d.by_status).sort((a, b) => b[1] - a[1]);
   return (
     <>
-      <PageHead title="Permintaan sampel kreator"
+      <PageHead title="Permintaan sampel kreator" bare
         desc="Permintaan sampel produk dari kreator affiliate TikTok, disinkron tiap jam. Setujui atau tolak langsung dari sini; tindakan dikirim ke TikTok." />
       <p className="small"><Link href="/kol">← Kembali ke KOL & Affiliate</Link></p>
       {d.last_error ? <div className="notice" role="alert">Sinkron terakhir gagal: {d.last_error}</div> : null}
@@ -66,7 +67,7 @@ export default async function SamplesPage({ searchParams }: PageProps<'/kol/samp
                     <td className="num">{rate == null ? '–' : `${(rate <= 1 ? rate * 100 : rate / 100).toFixed(0)}%`}</td>
                     <td className="small">{STATUS[x.status] ?? x.status}</td>
                     <td className="nowrap small">{x.approve_expiration_time ? dateTime(new Date(Number(x.approve_expiration_time) * 1000).toISOString()) : '–'}</td>
-                    <td>{x.status === 'PENDING' && x.is_approvable !== false ? <ReviewButtons id={x.id} creator={name} /> : null}</td>
+                    <td>{canEdit && x.status === 'PENDING' && x.is_approvable !== false ? <ReviewButtons id={x.id} creator={name} /> : null}</td>
                   </tr>
                 );
               })}

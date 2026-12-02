@@ -1,10 +1,11 @@
 'use server';
 
+import { editGuard } from '@/lib/access';
 import { revalidatePath } from 'next/cache';
 import { db, rpc } from '@/lib/db';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { SESSION_COOKIE, functionUrl, getSession } from '@/lib/auth';
+import { SESSION_COOKIE, functionUrl } from '@/lib/auth';
 
 export interface SetState { ok?: string; error?: string }
 
@@ -12,7 +13,7 @@ const WEIGHT_KEYS = ['shop', 'live', 'video', 'kol', 'ads'];
 const TH_KEYS = ['gmv_drop_pct', 'roas_min', 'roas_days', 'spend_jump_pct', 'stale_hours', 'margin_min_pct', 'stock_min'];
 
 export async function saveSettings(_: SetState | undefined, form: FormData): Promise<SetState> {
-  if (!(await getSession())) return { error: 'Sesi habis. Silakan masuk lagi.' };
+  { const g = await editGuard('sistem'); if ('error' in g) return { error: g.error }; }
   const weights: Record<string, number> = {};
   for (const k of WEIGHT_KEYS) {
     const v = Number(form.get(`w_${k}`));
@@ -53,7 +54,7 @@ export interface AuthState { error?: string }
 // Mulai otorisasi (OAuth) koneksi lewat Edge Function, memakai sesi admin yang sedang login.
 // Hasil callback kembali ke /settings. Koneksi yang sedang aktif tetap aktif selama proses.
 export async function authorizeAction(_: AuthState | undefined, form: FormData): Promise<AuthState> {
-  if (!(await getSession())) return { error: 'Sesi habis. Silakan masuk lagi.' };
+  { const g = await editGuard('sistem'); if ('error' in g) return { error: g.error }; }
   const id = String(form.get('id') ?? '');
   if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: 'Koneksi tidak valid.' };
   const token = (await cookies()).get(SESSION_COOKIE)?.value ?? '';

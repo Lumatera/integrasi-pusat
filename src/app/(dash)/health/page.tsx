@@ -1,4 +1,4 @@
-import { requireSession } from '@/lib/auth';
+import { requirePage } from '@/lib/access';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { rpc } from '@/lib/db';
@@ -20,7 +20,7 @@ const FRESH: { key: string; label: string }[] = [
 ];
 
 export default async function HealthPage() {
-  await requireSession();
+  await requirePage('sistem', 'health');
   let d: Health; let x: Extra;
   try {
     [d, x] = await Promise.all([rpc<Health>('dash_health'), rpc<Extra>('dash_health_extra')]);
