@@ -9,7 +9,7 @@ export function LoginForm({ next }: { next: string }) {
     <form action={action}>
       <div>
         <h1>Pusat Integrasi</h1>
-        <p className="muted small">Masuk dengan akun admin yang sama dengan dashboard lama.</p>
+        <p className="muted small">Masuk dengan akun admin.</p>
       </div>
       <input type="hidden" name="next" value={next} />
       <label>Login<input name="login" autoComplete="username" required /></label>

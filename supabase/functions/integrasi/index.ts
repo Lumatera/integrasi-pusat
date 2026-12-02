@@ -94,7 +94,7 @@ const esc = (s: string) =>
 // Halaman hasil callback. Supabase menampilkan HTML dari function sebagai teks biasa,
 // jadi bila domain publik sudah ada, hasilnya dialihkan ke dashboard admin.
 const callbackFail = (msg: string, status = 400): Response => {
-  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + '/admin/?oauth_error=' + encodeURIComponent(msg), 302);
+  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + '/settings?oauth_error=' + encodeURIComponent(msg), 302);
   return htmlPage('Otorisasi gagal', msg, status);
 };
 
@@ -325,7 +325,7 @@ async function tiktokCallback(url: URL): Promise<Response> {
     return fail(msg, 502);
   }
 
-  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + (state.startsWith('n_') ? '/settings?connected=' : '/admin/?connected=') + conn.id, 302);
+  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + (state.startsWith('n_') ? '/settings?connected=' : '/settings?connected=') + conn.id, 302);
   return htmlPage('Toko terhubung', 'Otorisasi TikTok Shop berhasil. Anda bisa menutup halaman ini.');
 }
 
@@ -384,7 +384,7 @@ async function tiktokAdsCallback(url: URL): Promise<Response> {
     await db.from('marketplace_connections').update({ status: 'error', last_error: msg }).eq('id', conn.id);
     return callbackFail(msg, 502);
   }
-  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + (state.startsWith('n_') ? '/settings?connected=' : '/admin/?connected=') + conn.id, 302);
+  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + (state.startsWith('n_') ? '/settings?connected=' : '/settings?connected=') + conn.id, 302);
   return htmlPage('Akun iklan terhubung', 'Otorisasi TikTok Ads berhasil. Anda bisa menutup halaman ini.');
 }
 
@@ -1154,7 +1154,7 @@ async function shopeeLiveCallback(url: URL): Promise<Response> {
     await db.from('marketplace_connections').update({ status: 'error', last_error: msg }).eq('id', conn.id);
     return fail(msg, 502);
   }
-  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + (state.startsWith('n_') ? '/settings?connected=' : '/admin/?connected=') + conn.id, 302);
+  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + (state.startsWith('n_') ? '/settings?connected=' : '/settings?connected=') + conn.id, 302);
   return htmlPage('Livestream terhubung', 'Otorisasi Shopee Livestream berhasil. Anda bisa menutup halaman ini.');
 }
 
@@ -5808,7 +5808,7 @@ async function shopeeCallback(url: URL): Promise<Response> {
   // user_id akun seller dari respons token (dibutuhkan API livestream Shopee)
   if (tokUserId) await setState(`shopee:user_id:${conn.id}`, String(tokUserId));
   await trace('berhasil', { connection_id: conn.id, label: conn.label, user_id: tokUserId ?? null });
-  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + (state.startsWith('n_') ? '/settings?connected=' : '/admin/?connected=') + conn.id, 302);
+  if (PUBLIC_BASE_URL) return Response.redirect(PUBLIC_BASE_URL + (state.startsWith('n_') ? '/settings?connected=' : '/settings?connected=') + conn.id, 302);
   return htmlPage('Toko terhubung', 'Otorisasi Shopee berhasil. Anda bisa menutup halaman ini.');
 }
 

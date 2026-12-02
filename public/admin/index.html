@@ -201,7 +201,6 @@ tr:hover td{background:#fafaff}
     <button class="nav" data-view="tiktok-finance">Keuangan</button>
     <div class="grp">Marketplace · WhatsApp Commerce</div>
     <button class="nav" data-view="wa-orders">Penjualan &amp; Order</button>
-    <button class="nav" data-view="wa-chats">Chat</button>
     <div class="grp">Sistem</div>
     <button class="nav" data-view="sync-status">Status Sinkronisasi</button>
     <button class="nav" data-view="settings">Pengaturan</button>
@@ -341,7 +340,6 @@ const VIEWS = {
   'affiliate': { title: 'Affiliate', sub: 'Gabungan affiliate TikTok Shop dan Shopee', render: viewAffiliateAll },
   'ads': { title: 'Ads', sub: 'Gabungan iklan TikTok Ads dan Shopee Ads', render: viewAdsAll },
   'wa-orders': { mp: 'wacommerce', title: 'WhatsApp Commerce · Penjualan & Order', sub: 'Pesanan dari Wacommerce, tersimpan di database', pull: true, render: viewWaOrders },
-  'wa-chats': { mp: 'wacommerce', title: 'WhatsApp Commerce · Chat', sub: 'Percakapan dari Wacommerce, tersimpan di database', pull: true, render: viewWaChats },
   'shopee-products': { mp: 'shopee', title: 'Shopee · Produk', sub: 'Katalog produk dan stok', pull: true, render: viewProducts },
   'shopee-orders': { mp: 'shopee', title: 'Shopee · Penjualan & Order', sub: 'Pesanan yang sudah ditarik dari Shopee', pull: true, render: viewOrders },
   'shopee-live': { mp: 'shopee', title: 'Shopee · Data Live', sub: 'Sesi live Shopee dari database: penjualan, pesanan, dan viewers per sesi dan per bulan', render: async (token) => { await viewShopeeLive(token); await appendShopeeLiveItems(token); } },

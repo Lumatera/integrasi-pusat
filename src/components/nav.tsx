@@ -14,6 +14,7 @@ const GROUPS: { title: string; items: { href: string; label: string }[] }[] = [
       { href: '/kol', label: 'KOL & Affiliate' },
       { href: '/ads', label: 'Ads' },
       { href: '/sku', label: 'SKU & Bundling' },
+      { href: '/finance', label: 'Keuangan' },
     ],
   },
   {

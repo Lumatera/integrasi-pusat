@@ -1,0 +1,133 @@
+'use client';
+
+import { useActionState } from 'react';
+import {
+  addConnectionAction, addUserAction, createApiClientAction, deleteConnectionAction, deleteUserAction,
+  savePushKeyAction, saveSecretAction, testWaAction, type AdminState,
+} from './admin-actions';
+
+type Action = (s: AdminState | undefined, f: FormData) => Promise<AdminState>;
+
+function Msg({ s }: { s: AdminState | undefined }) {
+  if (!s) return null;
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      {s.error ? <span className="small neg" role="alert">{s.error}</span> : null}
+      {s.ok ? <span className="small" role="status">{s.ok}</span> : null}
+      {s.apiKey ? <code style={{ userSelect: 'all', wordBreak: 'break-all' }}>{s.apiKey}</code> : null}
+    </div>
+  );
+}
+
+function useForm(action: Action) {
+  return useActionState<AdminState | undefined, FormData>(action, undefined);
+}
+
+export function AddUserForm() {
+  const [s, act, pending] = useForm(addUserAction);
+  return (
+    <form action={act} className="stack" style={{ gap: 8 }}>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <input name="username" placeholder="Username (min. 3 karakter)" autoComplete="off" required />
+        <input name="email" type="email" placeholder="Email (opsional)" autoComplete="off" />
+        <input name="password" type="password" placeholder="Password (min. 8 karakter)" autoComplete="new-password" required />
+        <button className="btn" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Tambah akun'}</button>
+      </div>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+export function DeleteButton({ kind, id, name }: { kind: 'user' | 'connection'; id: string; name: string }) {
+  const [s, act, pending] = useForm(kind === 'user' ? deleteUserAction : deleteConnectionAction);
+  const question = kind === 'user'
+    ? `Hapus akun admin "${name}"? Akun ini tidak bisa login lagi.`
+    : `Hapus koneksi "${name}"? Kunci rahasia dan token di Vault ikut dihapus. Tindakan ini tidak bisa dibatalkan.`;
+  return (
+    <form action={act} onSubmit={(e) => { if (!confirm(question)) e.preventDefault(); }} className="row" style={{ gap: 6 }}>
+      <input type="hidden" name="id" value={id} />
+      <button className="btn ghost neg" type="submit" disabled={pending}>{pending ? 'Menghapus…' : 'Hapus'}</button>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+export function AddConnectionForm() {
+  const [s, act, pending] = useForm(addConnectionAction);
+  return (
+    <form action={act} className="stack" style={{ gap: 8 }}>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <select name="marketplace" defaultValue="shopee" aria-label="Marketplace">
+          <option value="shopee">Shopee</option>
+          <option value="tiktok">TikTok Shop</option>
+          <option value="wacommerce">WhatsApp Commerce</option>
+        </select>
+        <select name="environment" defaultValue="production" aria-label="Lingkungan">
+          <option value="production">Production</option>
+          <option value="sandbox">Sandbox</option>
+        </select>
+        <input name="label" placeholder="Label aplikasi" />
+        <input name="partner_id" placeholder="Partner ID" />
+        <input name="app_key" placeholder="App Key (opsional)" />
+        <button className="btn" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Tambah koneksi'}</button>
+      </div>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+export function SecretForm({ conns }: { conns: { id: string; name: string }[] }) {
+  const [s, act, pending] = useForm(saveSecretAction);
+  return (
+    <form action={act} className="stack" style={{ gap: 8 }}>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <select name="id" defaultValue="" aria-label="Koneksi" required>
+          <option value="" disabled>Pilih koneksi</option>
+          {conns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        <input name="secret" type="password" placeholder="Partner Key / App Secret / API key WhatsApp" autoComplete="off" size={34} />
+        <input name="service_id" placeholder="Service ID (TikTok, opsional)" autoComplete="off" />
+        <button className="btn" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan ke Vault'}</button>
+      </div>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+export function PushKeyForm() {
+  const [s, act, pending] = useForm(savePushKeyAction);
+  return (
+    <form action={act} className="stack" style={{ gap: 8 }}>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <input name="secret" type="password" placeholder="Push Key" autoComplete="off" size={30} required />
+        <button className="btn" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan Push Key'}</button>
+      </div>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+export function ApiClientForm() {
+  const [s, act, pending] = useForm(createApiClientAction);
+  return (
+    <form action={act} className="stack" style={{ gap: 8 }}>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <input name="name" placeholder="Nama sistem, mis. Dashboard KOL" required />
+        <input name="scopes" defaultValue="connections:read" placeholder="Scope, pisahkan dengan koma" size={40} />
+        <button className="btn" type="submit" disabled={pending}>{pending ? 'Membuat…' : 'Buat kunci API'}</button>
+      </div>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+export function WaTestButton({ id }: { id: string }) {
+  const [s, act, pending] = useForm(testWaAction);
+  return (
+    <form action={act} className="row" style={{ gap: 6 }}>
+      <input type="hidden" name="id" value={id} />
+      <button className="btn ghost" type="submit" disabled={pending}>{pending ? 'Mengetes…' : 'Tes koneksi'}</button>
+      <Msg s={s} />
+    </form>
+  );
+}

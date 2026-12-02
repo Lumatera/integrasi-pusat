@@ -33,7 +33,7 @@ export default async function HealthPage() {
     <>
       <PageHead title="Sync & Data Health" desc="Status koneksi per aplikasi API, status job sinkron/normalisasi, dan kesegaran data per modul." updated={d.freshness.mart} />
       <section className="panel">
-        <div className="panel-head"><h2>Koneksi</h2><p>Otorisasi ulang dilakukan dari dashboard lama (menu Pengaturan → Koneksi) sampai alur OAuth dipindah.</p></div>
+        <div className="panel-head"><h2>Koneksi</h2><p>Otorisasi ulang dan kunci rahasia diatur di Settings.</p></div>
         <div className="table-wrap">
           <table className="t">
             <thead><tr><th>Marketplace</th><th>Aplikasi</th><th>Status</th><th>Token berlaku sampai</th><th>Error terakhir</th></tr></thead>

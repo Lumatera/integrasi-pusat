@@ -3,6 +3,7 @@ import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { SettingsForm } from './form';
 import { AuthorizeButton } from './connections';
+import { AddConnectionForm, AddUserForm, ApiClientForm, DeleteButton, PushKeyForm, SecretForm, WaTestButton } from './admin-forms';
 import { dateTime } from '@/lib/format';
 
 export default async function SettingsPage({ searchParams }: PageProps<'/settings'>) {
@@ -11,7 +12,9 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
   try {
     const { data } = await db().from('ops_settings').select('key, value, updated_at');
     const { data: conns } = await db().from('marketplace_connections')
-      .select('id, marketplace, label, status, token_expires_at, granted_scopes, scopes_checked_at, authorized_at, last_error').order('marketplace');
+      .select('id, marketplace, environment, label, status, token_expires_at, granted_scopes, scopes_checked_at, authorized_at, last_error, app_secret_vault_name').order('marketplace');
+    const { data: users } = await db().from('admin_users').select('id, username, email, created_at').order('created_at');
+    const { data: clients } = await db().from('api_clients').select('id, name, key_prefix, scopes, active, created_at, last_used_at').order('created_at');
     const required = ((data ?? []).find((r) => r.key === 'required_scopes')?.value ?? {}) as Record<string, string[]>;
     const get = (k: string) => (data ?? []).find((r) => r.key === k)?.value ?? {};
     return (
@@ -22,16 +25,17 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
           <SettingsForm weights={get('health_weights') as Record<string, number>} thresholds={get('alert_thresholds') as Record<string, number>}
             labels={(conns ?? []).filter((c) => c.marketplace !== 'wacommerce').map((c) => c.label)} required={required} />
         </section>
+        {sp.oauth_error ? <div className="notice" role="alert">Otorisasi gagal: {String(sp.oauth_error)}</div> : null}
         {sp.connected ? <div className="notice" role="status">Otorisasi berhasil. Scope yang diberikan tampil di tabel di bawah setelah token tersimpan.</div> : null}
         <section className="panel stack">
           <h2>Koneksi toko</h2>
           <p className="small muted">
             Hubungkan atau otorisasi ulang tiap aplikasi API. Koneksi yang sedang aktif tetap aktif selama proses. Setelah scope TikTok ditambah,
-            otorisasi ulang supaya scope baru ikut diberikan. WhatsApp Commerce memakai API key (diatur di <a href="/admin/">dashboard lama</a>).
+            otorisasi ulang supaya scope baru ikut diberikan. WhatsApp Commerce memakai API key: simpan lewat form Kunci rahasia di bawah, lalu Tes koneksi.
           </p>
           <div className="table-wrap">
             <table className="t">
-              <thead><tr><th>Marketplace</th><th>Aplikasi</th><th>Status</th><th>Token sampai</th><th>Scope diberikan</th><th>Scope wajib belum ada</th><th>Otorisasi terakhir</th><th /></tr></thead>
+              <thead><tr><th>Marketplace</th><th>Aplikasi</th><th>Status</th><th>Token sampai</th><th>Scope diberikan</th><th>Scope wajib belum ada</th><th>Otorisasi terakhir</th><th>Kunci</th><th /></tr></thead>
               <tbody>
                 {(conns ?? []).map((c) => {
                   const granted: string[] = Array.isArray(c.granted_scopes) ? c.granted_scopes.map(String) : [];
@@ -46,14 +50,68 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
                       <td className="small">{c.granted_scopes == null ? <span className="muted">{c.marketplace === 'shopee' ? 'tidak disediakan API Shopee' : 'belum tercatat (terisi saat refresh token berikutnya)'}</span> : <span title={granted.join(', ')}>{granted.length} scope</span>}</td>
                       <td className="small">{missing.length ? <span className="neg">{missing.join(', ')}</span> : <span className="muted">–</span>}</td>
                       <td className="nowrap small">{dateTime(c.authorized_at)}</td>
-                      <td>{oauth ? <AuthorizeButton id={c.id} label={c.status === 'aktif' ? 'Otorisasi ulang' : 'Hubungkan'} /> : null}</td>
+                      <td className="small">{c.app_secret_vault_name ? 'tersimpan' : <span className="neg">belum ada</span>}</td>
+                      <td>
+                        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                          {oauth ? <AuthorizeButton id={c.id} label={c.status === 'aktif' ? 'Otorisasi ulang' : 'Hubungkan'} /> : <WaTestButton id={c.id} />}
+                          <DeleteButton kind="connection" id={c.id} name={c.label || c.marketplace} />
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
+          <h3>Tambah koneksi</h3>
+          <AddConnectionForm />
+          <h3>Kunci rahasia</h3>
+          <p className="small muted">Partner Key, App Secret, atau API key WhatsApp disimpan di Vault dan tidak pernah ditampilkan lagi. Service ID khusus TikTok.</p>
+          <SecretForm conns={(conns ?? []).map((c) => ({ id: c.id, name: `${c.label || c.marketplace} (${c.marketplace}, ${c.environment})` }))} />
+          <h3>Push Key webhook Shopee</h3>
+          <p className="small muted">URL webhook: <code>https://integrasi-pusat.vercel.app/webhooks/shopee</code></p>
+          <PushKeyForm />
           <p className="small muted">Zona waktu: Asia/Jakarta (WIB). Mata uang: IDR saja, data selain IDR ditolak dan dicatat. Push stok ke marketplace: <b>nonaktif</b>, hanya diaktifkan atas permintaan.</p>
+        </section>
+        <section className="panel stack">
+          <h2>Akun admin</h2>
+          <p className="small muted">Akun yang bisa masuk ke dashboard ini.</p>
+          <div className="table-wrap">
+            <table className="t">
+              <thead><tr><th>Username</th><th>Email</th><th>Dibuat</th><th /></tr></thead>
+              <tbody>
+                {(users ?? []).map((u) => (
+                  <tr key={u.id}>
+                    <td>{u.username}</td><td>{u.email ?? '–'}</td><td className="nowrap small">{dateTime(u.created_at)}</td>
+                    <td><DeleteButton kind="user" id={u.id} name={u.username} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <AddUserForm />
+        </section>
+        <section className="panel stack">
+          <h2>Kunci API untuk sistem lain</h2>
+          <p className="small muted">
+            Untuk sistem yang membaca data lewat API data (lihat <a href="/docs/api/">dokumentasi</a>). Scope tersedia: connections, overview, sync, fx, seller,
+            orders, products, returns, ads, ams, video, live, affiliate, finance, chats (tulis dengan akhiran :read, mis. orders:read).
+          </p>
+          <div className="table-wrap">
+            <table className="t">
+              <thead><tr><th>Nama</th><th>Awalan kunci</th><th>Scope</th><th>Dibuat</th><th>Terakhir dipakai</th><th>Status</th></tr></thead>
+              <tbody>
+                {(clients ?? []).map((c) => (
+                  <tr key={c.id}>
+                    <td>{c.name}</td><td><code>{c.key_prefix}…</code></td><td className="small">{(c.scopes ?? []).join(', ')}</td>
+                    <td className="nowrap small">{dateTime(c.created_at)}</td><td className="nowrap small">{dateTime(c.last_used_at)}</td>
+                    <td><span className={`tag ${c.active ? 'ok' : 'bad'}`}>{c.active ? 'aktif' : 'dicabut'}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ApiClientForm />
         </section>
       </>
     );
