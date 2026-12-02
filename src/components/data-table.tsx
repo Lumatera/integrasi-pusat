@@ -3,11 +3,12 @@
 import {
   flexRender, getCoreRowModel, getFilteredRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState,
 } from '@tanstack/react-table';
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { dateOnly, dateTime, int, pct, platformLabel, ratio, rp } from '@/lib/format';
 
 export type ColFmt = 'text' | 'clip' | 'rp' | 'int' | 'pct' | 'ratio' | 'date' | 'datetime' | 'platform' | 'tag' | 'bool';
-export interface Col { key: string; label: string; fmt?: ColFmt; title?: string }
+export interface Col { key: string; label: string; fmt?: ColFmt; title?: string; link?: string }  // link: nama field berisi URL; sel jadi tautan
 
 function render(v: unknown, f: ColFmt = 'text') {
   if (v == null || v === '') return <span className="muted">–</span>;
@@ -39,7 +40,11 @@ export function DataTable({ rows, cols, search = true, empty = 'Belum ada data p
       return isNum(c.fmt) && v != null ? Number(v) : v;
     },
     header: c.label,
-    cell: (info) => render(info.getValue(), c.fmt),
+    cell: (info) => {
+      const href = c.link ? info.row.original[c.link] : null;
+      const out = render(info.getValue(), c.fmt);
+      return typeof href === 'string' && href ? <Link href={href} className="cell-link">{out}</Link> : out;
+    },
     sortUndefined: 'last',
     meta: { fmt: c.fmt, title: c.title },
   })), [cols]);

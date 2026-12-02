@@ -229,3 +229,5 @@ table.t td .clip { display: block; max-width: 360px; overflow: hidden; text-over
 .skel-block { height: 220px; width: 100%; }
 @keyframes skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+.cell-link { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
+.cell-link:hover { text-decoration-color: currentColor; }
