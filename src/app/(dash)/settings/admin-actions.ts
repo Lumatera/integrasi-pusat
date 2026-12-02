@@ -195,3 +195,25 @@ export async function saveDivisionModulesAction(_: AdminState | undefined, form:
   revalidatePath('/settings');
   return { ok: 'Akses modul per divisi disimpan.' };
 }
+
+// Kunci baca sumber luar (Vault). Nilai tidak pernah ditampilkan atau dicatat.
+export async function saveExtSecretAction(_: AdminState | undefined, form: FormData): Promise<AdminState> {
+  const g = await editGuard('sistem'); if ('error' in g) return { error: g.error };
+  const name = str(form, 'name'); const value = String(form.get('value') ?? '').trim();
+  if (!['ext_kol_service_key', 'ext_perf_ads_key'].includes(name)) return { error: 'Sumber tidak dikenal.' };
+  if (value.length < 20) return { error: 'Kunci terlalu pendek.' };
+  const { error } = await db().rpc('ext_set_secret', { p_name: name, p_value: value });
+  if (error) return { error: 'Gagal menyimpan kunci.' };
+  await log('ext_secret', { name, by: g.me.username });
+  await db().rpc('ext_sync_now');
+  revalidatePath('/settings');
+  return { ok: 'Kunci tersimpan di Vault. Sinkron dijalankan, data muncul dalam 1–2 menit.' };
+}
+
+export async function extSyncNowAction(_: AdminState | undefined): Promise<AdminState> {
+  const g = await editGuard('sistem'); if ('error' in g) return { error: g.error };
+  const { error } = await db().rpc('ext_sync_now');
+  if (error) return { error: 'Gagal menjalankan sinkron.' };
+  await log('ext_sync_now', { by: g.me.username });
+  return { ok: 'Sinkron dijalankan. Data diperbarui dalam 1–2 menit.' };
+}

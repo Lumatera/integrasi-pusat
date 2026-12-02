@@ -26,6 +26,7 @@ export const MODULES: Module[] = [
     key: 'kol', label: 'KOL & Affiliate', subs: [
       { key: 'ringkasan', label: 'Ringkasan', href: '/kol' },
       { key: 'samples', label: 'Sampel Kreator', href: '/kol/samples' },
+      { key: 'crm', label: 'CRM KOL', href: '/kol/crm' },
     ],
   },
   {

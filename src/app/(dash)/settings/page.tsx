@@ -1,5 +1,7 @@
 import { requirePage } from '@/lib/access';
 import { ACCESS_MODULES } from '@/lib/modules';
+import { ActionForm } from '@/components/action-form';
+import { extSyncNowAction, saveExtSecretAction } from './admin-actions';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { SettingsForm } from './form';
@@ -20,6 +22,8 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
     const { data: divisions } = await db().from('divisions').select('key, name').order('sort');
     const { data: dm } = await db().from('division_modules').select('division, module');
     const canDev = me.role === 'developer';
+    const { data: extStatus } = await db().rpc('ext_secret_status');
+    const { data: extRun } = await db().from('ops_sync_runs').select('started_at, details').eq('job', 'ext-sync').order('id', { ascending: false }).limit(1).maybeSingle();
     const { data: clients } = await db().from('api_clients').select('id, name, key_prefix, scopes, active, created_at, last_used_at').order('created_at');
     const required = ((data ?? []).find((r) => r.key === 'required_scopes')?.value ?? {}) as Record<string, string[]>;
     const get = (k: string) => (data ?? []).find((r) => r.key === k)?.value ?? {};
@@ -101,6 +105,28 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
           <AddUserForm divisions={divisions ?? []} canDev={canDev} />
           <h3>Ganti password akun kamu</h3>
           <ChangePasswordForm />
+        </section>
+        <section className="panel stack">
+          <h2>Sumber data luar</h2>
+          <p className="small muted">
+            Disalin satu arah tiap jam (menit ke-17) ke Integrasi; Integrasi tidak pernah menulis ke sumber. Sinkron terakhir: {dateTime(extRun?.started_at)}.
+          </p>
+          <div className="table-wrap">
+            <table className="t">
+              <thead><tr><th>Sumber</th><th>Isi</th><th>Kunci</th></tr></thead>
+              <tbody>
+                <tr><td>Performance Ads</td><td className="small">Iklan Meta, target iklan, sesi live bertanda host (spreadsheet)</td><td>{extStatus?.ext_perf_ads_key ? <span className="tag ok">tersimpan</span> : <span className="tag bad">belum</span>}</td></tr>
+                <tr><td>wacommerce-kol</td><td className="small">CRM KOL: KOL, akun sosial, kampanye, konten, seeding, pembayaran</td><td>{extStatus?.ext_kol_service_key ? <span className="tag ok">tersimpan</span> : <span className="tag bad">belum</span>}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>Kunci wacommerce-kol</h3>
+          <p className="small muted">Isi dengan service role (secret) key proyek Supabase wacommerce-kol: Dashboard Supabase → proyek wacommerce-kol → Project Settings → API Keys. Kunci disimpan di Vault dan tidak ditampilkan lagi.</p>
+          <ActionForm action={saveExtSecretAction} submit="Simpan kunci & sinkron" inline>
+            <input type="hidden" name="name" value="ext_kol_service_key" />
+            <input name="value" type="password" placeholder="Service role key wacommerce-kol" autoComplete="off" size={40} required />
+          </ActionForm>
+          <ActionForm action={extSyncNowAction} submit="Sinkron sekarang" inline />
         </section>
         <section className="panel stack">
           <h2>Modul per divisi</h2>
