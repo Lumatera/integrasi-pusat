@@ -27,8 +27,7 @@ export default async function LivePage({ searchParams }: PageProps<'/live'>) {
   });
   return (
     <>
-      <PageHead title="Live Commerce" desc="Sesi live akun toko di Shopee dan TikTok Shop. Live kreator affiliate ada di tab KOL & Affiliate. TikTok mencatat GMV sesi akun toko dalam USD; dashboard mengonversinya ke rupiah dengan GMV live harian TikTok (IDR), jadi total per hari sama dengan Seller Center."
-        f={f} updated={d.computed_at} source="shopee livestream get_session_list/metric · tiktok analytics live sessions + live overview harian → live_sessions (akun toko)" />
+      <PageHead title="Live Commerce" bare />
       <section className="kpis">
         <Kpi lead label="GMV live" cur={c.gmv} prev={p.gmv} f="rp" />
         <Kpi label="Sesi" cur={c.sessions} prev={p.sessions} f="int" />
