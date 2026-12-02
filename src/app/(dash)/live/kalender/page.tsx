@@ -10,6 +10,7 @@ import { db } from '@/lib/db';
 import { dateOnly } from '@/lib/format';
 import { todayWib } from '@/lib/filters';
 import { deleteCampaignAction, saveCampaignAction } from '../_lib/actions';
+import { JadwalView } from '../jadwal/view';
 
 const MP: Record<string, string> = { tiktok: 'TikTok', shopee: 'Shopee', semua: 'Semua' };
 const STATUS = ['rencana', 'berjalan', 'selesai', 'batal'];
@@ -59,6 +60,24 @@ export default async function KalenderPage({ searchParams }: PageProps<'/live/ka
   const onlyLive = sp.tampil === 'live';
   const canEdit = canEditModule(me, 'live');
   const today = todayWib();
+  const view = sp.view === 'sesi' ? 'sesi' : 'promo';
+  const strSp = Object.fromEntries(Object.entries(sp).filter(([k, v]) => typeof v === 'string' && !['view', 'tab', 'host', 'tampil'].includes(k))) as Record<string, string>;
+  const viewHref = (v: string) => `/live/kalender?${new URLSearchParams({ ...strSp, view: v })}`;
+  const views = (
+    <nav className="seg" aria-label="Isi kalender">
+      <Link href={viewHref('promo')} aria-current={view === 'promo' ? 'true' : undefined}>Promo</Link>
+      <Link href={viewHref('sesi')} aria-current={view === 'sesi' ? 'true' : undefined}>Sesi</Link>
+    </nav>
+  );
+  if (view === 'sesi') {
+    return (
+      <>
+        <PageHead title="Kalender" desc="Jadwal sesi live host per bulan: siapa live di slot mana, libur, rekap, dan usulan perbaikan." bare />
+        {views}
+        <JadwalView me={me} sp={sp} />
+      </>
+    );
+  }
   try {
     const { data } = await db().from('live_campaigns').select('*').order('start_date', { ascending: false }).limit(300);
     const rows = data ?? [];
@@ -66,13 +85,14 @@ export default async function KalenderPage({ searchParams }: PageProps<'/live/ka
     const pf = f.platform === 'shopee' ? 'shopee' : f.platform === 'tiktok_shop' ? 'tiktok' : null;
     const promos = cal.promos.filter((p) => (!pf || p.platform === pf) && (!onlyLive || p.is_live));
     const months = monthsInRange(f.from, f.to).slice(-3).map((m) => m.month);
-    const qs = (t: string) => `/live/kalender?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([, v]) => typeof v === 'string')) as Record<string, string>, tampil: t })}`;
+    const qs = (t: string) => `/live/kalender?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([, v]) => typeof v === 'string')) as Record<string, string>, view: 'promo', tampil: t })}`;
     const active = rows.filter((r) => r.start_date <= today && r.end_date >= today && r.status !== 'batal');
     const upcoming = rows.filter((r) => r.start_date > today && r.status !== 'batal').sort((a, b) => a.start_date.localeCompare(b.start_date));
     return (
       <>
-        <PageHead title="Kalender Campaign" desc="Campaign manual ditambah promo toko dari API marketplace: Shopee (diskon, flash sale toko, voucher, bundle, add-on) dan TikTok (promosi, kupon). Promo terkait live ditandai LIVE (nama memuat 'live', kupon live TikTok, atau voucher khusus live Shopee)."
+        <PageHead title="Kalender" desc="Campaign manual ditambah promo toko dari API marketplace: Shopee (diskon, flash sale toko, voucher, bundle, add-on) dan TikTok (promosi, kupon). Promo terkait live ditandai LIVE (nama memuat 'live', kupon live TikTok, atau voucher khusus live Shopee)."
           f={f} updated={cal.synced_at} source="shopee discount/flash sale/voucher/bundle/add-on · tiktok promotion activities/coupons (tiap 3 jam) + live_campaigns" />
+        {views}
         <nav className="seg" aria-label="Tampilan promo">
           <Link href={qs('semua')} aria-current={!onlyLive ? 'true' : undefined}>Semua promo</Link>
           <Link href={qs('live')} aria-current={onlyLive ? 'true' : undefined}>Terkait live saja</Link>
@@ -140,6 +160,6 @@ export default async function KalenderPage({ searchParams }: PageProps<'/live/ka
       </>
     );
   } catch (e) {
-    return <><PageHead title="Kalender Campaign" /><ErrorPanel error={e} /></>;
+    return <><PageHead title="Kalender" /><ErrorPanel error={e} /></>;
   }
 }

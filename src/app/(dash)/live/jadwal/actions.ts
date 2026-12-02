@@ -20,7 +20,7 @@ export async function setSlot(date: string, slot: number, host: string): Promise
     : await db().from('live_schedule').delete().eq('date', date).eq('slot_no', slot);
   if (error) return { error: 'Gagal menyimpan jadwal.' };
   await log('live_schedule_set', { date, slot, host: host || null, by: g.me.username });
-  revalidatePath('/live/jadwal');
+  revalidatePath('/live/kalender');
   return { ok: 'Tersimpan.' };
 }
 
@@ -32,7 +32,7 @@ export async function addLeaveAction(_: JState | undefined, f: FormData): Promis
   const { error } = await db().from('live_leaves').upsert({ date, host_code: host, kind, note, updated_by: g.me.username, updated_at: new Date().toISOString() });
   if (error) return { error: 'Gagal menyimpan libur.' };
   await log('live_leave_add', { date, host, kind, by: g.me.username });
-  revalidatePath('/live/jadwal');
+  revalidatePath('/live/kalender');
   return { ok: `${kind} ${host} tanggal ${date} dicatat.` };
 }
 
@@ -43,7 +43,7 @@ export async function deleteLeaveAction(_: JState | undefined, f: FormData): Pro
   const { error } = await db().from('live_leaves').delete().eq('date', date).eq('host_code', host);
   if (error) return { error: 'Gagal menghapus.' };
   await log('live_leave_delete', { date, host, by: g.me.username });
-  revalidatePath('/live/jadwal');
+  revalidatePath('/live/kalender');
   return { ok: 'Dihapus.' };
 }
 
@@ -59,7 +59,7 @@ export async function saveHostScheduleAction(_: JState | undefined, f: FormData)
     : await db().from('live_schedule_targets').delete().eq('month', `${month}-01`).eq('host_code', host);
   if (e1 || e2) return { error: 'Gagal menyimpan.' };
   await log('live_host_schedule', { month, host, target: target || null, by: g.me.username });
-  revalidatePath('/live/jadwal');
+  revalidatePath('/live/kalender');
   return { ok: `${host} disimpan.` };
 }
 
@@ -78,6 +78,6 @@ export async function copyPrevMonthAction(_: JState | undefined, f: FormData): P
   if (!t?.length) return { error: `Target sesi ${prev} belum ada untuk disalin.` };
   const { error } = await db().from('live_schedule_targets').upsert(t.map((r) => ({ month: `${month}-01`, host_code: r.host_code, target_sessions: r.target_sessions, updated_by: g.me.username })), { onConflict: 'month,host_code', ignoreDuplicates: true });
   if (error) return { error: 'Gagal menyalin target.' };
-  revalidatePath('/live/jadwal');
+  revalidatePath('/live/kalender');
   return { ok: `Target sesi ${prev} disalin ke ${month} (yang sudah ada tidak ditimpa).` };
 }

@@ -6,7 +6,7 @@ import { daysOf, type Assign, type SHost, type Slot } from '@/lib/live-schedule'
 // CSV untuk input ke Zoom Shift (sama dengan tab "Export Zoom Shift" di spreadsheet)
 export async function GET(req: Request) {
   const me = await getMe();
-  const f = findSub('live', 'jadwal')!;
+  const f = findSub('live', 'kalender')!;
   if (!me || !canViewSub(me, f.mod, f.sub)) return new Response('Tidak diizinkan', { status: 403 });
   const month = new URL(req.url).searchParams.get('bulan') ?? '';
   if (!/^\d{4}-\d{2}$/.test(month)) return new Response('Bulan tidak valid', { status: 400 });
