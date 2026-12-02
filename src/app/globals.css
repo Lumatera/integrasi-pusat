@@ -231,3 +231,11 @@ table.t td .clip { display: block; max-width: 360px; overflow: hidden; text-over
 @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
 .cell-link { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
 .cell-link:hover { text-decoration-color: currentColor; }
+/* Grid jadwal host */
+.t.sched th, .t.sched td { padding: 3px 4px; text-align: center; font-size: 12px; }
+.t.sched th.tiktok { color: var(--tiktok); } .t.sched th.shopee { color: var(--shopee); }
+.t.sched td.cell { min-width: 58px; color: #1d1d1d; }
+.t.sched { table-layout: auto; } .t.sched td.cell select { appearance: none; -webkit-appearance: none; text-align: center; }
+.t.sched td.cell select { width: 100%; background: transparent !important; border: 0 !important; padding: 2px !important; font-size: 12px !important; color: inherit !important; }
+.t.sched td.cell.libur { background: #f8b4b4; } .t.sched td.cell.bentrok { background: #fbc58a; } .t.sched td.cell.nonstop { background: #e8c547; }
+.t.sched td.cell.kosong { background: #fff6c2; } .t.sched td.cell.on { background: var(--nav-active); font-weight: 650; }
