@@ -2,7 +2,7 @@
 
 import { useActionState } from 'react';
 import {
-  addConnectionAction, addUserAction, createApiClientAction, deleteConnectionAction, deleteUserAction,
+  addConnectionAction, addUserAction, changePasswordAction, createApiClientAction, deleteConnectionAction, deleteUserAction,
   savePushKeyAction, saveSecretAction, testWaAction, type AdminState,
 } from './admin-actions';
 
@@ -127,6 +127,21 @@ export function WaTestButton({ id }: { id: string }) {
     <form action={act} className="row" style={{ gap: 6 }}>
       <input type="hidden" name="id" value={id} />
       <button className="btn ghost" type="submit" disabled={pending}>{pending ? 'Mengetes…' : 'Tes koneksi'}</button>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+export function ChangePasswordForm() {
+  const [s, act, pending] = useForm(changePasswordAction);
+  return (
+    <form action={act} className="stack" style={{ gap: 8 }}>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <input name="old" type="password" placeholder="Password lama" autoComplete="current-password" required />
+        <input name="new" type="password" placeholder="Password baru (min. 8 karakter)" autoComplete="new-password" required />
+        <input name="again" type="password" placeholder="Ulangi password baru" autoComplete="new-password" required />
+        <button className="btn" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Ganti password'}</button>
+      </div>
       <Msg s={s} />
     </form>
   );

@@ -121,3 +121,17 @@ export async function testWaAction(_: AdminState | undefined, form: FormData): P
   revalidatePath('/settings');
   return r.data?.ok ? { ok: 'Koneksi WhatsApp Commerce berhasil.' } : { error: `Gagal: HTTP ${r.data?.status ?? '-'}` };
 }
+
+export async function changePasswordAction(_: AdminState | undefined, form: FormData): Promise<AdminState> {
+  const s = await getSession();
+  if (!s) return { error: 'Sesi habis. Silakan masuk lagi.' };
+  const oldPw = String(form.get('old') ?? ''); const newPw = String(form.get('new') ?? ''); const again = String(form.get('again') ?? '');
+  if (newPw.length < 8) return { error: 'Password baru minimal 8 karakter.' };
+  if (newPw.length > 200) return { error: 'Password baru terlalu panjang.' };
+  if (newPw !== again) return { error: 'Ulangi password baru dengan sama persis.' };
+  const { data, error } = await db().rpc('admin_change_password', { p_id: s.adminId, p_old: oldPw, p_new: newPw });
+  if (error) return { error: 'Gagal mengganti password.' };
+  if (!data) return { error: 'Password lama salah.' };
+  await log('admin_password_change', { admin_id: s.adminId });
+  return { ok: 'Password diganti.' };
+}
