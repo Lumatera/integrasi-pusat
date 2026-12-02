@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { Nav } from '@/components/nav';
 import { FilterBar } from '@/components/filter-bar';
 import { getMe, visibleTree } from '@/lib/access';
-import { listShops } from '@/lib/shops';
+import { shopOptions } from '@/lib/shops';
 import { logoutAction } from '../login/actions';
 
 // Semua halaman dashboard membaca sesi dan data saat request, jadi dirender di server per request.
@@ -27,7 +27,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const me = await getMe();
   if (!me) redirect('/login');
   const groups = visibleTree(me);
-  const shops = await listShops();
+  const shops = shopOptions(me.shops);
   return (
     <div className="shell">
       <nav className="nav" aria-label="Navigasi utama">

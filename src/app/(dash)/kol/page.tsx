@@ -4,8 +4,7 @@ import { TrendChart } from '@/components/charts';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import Link from 'next/link';
-import { db, rpc } from '@/lib/db';
-import { edge } from '@/lib/edge';
+import { rpc } from '@/lib/db';
 import { parseFilters } from '@/lib/filters';
 import { int, rp, safeDiv } from '@/lib/format';
 
@@ -33,14 +32,11 @@ export default async function KolPage({ searchParams }: PageProps<'/kol'>) {
     return <><PageHead title="KOL & Affiliate" f={f} /><ErrorPanel error={e} /></>;
   }
   const c = d.cur ?? {}; const p = d.prev ?? {};
-  // Data tambahan dari Edge Function (pindahan dashboard lama). Gagal di sini tidak menghentikan halaman.
-  const { data: conns } = await db().from('marketplace_connections').select('id, label').in('label', ['tiktok_shop', 'shopee_affiliate']);
-  const cid = (l: string) => (conns ?? []).find((x) => x.label === l)?.id;
-  const [opt, outreach, samples] = await Promise.all([
-    cid('shopee_affiliate') ? edge<{ data: Opt }>(`/admin/shopee/affiliate-optimization?connection_id=${cid('shopee_affiliate')}`).then((r) => r.data).catch(() => null) : null,
-    cid('tiktok_shop') ? edge<{ data: { total: number } }>(`/admin/tiktok/creator-outreach?connection_id=${cid('tiktok_shop')}`).then((r) => r.data).catch(() => null) : null,
-    cid('tiktok_shop') ? edge<{ data: { by_status: Record<string, number> } }>(`/admin/tiktok/kol/samples?connection_id=${cid('tiktok_shop')}&status=PENDING`).then((r) => r.data).catch(() => null) : null,
-  ]);
+  // Data tambahan (sampel, outreach, optimasi Shopee) langsung dari database
+  const side = await rpc<{ opt_totals: Opt['totals']; opt_items: Opt['items']; outreach_total: number; samples_pending: number }>('kol_side').catch(() => null);
+  const opt: Opt | null = side ? { totals: side.opt_totals, items: side.opt_items } : null;
+  const outreach = side ? { total: side.outreach_total } : null;
+  const samples = side ? { by_status: { PENDING: side.samples_pending } } : null;
   const optRows = (opt?.items ?? []).map((it) => ({
     ...it, saran: it.suggest_min_rate != null && it.suggest_max_rate != null ? `${it.suggest_min_rate}–${it.suggest_max_rate}%` : '–',
     awal: it.prefill_rate != null ? `${it.prefill_rate}%` : '–', kategori: it.filters.map((f) => OPT_LABEL[f] ?? f).join(', '),

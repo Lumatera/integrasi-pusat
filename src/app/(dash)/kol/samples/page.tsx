@@ -1,8 +1,7 @@
 import Link from 'next/link';
 import { canEditModule, requirePage } from '@/lib/access';
 import { ErrorPanel, PageHead } from '@/components/page-head';
-import { db } from '@/lib/db';
-import { edge } from '@/lib/edge';
+import { rpc } from '@/lib/db';
 import { dateTime, int, rp } from '@/lib/format';
 import { ReviewButtons } from './review';
 
@@ -28,9 +27,7 @@ export default async function SamplesPage({ searchParams }: PageProps<'/kol/samp
   const status = typeof sp.status === 'string' ? sp.status : 'PENDING';
   let d: Samples;
   try {
-    const { data: conn } = await db().from('marketplace_connections').select('id').eq('label', 'tiktok_shop').maybeSingle();
-    if (!conn) throw new Error('Koneksi TikTok Shop tidak ditemukan.');
-    d = (await edge<{ data: Samples }>(`/admin/tiktok/kol/samples?connection_id=${conn.id}&status=${encodeURIComponent(status === 'all' ? '' : status)}`)).data;
+    d = await rpc<Samples>('kol_samples', { p_status: status === 'all' ? '' : status });
   } catch (e) {
     return <><PageHead title="Permintaan sampel kreator" /><ErrorPanel error={e} /></>;
   }

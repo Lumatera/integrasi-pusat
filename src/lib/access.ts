@@ -1,27 +1,31 @@
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { db } from './db';
-import { getSession } from './auth';
+import { createHash } from 'node:crypto';
+import { cookies } from 'next/headers';
+import { SESSION_COOKIE } from './auth';
 import { MODULES, findSub, type Module, type SubModule } from './modules';
 
 export interface Me {
   id: string; username: string; role: 'developer' | 'superadmin' | 'member';
   division: string | null; divisionRole: 'leader' | 'staff' | null; full: boolean; modules: Set<string>;
+  shops: { id: string; label: string; shop_id: string | null }[];
 }
 
-// Data akun + modul divisi, dibaca sekali per request.
+// Sesi + akun + modul divisi + daftar toko dalam SATU panggilan database, dibaca sekali per request.
 export const getMe = cache(async (): Promise<Me | null> => {
-  const s = await getSession();
-  if (!s) return null;
-  const { data: u } = await db().from('admin_users').select('id, username, role, division, division_role').eq('id', s.adminId).maybeSingle();
-  if (!u) return null;
+  const store = await cookies();
+  const token = store.get(SESSION_COOKIE)?.value;
+  if (!token || token.length > 200) return null;
+  const hash = createHash('sha256').update(token).digest('hex');
+  const { data } = await db().rpc('app_context', { p_token_hash: hash });
+  if (!data?.user) return null;
+  const u = data.user;
   const full = u.role === 'developer' || u.role === 'superadmin';
-  let modules = new Set<string>();
-  if (!full && u.division) {
-    const { data } = await db().from('division_modules').select('module').eq('division', u.division);
-    modules = new Set((data ?? []).map((r) => String(r.module)));
-  }
-  return { id: u.id, username: u.username, role: u.role, division: u.division, divisionRole: u.division_role, full, modules };
+  return {
+    id: u.id, username: u.username, role: u.role, division: u.division, divisionRole: u.division_role, full,
+    modules: new Set(full ? [] : (data.modules as string[])), shops: data.shops ?? [],
+  };
 });
 
 export function canViewSub(me: Me, mod: Module, sub: SubModule): boolean {
