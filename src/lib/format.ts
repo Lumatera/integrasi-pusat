@@ -10,14 +10,15 @@ export const num = (v: unknown): number => {
 
 export function rp(v: unknown, compact = false): string {
   const n = num(v);
+  const sign = n < 0 ? '-' : '';
+  const a = Math.abs(n);
   if (compact) {
-    const a = Math.abs(n);
-    if (a >= 1e12) return `Rp${idr2.format(n / 1e12)} T`;
-    if (a >= 1e9) return `Rp${idr2.format(n / 1e9)} M`;
-    if (a >= 1e6) return `Rp${idr1.format(n / 1e6)} jt`;
-    if (a >= 1e3) return `Rp${idr0.format(n / 1e3)} rb`;
+    if (a >= 1e12) return `${sign}Rp${idr2.format(a / 1e12)} T`;
+    if (a >= 1e9) return `${sign}Rp${idr2.format(a / 1e9)} M`;
+    if (a >= 1e6) return `${sign}Rp${idr1.format(a / 1e6)} jt`;
+    if (a >= 1e3) return `${sign}Rp${idr0.format(a / 1e3)} rb`;
   }
-  return `Rp${idr0.format(n)}`;
+  return `${sign}Rp${idr0.format(a)}`;
 }
 
 export function int(v: unknown, compact = false): string {
@@ -58,6 +59,6 @@ export const dateTime = (v: unknown) => (v ? dtf.format(new Date(String(v))) : '
 export const dateOnly = (v: unknown) => (v ? df.format(new Date(String(v).length === 10 ? `${v}T00:00:00+07:00` : String(v))) : '–');
 
 export const PLATFORM_LABEL: Record<string, string> = {
-  shopee: 'Shopee', tiktok_shop: 'TikTok Shop', whatsapp: 'WhatsApp', shopee_ads: 'Shopee Ads', tiktok_ads: 'TikTok Ads', all: 'Semua platform',
+  shopee: 'Shopee', tiktok_shop: 'TikTok Shop', whatsapp: 'WhatsApp', shopee_ads: 'Shopee Ads', tiktok_ads: 'TikTok Ads', meta: 'Meta Ads', meta_ads: 'Meta Ads', all: 'Semua platform',
 };
 export const platformLabel = (p: unknown) => PLATFORM_LABEL[String(p)] ?? String(p ?? '–');

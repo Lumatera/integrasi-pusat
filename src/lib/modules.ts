@@ -20,7 +20,12 @@ export const MODULES: Module[] = [
       { key: 'samples', label: 'Sampel Kreator', href: '/kol/samples' },
     ],
   },
-  { key: 'ads', label: 'Ads', subs: [{ key: 'performa', label: 'Performa Ads', href: '/ads' }] },
+  {
+    key: 'ads', label: 'Ads', subs: [
+      { key: 'performa', label: 'Performa Ads', href: '/ads' },
+      { key: 'target', label: 'Target Ads', href: '/ads/target' },
+    ],
+  },
   { key: 'gudang', label: 'Gudang', subs: [{ key: 'sku', label: 'SKU & Bundling', href: '/sku' }] },
   {
     key: 'sistem', label: 'Sistem', fullOnly: true, subs: [

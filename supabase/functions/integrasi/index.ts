@@ -3670,6 +3670,9 @@ async function currentAdminId(req: Request): Promise<string | null> {
 
 async function deleteAdminUser(req: Request, id: string, h: Record<string, string>): Promise<Response> {
   if ((await currentAdminId(req)) === id) return json({ error: 'Tidak bisa menghapus akun yang sedang dipakai' }, 400, h);
+  const me = await adminFromReq(req);
+  const { data: target } = await db.from('admin_users').select('role').eq('id', id).maybeSingle();
+  if (target?.role === 'developer' && me?.role !== 'developer') return json({ error: 'Akun Developer hanya bisa dihapus oleh Developer' }, 403, h);
   const { count } = await db.from('admin_users').select('id', { count: 'exact', head: true });
   if ((count ?? 0) <= 1) return json({ error: 'Tidak bisa menghapus admin terakhir' }, 400, h);
   const { error } = await db.from('admin_users').delete().eq('id', id);

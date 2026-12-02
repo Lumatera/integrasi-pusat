@@ -49,9 +49,11 @@ export async function addUserAction(_: AdminState | undefined, form: FormData): 
 }
 
 export async function deleteUserAction(_: AdminState | undefined, form: FormData): Promise<AdminState> {
-  { const g = await editGuard('sistem'); if ('error' in g) return { error: g.error }; }
+  const g = await editGuard('sistem'); if ('error' in g) return { error: g.error };
   const id = str(form, 'id');
   if (!UUID.test(id)) return { error: 'Akun tidak valid.' };
+  const { data: target } = await db().from('admin_users').select('role').eq('id', id).maybeSingle();
+  if (target?.role === 'developer' && g.me.role !== 'developer') return { error: 'Akun Developer hanya bisa dihapus oleh Developer.' };
   const r = await call(`/admin/users/${id}`, 'DELETE');
   if (!r.ok) return fail(r, 'Menghapus akun');
   await log('admin_user_delete', { id });
