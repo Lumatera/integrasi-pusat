@@ -28,25 +28,41 @@ function Legend({ series }: { series: Series[] }) {
   );
 }
 
-export function TrendChart({ data, series, x = 'date', kind = 'line', format = 'rp', height = 260, stacked = false }: {
+export interface Hint { key: string; label: string; format: VF }
+interface TipProps { active?: boolean; label?: unknown; payload?: { dataKey?: unknown; value?: unknown; payload?: Record<string, unknown> }[] }
+
+// Tooltip: nilai tiap seri + satu angka pendukung opsional (mis. jumlah sesi) dari baris data yang sama.
+function Tip({ active, label, payload, series, format, hint }: TipProps & { series: Series[]; format: VF; hint?: Hint }) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload ?? {};
+  return (
+    <div className="chart-tip">
+      <b>{fmtX(label)}</b>
+      {payload.map((p) => {
+        const s = series.find((x) => x.key === p.dataKey);
+        return <span key={String(p.dataKey)}><i style={{ background: s?.color }} />{s?.label ?? String(p.dataKey)}: {fmtV(Number(p.value), format, false)}</span>;
+      })}
+      {hint ? <span className="muted">{hint.label}: {fmtV(Number(row[hint.key] ?? 0), hint.format, false)}</span> : null}
+    </div>
+  );
+}
+
+export function TrendChart({ data, series, x = 'date', kind = 'line', format = 'rp', height = 260, stacked = false, hint, xInterval }: {
   data: Record<string, unknown>[]; series: Series[]; x?: string; kind?: 'line' | 'bar' | 'area'; format?: VF; height?: number; stacked?: boolean;
+  hint?: Hint; xInterval?: number;
 }) {
   if (!data.length) return <div className="empty">Belum ada data pada rentang ini.</div>;
   const common = {
     data, margin: { top: 8, right: 8, bottom: 0, left: 0 },
   };
-  const axes = (
-    <>
-      <CartesianGrid stroke="var(--line)" vertical={false} />
-      <XAxis dataKey={x} tickFormatter={fmtX} tick={{ fontSize: 11, fill: 'var(--muted)' }} axisLine={{ stroke: 'var(--line)' }} tickLine={false} minTickGap={16} />
-      <YAxis tickFormatter={(v) => fmtV(Number(v), format)} tick={{ fontSize: 11, fill: 'var(--muted)' }} axisLine={false} tickLine={false} width={72} />
-      <Tooltip
-        formatter={(v, name) => [fmtV(Number(v), format, false), series.find((s) => s.key === name)?.label ?? String(name)]}
-        labelFormatter={(l) => String(l)}
-        contentStyle={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 8, fontSize: 12 }}
-      />
-    </>
-  );
+  // Recharts 2 hanya membaca anak langsung (bukan Fragment): sumbu, grid, dan tooltip dikirim sebagai array.
+  const axes = [
+    <CartesianGrid key="grid" stroke="var(--line)" vertical={false} />,
+    <XAxis key="x" dataKey={x} tickFormatter={fmtX} tick={{ fontSize: 11, fill: 'var(--muted)' }} axisLine={{ stroke: 'var(--line)' }} tickLine={false}
+      minTickGap={16} interval={xInterval ?? 'preserveStartEnd'} />,
+    <YAxis key="y" tickFormatter={(v) => fmtV(Number(v), format)} tick={{ fontSize: 11, fill: 'var(--muted)' }} axisLine={false} tickLine={false} width={72} />,
+    <Tooltip key="tip" cursor={{ fill: 'var(--line)', opacity: 0.4 }} content={(p) => <Tip {...(p as unknown as TipProps)} series={series} format={format} hint={hint} />} />,
+  ];
   return (
     <div className="stack">
       {series.length > 1 ? <Legend series={series} /> : null}

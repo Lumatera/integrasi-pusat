@@ -43,8 +43,10 @@ export default async function LivePage({ searchParams }: PageProps<'/live'>) {
           <TrendChart data={d.daily} kind="bar" series={[{ key: 'gmv', label: 'GMV', color: 'var(--accent)' }]} />
         </section>
         <section className="panel">
-          <div className="panel-head"><h2>Jam terbaik</h2><p>Rata-rata GMV per sesi menurut jam mulai (WIB)</p></div>
-          <TrendChart data={hours} x="hour" kind="bar" series={[{ key: 'gmv_per_session', label: 'GMV per sesi', color: 'var(--ink)' }]} />
+          <div className="panel-head"><h2>Jam terbaik</h2><p>Rata-rata GMV per sesi menurut jam mulai (WIB). Arahkan kursor untuk melihat jumlah sesinya.</p></div>
+          <TrendChart data={hours} x="hour" kind="bar" xInterval={2}
+            series={[{ key: 'gmv_per_session', label: 'GMV per sesi', color: 'var(--accent)' }]}
+            hint={{ key: 'sessions', label: 'Jumlah sesi', format: 'int' }} />
         </section>
       </div>
       <section className="panel">
