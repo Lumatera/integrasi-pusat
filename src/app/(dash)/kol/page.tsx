@@ -81,7 +81,7 @@ export default async function KolPage({ searchParams }: PageProps<'/kol'>) {
       <section className="panel stack">
         <div className="panel-head">
           <h2>Sesi live kreator affiliate</h2>
-          <p>Live kreator yang memajang produk toko (saat ini hanya TikTok yang menyediakan data per sesi). Penjualannya sudah termasuk di GMV affiliate channel LIVE di atas. Sesi tanpa penjualan tercatat GMV 0 oleh TikTok.</p>
+          <p>Live kreator yang memajang produk toko, menurut tanggal sesi. Penjualannya sudah termasuk di GMV affiliate di atas (channel LIVE / Shopeelive). TikTok mencatat semua sesi (yang tidak laku GMV 0); Shopee hanya mencatat sesi yang menghasilkan penjualan, dengan penjualan dijumlahkan sampai hari ini dan views kumulatif. Shopee tidak menyediakan durasi, penonton unik, dan puncak penonton.</p>
         </div>
         <div className="kpis">
           <Kpi lead label="GMV live affiliate" cur={lc.gmv} prev={lp.gmv} f="rp" />
@@ -89,7 +89,8 @@ export default async function KolPage({ searchParams }: PageProps<'/kol'>) {
           <Kpi label="Sesi dengan penjualan" cur={lc.sessions_with_sales} prev={lp.sessions_with_sales} f="int" />
           <Kpi label="Kreator live" cur={lc.creators} prev={lp.creators} f="int" />
           <Kpi label="Order" cur={lc.orders} prev={lp.orders} f="int" />
-          <Kpi label="Viewers" cur={lc.viewers} prev={lp.viewers} f="int" />
+          <Kpi label="Viewers" cur={lc.viewers} prev={lp.viewers} f="int" note="TikTok saja" />
+          <Kpi label="Views" cur={lc.views} prev={lp.views} f="int" />
         </div>
         <h3>Ranking kreator live</h3>
         <DataTable rows={d.live_creators} initialSort={{ key: 'gmv' }} cols={[
@@ -100,6 +101,7 @@ export default async function KolPage({ searchParams }: PageProps<'/kol'>) {
           { key: 'gmv', label: 'GMV', fmt: 'rp' },
           { key: 'orders', label: 'Order', fmt: 'int' },
           { key: 'viewers', label: 'Viewers', fmt: 'int' },
+          { key: 'views', label: 'Views', fmt: 'int' },
           { key: 'duration_min', label: 'Durasi (menit)', fmt: 'int' },
           { key: 'last_live', label: 'Live terakhir', fmt: 'datetime' },
         ]} />
@@ -113,6 +115,8 @@ export default async function KolPage({ searchParams }: PageProps<'/kol'>) {
           { key: 'gmv', label: 'GMV', fmt: 'rp' },
           { key: 'orders', label: 'Order', fmt: 'int' },
           { key: 'viewers', label: 'Viewers', fmt: 'int' },
+          { key: 'views', label: 'Views', fmt: 'int' },
+          { key: 'likes', label: 'Likes', fmt: 'int' },
           { key: 'peak_viewers', label: 'Puncak', fmt: 'int' },
           { key: 'conversion_rate', label: 'CVR', fmt: 'pct' },
         ]} />
