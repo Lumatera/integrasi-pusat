@@ -12,7 +12,11 @@ export async function GET(req: Request) {
   if (!/^\d{4}-\d{2}$/.test(month)) return new Response('Bulan tidak valid', { status: 400 });
   const d = await rpc<{ slots: Slot[]; hosts: SHost[]; schedule: Assign[] }>('dash_live_schedule', { p_month: `${month}-01` });
   const slots = [...d.slots].sort((a, b) => a.slot_no - b.slot_no);
-  const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  // Cegah formula injection di Excel/Sheets: nilai yang diawali = + - @ tab/CR diberi tanda kutip tunggal
+  const esc = (raw: string) => {
+    const v = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return /[",\n']/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  };
   const lines = [['Tanggal', 'Mulai', 'Selesai', 'Selesai Tgl', 'Akun', 'Posisi Zoom Shift', 'Host', 'Nama di Zoom Shift', 'Catatan'].join(',')];
   for (const dt of daysOf(month)) for (const s of slots) {
     const a = d.schedule.find((x) => x.date === dt && x.slot === s.slot_no);
