@@ -1,5 +1,6 @@
 'use server';
 
+import { createHash } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { db } from '@/lib/db';
@@ -129,9 +130,12 @@ export async function changePasswordAction(_: AdminState | undefined, form: Form
   if (newPw.length < 8) return { error: 'Password baru minimal 8 karakter.' };
   if (newPw.length > 200) return { error: 'Password baru terlalu panjang.' };
   if (newPw !== again) return { error: 'Ulangi password baru dengan sama persis.' };
-  const { data, error } = await db().rpc('admin_change_password', { p_id: s.adminId, p_old: oldPw, p_new: newPw });
+  // Sesi yang sedang dipakai dipertahankan; sesi lain akun ini dicabut di database.
+  const token = (await cookies()).get(SESSION_COOKIE)?.value ?? '';
+  const keep = createHash('sha256').update(token).digest('hex');
+  const { data, error } = await db().rpc('admin_change_password', { p_id: s.adminId, p_old: oldPw, p_new: newPw, p_keep_token_hash: keep });
   if (error) return { error: 'Gagal mengganti password.' };
   if (!data) return { error: 'Password lama salah.' };
   await log('admin_password_change', { admin_id: s.adminId });
-  return { ok: 'Password diganti.' };
+  return { ok: 'Password diganti. Sesi login di perangkat lain sudah dikeluarkan.' };
 }
