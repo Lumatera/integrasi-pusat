@@ -5,12 +5,13 @@ import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { pct, rp } from '@/lib/format';
 import { commission, hostTargets, organic } from '@/lib/live-commission';
-import { loadLiveMonth, monthLabel, parseMonth } from '../_lib/data';
-import { MonthPicker } from '../_lib/month-picker';
+import { loadLiveMonth, monthLabel, monthOf } from '../_lib/data';
+import { parseFilters } from '@/lib/filters';
 
 export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/komisi'>) {
   await requirePage('live', 'komisi');
-  const month = parseMonth((await searchParams).bulan);
+  const f = parseFilters(await searchParams);
+  const month = monthOf(f.to);
   let d;
   try { d = await loadLiveMonth(month); } catch (e) { return <><PageHead title="Komisi Host" /><ErrorPanel error={e} /></>; }
   const cur = organic(d.history[0]);
@@ -27,8 +28,8 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
     <>
       <PageHead title="Komisi Host" desc={`Perhitungan komisi host live ${monthLabel(month)}, alur brief v5: dasar organik × tarif utama × pengali capaian × faktor divisi, ditambah bonus kehadiran.`} bare />
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-        <MonthPicker month={month} path="/live/komisi" />
-        <Link className="small" href={`/live/pengaturan?bulan=${month}`}>Atur target, kehadiran, biaya iklan, dan parameter</Link>
+        <span className="small muted">Komisi dihitung per bulan kalender: <b>{monthLabel(month)}</b> (bulan dari tanggal akhir filter). Pakai pilihan &quot;Bulan ini&quot; atau &quot;Bulan lalu&quot; di filter atas.</span>
+        <Link className="small" href="/live/pengaturan">Atur target, kehadiran, biaya iklan, dan parameter</Link>
       </div>
       {missing.length ? <div className="notice" role="status">Data belum lengkap: {missing.join(', ')}. Komisi yang bergantung pada data itu tampil kosong, bukan 0.</div> : null}
       <section className="kpis">

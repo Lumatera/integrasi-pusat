@@ -3,8 +3,8 @@ import { ActionForm } from '@/components/action-form';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { dateTime, int, rp } from '@/lib/format';
-import { loadLiveMonth, monthLabel, parseMonth } from '../_lib/data';
-import { MonthPicker } from '../_lib/month-picker';
+import { loadLiveMonth, monthLabel, monthOf } from '../_lib/data';
+import { parseFilters } from '@/lib/filters';
 import {
   addHostAction, deleteAliasAction, saveAdsCostAction, saveAttendanceAction, saveParamsAction, saveTargetsAction, setSessionHostAction, updateHostAction,
 } from '../_lib/actions';
@@ -16,7 +16,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
   const me = await requirePage('live', 'pengaturan');
   const canEdit = canEditModule(me, 'live');
   const sp = await searchParams;
-  const month = parseMonth(sp.bulan);
+  const month = monthOf(parseFilters(sp).to);
   const onlyUnmapped = sp.sesi !== 'semua';
   try {
     const d = await loadLiveMonth(month);
@@ -34,7 +34,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
     return (
       <>
         <PageHead title="Pengaturan Live" desc="Kebutuhan Live yang tidak tersedia dari API: host, mapping host ke sesi, target, kehadiran, biaya iklan live, dan parameter komisi." bare />
-        <MonthPicker month={month} path="/live/pengaturan" />
+        <p className="small muted">Pengaturan bulanan (target, kehadiran, biaya iklan, mapping) untuk <b>{monthLabel(month)}</b>, mengikuti tanggal akhir filter atas.</p>
         {disabled ? <div className="notice" role="status">Mode lihat saja. Perubahan hanya untuk leader divisi Live.</div> : null}
 
         {d.unmapped.detected.length ? (
@@ -102,7 +102,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
         <section className="panel stack">
           <div className="panel-head">
             <h2>Mapping host ke sesi, {monthLabel(month)}</h2>
-            <p><a href={`/live/pengaturan?bulan=${month}&sesi=${onlyUnmapped ? 'semua' : 'kosong'}`}>{onlyUnmapped ? 'Tampilkan semua sesi' : 'Tampilkan sesi tanpa host saja'}</a></p>
+            <p><a href={`/live/pengaturan?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([, v]) => typeof v === 'string')) as Record<string, string>, sesi: onlyUnmapped ? 'semua' : 'kosong' })}`}>{onlyUnmapped ? 'Tampilkan semua sesi' : 'Tampilkan sesi tanpa host saja'}</a></p>
           </div>
           <p className="small muted">Urutan: manual &gt; spreadsheet host &gt; nama di judul live. Pilih host untuk mengunci manual; pilih &quot;Otomatis&quot; untuk melepas.</p>
           <div className="table-wrap">

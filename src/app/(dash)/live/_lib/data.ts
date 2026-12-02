@@ -11,10 +11,6 @@ export interface LiveMonth {
   daily: { date: string; tiktok: number | null; shopee: number | null }[];
 }
 
-export function parseMonth(v: unknown): string {
-  const s = Array.isArray(v) ? v[0] : v;
-  return typeof s === 'string' && /^\d{4}-\d{2}$/.test(s) ? s : todayWib().slice(0, 7);
-}
 
 export async function loadLiveMonth(month: string): Promise<LiveMonth> {
   return rpc<LiveMonth>('dash_live_hosts', { p_month: `${month}-01` });
@@ -23,3 +19,23 @@ export async function loadLiveMonth(month: string): Promise<LiveMonth> {
 export function monthLabel(m: string): string {
   return new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${m}-01T00:00:00Z`));
 }
+
+// Bulan-bulan yang tercakup rentang filter, dengan jumlah hari irisan (untuk prorata target bulanan)
+export function monthsInRange(from: string, to: string): { month: string; overlap: number; days: number }[] {
+  const out: { month: string; overlap: number; days: number }[] = [];
+  let y = Number(from.slice(0, 4)); let m = Number(from.slice(5, 7));
+  const endKey = to.slice(0, 7);
+  for (let i = 0; i < 24; i++) {
+    const key = `${y}-${String(m).padStart(2, '0')}`;
+    const days = new Date(y, m, 0).getDate();
+    const start = key === from.slice(0, 7) ? Number(from.slice(8, 10)) : 1;
+    const end = key === endKey ? Number(to.slice(8, 10)) : days;
+    out.push({ month: key, overlap: Math.max(0, end - start + 1), days });
+    if (key === endKey) break;
+    m += 1; if (m > 12) { m = 1; y += 1; }
+  }
+  return out;
+}
+
+// Bulan acuan untuk perhitungan bulanan (komisi, pengaturan): bulan dari tanggal akhir filter
+export function monthOf(to: string): string { return to.slice(0, 7); }

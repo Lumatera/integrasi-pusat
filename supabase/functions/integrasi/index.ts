@@ -4484,7 +4484,7 @@ async function syncAll(req: Request, h: Record<string, string>): Promise<Respons
 async function probeConnection(conn: any, body: any, h: Record<string, string>): Promise<Response> {
   const path = typeof body?.path === 'string' ? body.path : '';
   const params: Record<string, string> = body?.params && typeof body.params === 'object' ? body.params : {};
-  const PROBE_PREFIXES = ['/api/', '/order/', '/finance/', '/product/', '/return_refund/', '/authorization/', '/analytics/', '/affiliate_creator/', '/affiliate_partner/', '/affiliate_seller/', '/fulfillment/', '/logistics/', '/livestream/'];
+  const PROBE_PREFIXES = ['/api/', '/order/', '/finance/', '/product/', '/return_refund/', '/authorization/', '/analytics/', '/affiliate_creator/', '/affiliate_partner/', '/affiliate_seller/', '/fulfillment/', '/logistics/', '/livestream/', '/promotion/'];
   if (!PROBE_PREFIXES.some((x) => path.startsWith(x))) {
     return json({ error: 'Path tidak diizinkan untuk probe' }, 400, h);
   }
@@ -5092,6 +5092,83 @@ async function internalProbe(req: Request, h: Record<string, string>): Promise<R
   const { data: conn } = await db.from('marketplace_connections').select('*').eq('id', cid).maybeSingle();
   if (!conn) return json({ error: 'Koneksi tidak ditemukan' }, 404, h);
   return probeConnection(conn, body, h);
+}
+
+
+// ---------- Promo & campaign toko (kalender Live): hanya membaca dari API marketplace ----------
+async function promoSave(platform: string, kind: string, rows: any[], idKey: (r: any) => string | null) {
+  // Halaman API bisa mengulang item yang sama: simpan satu baris per ID
+  const byId = new Map<string, any>();
+  for (const r of rows) { const id = idKey(r); if (id) byId.set(id, { platform, kind, promo_id: id, row: r, synced_at: new Date().toISOString() }); }
+  const up = [...byId.values()];
+  for (let i = 0; i < up.length; i += 500) {
+    const { error } = await db.from('promo_raw').upsert(up.slice(i, i + 500), { onConflict: 'platform,kind,promo_id' });
+    if (error) throw new Error(`simpan promo ${kind}: ${error.message}`);
+  }
+  return up.length;
+}
+const asObj = (d: any) => (typeof d === 'string' ? JSON.parse(d) : d) ?? {};
+
+async function promoSyncShopee(conn: any): Promise<Record<string, unknown>> {
+  const key = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+  if (!key) throw new Error('Partner Key belum diisi');
+  const token = await shopeeAccessToken(conn, key);
+  const out: Record<string, unknown> = {};
+  const paged = async (kind: string, path: string, params: Record<string, string | number>, listKey: string, idKey: (r: any) => string | null, offsetMode = false) => {
+    const all: any[] = [];
+    for (let page = 1; page <= 40; page++) {
+      const prm = offsetMode ? { ...params, offset: (page - 1) * 100, limit: 100 } : { ...params, page_no: page, page_size: 100 };
+      const d = asObj(await shopeeGet(conn, key, token, path, prm));
+      const list: any[] = d?.[listKey] ?? [];
+      all.push(...list);
+      if (!list.length || (!offsetMode && d?.more === false) || list.length < (offsetMode ? 100 : 100)) break;
+    }
+    out[kind] = await promoSave('shopee', kind, all, idKey);
+  };
+  for (const [kind, fn] of [
+    ['discount', () => paged('discount', '/api/v2/discount/get_discount_list', { discount_status: 'all' }, 'discount_list', (r) => r.discount_id && String(r.discount_id))],
+    ['flash_sale', () => paged('flash_sale', '/api/v2/shop_flash_sale/get_shop_flash_sale_list', { type: 0 }, 'flash_sale_list', (r) => r.flash_sale_id && String(r.flash_sale_id), true)],
+    ['voucher', () => paged('voucher', '/api/v2/voucher/get_voucher_list', { status: 'all' }, 'voucher_list', (r) => r.voucher_id && String(r.voucher_id))],
+    ['bundle', () => paged('bundle', '/api/v2/bundle_deal/get_bundle_deal_list', { time_status: 1 }, 'bundle_deal_list', (r) => r.bundle_deal_id && String(r.bundle_deal_id))],
+    ['add_on', () => paged('add_on', '/api/v2/add_on_deal/get_add_on_deal_list', { promotion_status: 'all' }, 'add_on_deal_list', (r) => r.add_on_deal_id && String(r.add_on_deal_id))],
+  ] as const) {
+    try { await fn(); } catch (e) { out[kind] = `gagal: ${(e as Error).message.slice(0, 200)}`; }
+  }
+  return out;
+}
+
+async function promoSyncTiktok(conn: any): Promise<Record<string, unknown>> {
+  const secret = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+  if (!secret) throw new Error('App Secret belum diisi');
+  const token = await tiktokAccessToken(conn, secret);
+  const out: Record<string, unknown> = {};
+  for (const [kind, path, listKey] of [['activity', '/promotion/202309/activities/search', 'activities'], ['coupon', '/promotion/202406/coupons/search', 'coupons']] as const) {
+    try {
+      const all: any[] = []; let pageToken = '';
+      for (let page = 1; page <= 40; page++) {
+        const d = asObj(await tiktokApi(conn, secret, token, path, {}, { page_size: 100, ...(pageToken ? { page_token: pageToken } : {}) }, 'POST'));
+        all.push(...(d?.[listKey] ?? []));
+        pageToken = d?.next_page_token ?? '';
+        if (!pageToken) break;
+      }
+      out[kind] = await promoSave('tiktok', kind, all, (r) => r.id && String(r.id));
+    } catch (e) { out[kind] = `gagal: ${(e as Error).message.slice(0, 200)}`; }
+  }
+  return out;
+}
+
+// Dipanggil pg_cron tiap 3 jam (header x-cron-secret)
+async function promoSyncRoute(req: Request, h: Record<string, string>): Promise<Response> {
+  const expected = await readSecret('cron_secret');
+  const got = req.headers.get('x-cron-secret') ?? '';
+  if (!expected || !safeEqual(got, expected)) return json({ error: 'Tidak diizinkan' }, 401, h);
+  const { data: conns } = await db.from('marketplace_connections').select('*').in('label', [SHOPEE_DATA_LABEL, 'tiktok_shop']).eq('status', 'aktif');
+  const out: Record<string, unknown> = {};
+  for (const c of conns ?? []) {
+    try { out[c.label] = c.marketplace === 'tiktok' ? await promoSyncTiktok(c) : await promoSyncShopee(c); } catch (e) { out[c.label] = `gagal: ${(e as Error).message}`; }
+  }
+  await db.from('ops_sync_runs').insert({ source: 'promo', module: 'live', job: 'promo-sync', mode: 'mirror', status: 'success', finished_at: new Date().toISOString(), details: out });
+  return json(out, 200, h);
 }
 
 // ---------- Shopee Affiliate: performa per affiliate (AMS) ----------
@@ -6421,6 +6498,7 @@ async function route(req: Request): Promise<Response> {
     if (req.method === 'POST' && p === '/internal/sync-all') return await syncAll(req, h);
     if (req.method === 'POST' && p === '/internal/probe') return await internalProbe(req, h);
     if (req.method === 'POST' && p === '/internal/live-sync') return await liveSyncRoute(req, h);
+    if (req.method === 'POST' && p === '/internal/promo-sync') return await promoSyncRoute(req, h);
     if (req.method === 'POST' && p === '/auth/login') return await login(req, h);
     if (req.method === 'POST' && p === '/auth/logout') return await logout(req, h);
     if (p.startsWith('/admin/')) return await admin(req, p, h);

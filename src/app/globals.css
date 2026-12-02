@@ -208,3 +208,16 @@ table.t td .clip { display: block; max-width: 360px; overflow: hidden; text-over
 }
 .content input:disabled, .content select:disabled { opacity: 0.6; }
 .content fieldset:disabled { opacity: 0.85; }
+/* Kalender bulanan */
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-h { font-size: 11.5px; color: var(--muted); padding: 2px 4px; }
+.cal-d { min-height: 92px; border: 1px solid var(--line); border-radius: var(--radius-s); padding: 4px; display: flex; flex-direction: column; gap: 2px; background: var(--surface); overflow: hidden; }
+.cal-d.empty { background: transparent; border-style: dashed; opacity: 0.4; }
+.cal-n { font-size: 11.5px; color: var(--muted); }
+.cal-e { font-size: 11px; line-height: 1.25; padding: 1px 4px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid var(--muted); background: color-mix(in srgb, var(--muted) 12%, transparent); }
+.cal-e.shopee { border-left-color: var(--shopee); background: color-mix(in srgb, var(--shopee) 12%, transparent); }
+.cal-e.tiktok { border-left-color: var(--tiktok); background: color-mix(in srgb, var(--tiktok) 14%, transparent); }
+.cal-e.manual { border-left-color: #8b5cf6; background: color-mix(in srgb, #8b5cf6 16%, transparent); font-weight: 600; }
+.cal-e.live { border-left-width: 5px; font-weight: 650; }
+.cal-more { font-size: 10.5px; color: var(--muted); }
+@media (max-width: 760px) { .cal-d { min-height: 64px; } .cal-e { font-size: 10px; } }
