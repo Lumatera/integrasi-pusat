@@ -1,0 +1,65 @@
+import Link from 'next/link';
+import { requirePage } from '@/lib/access';
+import { Kpi } from '@/components/kpi';
+import { DataTable } from '@/components/data-table';
+import { ErrorPanel, PageHead } from '@/components/page-head';
+import { pct, rp } from '@/lib/format';
+import { commission, hostTargets, organic } from '@/lib/live-commission';
+import { loadLiveMonth, monthLabel, parseMonth } from '../_lib/data';
+import { MonthPicker } from '../_lib/month-picker';
+
+export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/komisi'>) {
+  await requirePage('live', 'komisi');
+  const month = parseMonth((await searchParams).bulan);
+  let d;
+  try { d = await loadLiveMonth(month); } catch (e) { return <><PageHead title="Komisi Host" /><ErrorPanel error={e} /></>; }
+  const cur = organic(d.history[0]);
+  const tg = hostTargets(cur.map((r) => r.host), d.targets, d.history.slice(1));
+  const c = commission(cur, tg, d.attendance, d.params);
+  const s = c.summary; const ads = d.history[0].ads;
+  const missing: string[] = [];
+  if (tg.division == null) missing.push('target divisi TikTok dan Shopee');
+  if (ads?.sp_total == null) missing.push('biaya iklan live Shopee');
+  if (ads?.tt_total == null) missing.push('biaya iklan live TikTok');
+  if (!d.attendance.length) missing.push('kehadiran host');
+  const rows = c.rows.map((r) => ({ ...r, hadirTxt: r.hadir == null ? null : `${r.hadir} / ${d.params.shift_wajib}` }));
+  return (
+    <>
+      <PageHead title="Komisi Host" desc={`Perhitungan komisi host live ${monthLabel(month)}, alur brief v5: dasar organik × tarif utama × pengali capaian × faktor divisi, ditambah bonus kehadiran.`} bare />
+      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+        <MonthPicker month={month} path="/live/komisi" />
+        <Link className="small" href={`/live/pengaturan?bulan=${month}`}>Atur target, kehadiran, biaya iklan, dan parameter</Link>
+      </div>
+      {missing.length ? <div className="notice" role="status">Data belum lengkap: {missing.join(', ')}. Komisi yang bergantung pada data itu tampil kosong, bukan 0.</div> : null}
+      <section className="kpis">
+        <Kpi lead label="Total dasar organik" cur={s.totalDasar} f="rp" />
+        <Kpi label="Target divisi" cur={s.targetDivisi} f="rp" />
+        <Kpi label="Capaian divisi" cur={s.capDiv} f="pct" note={s.faktor == null ? undefined : `faktor divisi ${s.faktor}`} />
+        <Kpi label="Anggaran maksimal" cur={s.anggaran} f="rp" note={`${pct(d.params.plafon_total)} dari dasar`} />
+        <Kpi label="Total dibayar" cur={s.totalDibayar} f="rp" note={`utama ${rp(s.totalUtama, true)} · bonus ${rp(s.totalBonus, true)}`} />
+        <Kpi label="Sisa anggaran" cur={s.sisa} f="rp" />
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Rincian komisi per host</h2>
+          <p>Biaya iklan TikTok: {ads?.tt_total == null ? 'belum ada' : `${rp(ads.tt_total, true)} (${ads.tt_source}), dibagi menurut omzet kecuali host dengan input sendiri`} · Shopee: {ads?.sp_total == null ? 'belum diinput' : rp(ads.sp_total, true)}</p>
+        </div>
+        <DataTable rows={rows} initialSort={{ key: 'total' }} cols={[
+          { key: 'host', label: 'Host' },
+          { key: 'ttOmzet', label: 'Omzet TikTok', fmt: 'rp' },
+          { key: 'ttBiaya', label: 'Iklan TikTok', fmt: 'rp' },
+          { key: 'spOmzet', label: 'Omzet Shopee', fmt: 'rp' },
+          { key: 'spAds', label: 'Iklan Shopee', fmt: 'rp' },
+          { key: 'dasar', label: 'Dasar organik', fmt: 'rp' },
+          { key: 'target', label: 'Target host', fmt: 'rp' },
+          { key: 'capaian', label: 'Capaian', fmt: 'pct' },
+          { key: 'pengali', label: 'Pengali', fmt: 'ratio' },
+          { key: 'hadirTxt', label: `Hadir / ${d.params.shift_wajib}` },
+          { key: 'komisiUtama', label: 'Komisi utama', fmt: 'rp' },
+          { key: 'bonus', label: 'Bonus hadir', fmt: 'rp' },
+          { key: 'total', label: 'Total', fmt: 'rp' },
+        ]} />
+      </section>
+    </>
+  );
+}

@@ -1,0 +1,163 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { editGuard } from '@/lib/access';
+import { db } from '@/lib/db';
+
+export interface LState { ok?: string; error?: string }
+const CODE = /^[A-Z0-9_]{2,20}$/;
+const MONTH = /^\d{4}-\d{2}$/;
+const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
+const money = (v: string) => {
+  const s = v.replace(/\./g, '').replace(',', '.').trim();
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) && n >= 0 ? n : NaN;
+};
+function done(msg: string): LState {
+  for (const p of ['/live/pengaturan', '/live/host', '/live/komisi', '/live/kalender', '/live']) revalidatePath(p);
+  return { ok: msg };
+}
+async function log(action: string, details: Record<string, unknown>) {
+  await db().from('ops_action_log').insert({ action, source: 'manual', details });
+}
+
+export async function addHostAction(_: LState | undefined, f: FormData): Promise<LState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const code = str(f, 'code').toUpperCase(); const name = str(f, 'name') || null; const aliasOf = str(f, 'alias_of').toUpperCase();
+  if (!CODE.test(code)) return { error: 'Kode host 2–20 huruf/angka tanpa spasi, mis. TYASS.' };
+  if (aliasOf) {
+    if (!CODE.test(aliasOf)) return { error: 'Host tujuan tidak valid.' };
+    const { error } = await db().from('live_host_aliases').upsert({ alias: code, host_code: aliasOf });
+    if (error) return { error: 'Gagal menyimpan alias (pastikan host tujuan terdaftar).' };
+    await log('live_alias', { alias: code, host_code: aliasOf, by: g.me.username });
+    return done(`${code} dicatat sebagai nama lain dari ${aliasOf}.`);
+  }
+  const { error } = await db().from('live_hosts').insert({ code, name });
+  if (error) return { error: 'Gagal menambah host (mungkin sudah ada).' };
+  await log('live_host_add', { code, by: g.me.username });
+  return done(`Host ${code} ditambahkan. Sesi dengan nama ini di judul otomatis terpetakan.`);
+}
+
+export async function updateHostAction(_: LState | undefined, f: FormData): Promise<LState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const code = str(f, 'code');
+  if (!CODE.test(code)) return { error: 'Host tidak valid.' };
+  const { error } = await db().from('live_hosts').update({ name: str(f, 'name') || null, active: f.get('active') === 'on', updated_at: new Date().toISOString() }).eq('code', code);
+  if (error) return { error: 'Gagal menyimpan host.' };
+  await log('live_host_update', { code, by: g.me.username });
+  return done(`Host ${code} disimpan.`);
+}
+
+export async function deleteAliasAction(_: LState | undefined, f: FormData): Promise<LState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const alias = str(f, 'alias');
+  const { error } = await db().from('live_host_aliases').delete().eq('alias', alias);
+  if (error) return { error: 'Gagal menghapus alias.' };
+  await log('live_alias_delete', { alias, by: g.me.username });
+  return done(`Alias ${alias} dihapus.`);
+}
+
+export async function setSessionHostAction(_: LState | undefined, f: FormData): Promise<LState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const platform = str(f, 'platform'); const sid = str(f, 'session_id'); const host = str(f, 'host_code');
+  if (!['shopee', 'tiktok_shop'].includes(platform) || !/^[\w-]{1,40}$/.test(sid)) return { error: 'Sesi tidak valid.' };
+  if (!host) {
+    const { error } = await db().from('live_session_host').delete().eq('platform', platform).eq('session_id', sid).eq('source', 'manual');
+    if (error) return { error: 'Gagal mengembalikan ke otomatis.' };
+    await log('live_session_host_clear', { platform, sid, by: g.me.username });
+    return done('Kembali ke host otomatis.');
+  }
+  if (!CODE.test(host)) return { error: 'Host tidak valid.' };
+  const { error } = await db().from('live_session_host').upsert({ platform, session_id: sid, host_code: host, source: 'manual', updated_by: g.me.username, updated_at: new Date().toISOString() });
+  if (error) return { error: 'Gagal menyimpan host sesi.' };
+  await log('live_session_host', { platform, sid, host, by: g.me.username });
+  return done(`Host sesi diatur ke ${host}.`);
+}
+
+// Simpan banyak nilai bulanan sekaligus. Kolom kosong = hapus nilai bulan itu.
+export async function saveTargetsAction(_: LState | undefined, f: FormData): Promise<LState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const month = str(f, 'month'); if (!MONTH.test(month)) return { error: 'Bulan tidak valid.' };
+  const m = `${month}-01`; const up: Record<string, unknown>[] = []; const del: { host: string; pf: string }[] = [];
+  for (const [k, v] of f.entries()) {
+    const mm = k.match(/^t:([A-Z0-9_]*):(tiktok|shopee)$/); if (!mm) continue;
+    const val = money(String(v)); if (Number.isNaN(val)) return { error: `Angka target ${mm[1] || 'divisi'} ${mm[2]} tidak valid.` };
+    if (val == null) del.push({ host: mm[1], pf: mm[2] }); else up.push({ month: m, host_code: mm[1], platform: mm[2], target: val, updated_by: g.me.username, updated_at: new Date().toISOString() });
+  }
+  if (up.length) { const { error } = await db().from('live_targets').upsert(up); if (error) return { error: 'Gagal menyimpan target.' }; }
+  for (const x of del) await db().from('live_targets').delete().eq('month', m).eq('host_code', x.host).eq('platform', x.pf);
+  await log('live_targets', { month, n: up.length, by: g.me.username });
+  return done(`Target ${month} disimpan.`);
+}
+
+export async function saveAttendanceAction(_: LState | undefined, f: FormData): Promise<LState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const month = str(f, 'month'); if (!MONTH.test(month)) return { error: 'Bulan tidak valid.' };
+  const m = `${month}-01`; const rows = new Map<string, Record<string, unknown>>();
+  for (const [k, v] of f.entries()) {
+    const mm = k.match(/^a:([A-Z0-9_]+):(hadir|izin|sakit|cuti|alpa|note)$/); if (!mm) continue;
+    const r = rows.get(mm[1]) ?? { month: m, host_code: mm[1], updated_by: g.me.username, updated_at: new Date().toISOString() };
+    const s = String(v).trim();
+    if (mm[2] === 'note') r.note = s.slice(0, 200) || null;
+    else { if (s && !/^\d{1,3}$/.test(s)) return { error: `Angka kehadiran ${mm[1]} tidak valid.` }; r[mm[2]] = s ? Number(s) : null; }
+    rows.set(mm[1], r);
+  }
+  const up = [...rows.values()].filter((r) => ['hadir', 'izin', 'sakit', 'cuti', 'alpa'].some((k) => r[k] != null) || r.note);
+  const empty = [...rows.values()].filter((r) => !up.includes(r)).map((r) => String(r.host_code));
+  if (up.length) { const { error } = await db().from('live_attendance').upsert(up); if (error) return { error: 'Gagal menyimpan kehadiran.' }; }
+  if (empty.length) await db().from('live_attendance').delete().eq('month', m).in('host_code', empty);
+  await log('live_attendance', { month, n: up.length, by: g.me.username });
+  return done(`Kehadiran ${month} disimpan.`);
+}
+
+export async function saveAdsCostAction(_: LState | undefined, f: FormData): Promise<LState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const month = str(f, 'month'); if (!MONTH.test(month)) return { error: 'Bulan tidak valid.' };
+  const m = `${month}-01`; const up: Record<string, unknown>[] = []; const del: { pf: string; host: string }[] = [];
+  for (const [k, v] of f.entries()) {
+    const mm = k.match(/^c:(tiktok|shopee):([A-Z0-9_]*)$/); if (!mm) continue;
+    const val = money(String(v)); if (Number.isNaN(val)) return { error: 'Angka biaya iklan tidak valid.' };
+    if (val == null) del.push({ pf: mm[1], host: mm[2] }); else up.push({ month: m, platform: mm[1], host_code: mm[2], amount: val, updated_by: g.me.username, updated_at: new Date().toISOString() });
+  }
+  if (up.length) { const { error } = await db().from('live_ads_cost').upsert(up); if (error) return { error: 'Gagal menyimpan biaya iklan.' }; }
+  for (const x of del) await db().from('live_ads_cost').delete().eq('month', m).eq('platform', x.pf).eq('host_code', x.host);
+  await log('live_ads_cost', { month, n: up.length, by: g.me.username });
+  return done(`Biaya iklan live ${month} disimpan.`);
+}
+
+export async function saveParamsAction(_: LState | undefined, f: FormData): Promise<LState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const pctv = (k: string) => { const n = Number(str(f, k).replace(',', '.')); return Number.isFinite(n) && n >= 0 && n <= 100 ? n / 100 : NaN; };
+  const p = { tarif_utama: pctv('tarif_utama'), faktor_divisi_bawah: Number(str(f, 'faktor_divisi_bawah').replace(',', '.')), plafon_total: pctv('plafon_total'), plafon_bonus: pctv('plafon_bonus'), shift_wajib: Number(str(f, 'shift_wajib')) };
+  if (Object.values(p).some((v) => !Number.isFinite(v)) || p.faktor_divisi_bawah > 1 || p.shift_wajib < 1 || p.shift_wajib > 31) return { error: 'Periksa lagi isian parameter.' };
+  const { data: cur } = await db().from('ops_settings').select('value').eq('key', 'live_commission').maybeSingle();
+  const value = { ...(cur?.value ?? {}), ...p };
+  const { error } = await db().from('ops_settings').upsert({ key: 'live_commission', value, updated_at: new Date().toISOString() });
+  if (error) return { error: 'Gagal menyimpan parameter.' };
+  await log('live_commission_params', { ...p, by: g.me.username });
+  return done('Parameter komisi disimpan.');
+}
+
+export async function saveCampaignAction(_: LState | undefined, f: FormData): Promise<LState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const row = { name: str(f, 'name'), marketplace: str(f, 'marketplace'), kind: str(f, 'kind') || null, start_date: str(f, 'start_date'), end_date: str(f, 'end_date'), status: str(f, 'status') || 'rencana', note: str(f, 'note') || null };
+  if (!row.name) return { error: 'Nama campaign wajib diisi.' };
+  if (!['tiktok', 'shopee', 'semua'].includes(row.marketplace)) return { error: 'Pilih marketplace.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(row.start_date) || !/^\d{4}-\d{2}-\d{2}$/.test(row.end_date) || row.end_date < row.start_date) return { error: 'Periksa tanggal mulai dan selesai.' };
+  const id = str(f, 'id');
+  const q = id ? db().from('live_campaigns').update({ ...row, updated_at: new Date().toISOString() }).eq('id', Number(id)) : db().from('live_campaigns').insert({ ...row, created_by: g.me.username });
+  const { error } = await q;
+  if (error) return { error: 'Gagal menyimpan campaign.' };
+  await log('live_campaign', { ...row, id: id || null, by: g.me.username });
+  return done(id ? 'Campaign diperbarui.' : 'Campaign ditambahkan.');
+}
+
+export async function deleteCampaignAction(_: LState | undefined, f: FormData): Promise<LState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const id = Number(str(f, 'id')); if (!id) return { error: 'Campaign tidak valid.' };
+  const { error } = await db().from('live_campaigns').delete().eq('id', id);
+  if (error) return { error: 'Gagal menghapus campaign.' };
+  await log('live_campaign_delete', { id, by: g.me.username });
+  return done('Campaign dihapus.');
+}

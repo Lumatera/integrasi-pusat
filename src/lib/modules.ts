@@ -13,7 +13,15 @@ export const MODULES: Module[] = [
       { key: 'finance', label: 'Keuangan', href: '/finance', leaderOnly: true },
     ],
   },
-  { key: 'live', label: 'Live', subs: [{ key: 'dashboard', label: 'Dashboard Live', href: '/live' }] },
+  {
+    key: 'live', label: 'Live', subs: [
+      { key: 'dashboard', label: 'Dashboard Live', href: '/live' },
+      { key: 'host', label: 'Performa Host', href: '/live/host' },
+      { key: 'komisi', label: 'Komisi Host', href: '/live/komisi', leaderOnly: true },
+      { key: 'kalender', label: 'Kalender Campaign', href: '/live/kalender' },
+      { key: 'pengaturan', label: 'Pengaturan Live', href: '/live/pengaturan', leaderOnly: true },
+    ],
+  },
   {
     key: 'kol', label: 'KOL & Affiliate', subs: [
       { key: 'ringkasan', label: 'Ringkasan', href: '/kol' },
