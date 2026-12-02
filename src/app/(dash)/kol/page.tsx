@@ -11,6 +11,7 @@ type Agg = Record<string, number> | null;
 interface Kol {
   cur: Agg; prev: Agg; shop_gmv: number | null; daily: Record<string, unknown>[]; by_channel: Record<string, unknown>[];
   creators: Record<string, unknown>[]; new_vs_returning: { kind: string; creators: number; gmv: number }[]; computed_at: string | null;
+  live_cur: Agg; live_prev: Agg; live_creators: Record<string, unknown>[]; live_sessions: Record<string, unknown>[];
 }
 
 export default async function KolPage({ searchParams }: PageProps<'/kol'>) {
@@ -23,6 +24,7 @@ export default async function KolPage({ searchParams }: PageProps<'/kol'>) {
     return <><PageHead title="KOL & Affiliate" f={f} /><ErrorPanel error={e} /></>;
   }
   const c = d.cur ?? {}; const p = d.prev ?? {};
+  const lc = d.live_cur ?? {}; const lp = d.live_prev ?? {};
   const baru = d.new_vs_returning.find((x) => x.kind === 'baru'); const lama = d.new_vs_returning.find((x) => x.kind === 'lama');
   return (
     <>
@@ -74,6 +76,45 @@ export default async function KolPage({ searchParams }: PageProps<'/kol'>) {
           { key: 'roi', label: 'ROI', fmt: 'ratio' },
           { key: 'refund_amount', label: 'Refund', fmt: 'rp' },
           { key: 'first_date', label: 'Order pertama', fmt: 'date' },
+        ]} />
+      </section>
+      <section className="panel stack">
+        <div className="panel-head">
+          <h2>Sesi live kreator affiliate</h2>
+          <p>Live kreator yang memajang produk toko (saat ini hanya TikTok yang menyediakan data per sesi). Penjualannya sudah termasuk di GMV affiliate channel LIVE di atas. Sesi tanpa penjualan tercatat GMV 0 oleh TikTok.</p>
+        </div>
+        <div className="kpis">
+          <Kpi lead label="GMV live affiliate" cur={lc.gmv} prev={lp.gmv} f="rp" />
+          <Kpi label="Sesi" cur={lc.sessions} prev={lp.sessions} f="int" />
+          <Kpi label="Sesi dengan penjualan" cur={lc.sessions_with_sales} prev={lp.sessions_with_sales} f="int" />
+          <Kpi label="Kreator live" cur={lc.creators} prev={lp.creators} f="int" />
+          <Kpi label="Order" cur={lc.orders} prev={lp.orders} f="int" />
+          <Kpi label="Viewers" cur={lc.viewers} prev={lp.viewers} f="int" />
+        </div>
+        <h3>Ranking kreator live</h3>
+        <DataTable rows={d.live_creators} initialSort={{ key: 'gmv' }} cols={[
+          { key: 'platform', label: 'Platform', fmt: 'platform' },
+          { key: 'host', label: 'Kreator' },
+          { key: 'sessions', label: 'Sesi', fmt: 'int' },
+          { key: 'sessions_with_sales', label: 'Sesi laku', fmt: 'int' },
+          { key: 'gmv', label: 'GMV', fmt: 'rp' },
+          { key: 'orders', label: 'Order', fmt: 'int' },
+          { key: 'viewers', label: 'Viewers', fmt: 'int' },
+          { key: 'duration_min', label: 'Durasi (menit)', fmt: 'int' },
+          { key: 'last_live', label: 'Live terakhir', fmt: 'datetime' },
+        ]} />
+        <h3>Daftar sesi</h3>
+        <DataTable rows={d.live_sessions} initialSort={{ key: 'gmv' }} cols={[
+          { key: 'platform', label: 'Platform', fmt: 'platform' },
+          { key: 'start_time', label: 'Mulai', fmt: 'datetime' },
+          { key: 'host', label: 'Kreator' },
+          { key: 'title', label: 'Judul', fmt: 'clip' },
+          { key: 'duration_min', label: 'Durasi (menit)', fmt: 'int' },
+          { key: 'gmv', label: 'GMV', fmt: 'rp' },
+          { key: 'orders', label: 'Order', fmt: 'int' },
+          { key: 'viewers', label: 'Viewers', fmt: 'int' },
+          { key: 'peak_viewers', label: 'Puncak', fmt: 'int' },
+          { key: 'conversion_rate', label: 'CVR', fmt: 'pct' },
         ]} />
       </section>
     </>
