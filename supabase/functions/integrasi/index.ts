@@ -1306,7 +1306,7 @@ async function shopeeLiveWatchPull(conn: any): Promise<void> {
   const { data: due, error: dueErr } = await db.from('shopee_live_watch')
     .select('session_id, start_time, pull_count')
     .eq('connection_id', conn.id)
-    .or(`last_pulled_at.is.null,and(last_pulled_at.lt.${staleBefore},start_time.gte.${recentAfter})`)
+    .or(`last_pulled_at.is.null,and(finished_at.is.null,last_pulled_at.lt.${staleBefore},start_time.gte.${recentAfter})`)
     .order('last_pulled_at', { ascending: true, nullsFirst: true })
     .limit(300);
   if (dueErr) throw new Error(`daftar sesi: ${dueErr.message}`);
@@ -1318,15 +1318,17 @@ async function shopeeLiveWatchPull(conn: any): Promise<void> {
     const pulls = (w.pull_count ?? 0) + 1;
     try {
       const detail: any = await shopeeLiveGet(conn, partnerKey, token, userId, '/api/v2/livestream/get_session_detail', { session_id: sid });
+      // Status 2 = sesi selesai: detail final disimpan, metrik dan jumlah produk (hanya ada saat live) tidak dipanggil lagi
+      const ended = Number(detail?.status) === 2 || Number(detail?.end_time) > 0;
       // Metrik hanya tersedia untuk sesi yang sedang berjalan; sesi yang sudah selesai tetap disimpan detailnya
       let metric: any = null;
-      try {
+      if (!ended) try {
         metric = await shopeeLiveGet(conn, partnerKey, token, userId, '/api/v2/livestream/get_session_metric', { session_id: sid });
       } catch { /* sesi tidak berjalan */ }
       // Kunci push/play RTMP tidak disimpan
       const { stream_url_list: _streams, ...safeDetail } = detail ?? {};
       let itemCount: number | null = null;
-      try {
+      if (!ended) try {
         const ic: any = await shopeeLiveGet(conn, partnerKey, token, userId, '/api/v2/livestream/get_item_count', { session_id: sid });
         itemCount = ic?.item_count ?? null;
       } catch { /* jumlah produk opsional */ }
@@ -1345,7 +1347,7 @@ async function shopeeLiveWatchPull(conn: any): Promise<void> {
       // Kolom yang kosong tidak ikut ditulis, supaya nilai dari laporan (penjualan, komentar) tidak tertimpa null
       const clean = Object.fromEntries(Object.entries(sessionRow).filter(([k, v]) => v !== null || k === 'connection_id' || k === 'session_id'));
       await upsertLive('shopee_live_sessions', [clean], 'connection_id,session_id');
-      await db.from('shopee_live_watch').update({ last_pulled_at: now, pull_count: pulls, last_error: null, start_time: startIso ?? w.start_time })
+      await db.from('shopee_live_watch').update({ last_pulled_at: now, pull_count: pulls, last_error: null, start_time: startIso ?? w.start_time, ...(ended ? { finished_at: now } : {}) })
         .eq('connection_id', conn.id).eq('session_id', sid);
     } catch (e) {
       await db.from('shopee_live_watch').update({ last_pulled_at: now, pull_count: pulls, last_error: (e as Error).message.slice(0, 500) })
@@ -1568,7 +1570,7 @@ async function liveSessionLiveSafe(conn: any): Promise<void> {
     if (!partnerKey) return;
     const { token, userId } = await shopeeLiveToken(conn, partnerKey);
     const { data: ws } = await db.from('shopee_live_watch').select('session_id,start_time').eq('connection_id', conn.id)
-      .gte('start_time', new Date(Date.now() - 12 * 3600 * 1000).toISOString()).limit(20);
+      .gte('start_time', new Date(Date.now() - 12 * 3600 * 1000).toISOString()).is('finished_at', null).limit(20);
     const notes: string[] = [];
     for (const w of ws ?? []) {
       const sid = String(w.session_id);
