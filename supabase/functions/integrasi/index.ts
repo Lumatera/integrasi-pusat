@@ -1032,8 +1032,8 @@ async function affiliateApiPull(conn: any): Promise<void> {
       // Uji kampanye yang sudah didaftarkan toko (Co-Funded Voucher), dijalankan paling awal
       const TEST_CAMPAIGN = '1731289766265128136';
       tasks.push({ api: 'tt.test_campaign_detail', itemKey: TEST_CAMPAIGN, run: async () => ({ d: await call(`/affiliate_seller/202611/partner_campaigns/${TEST_CAMPAIGN}`, {}) }) });
-      tasks.push({ api: 'tt.test_campaign_products', itemKey: TEST_CAMPAIGN, run: async () => ({ d: await call(`/affiliate_seller/202611/partner_campaigns/${TEST_CAMPAIGN}/products`, { page_size: 20 }) }) });
-      tasks.push({ api: 'tt.test_campaign_candidate_products', itemKey: TEST_CAMPAIGN, run: async () => ({ d: await call(`/affiliate_seller/202611/partner_campaigns/${TEST_CAMPAIGN}/candidate_products`, { page_size: 20 }) }) });
+      tasks.push({ api: 'tt.test_campaign_products', itemKey: TEST_CAMPAIGN, run: async () => ({ d: await call(`/affiliate_seller/202611/partner_campaigns/${TEST_CAMPAIGN}/products`, { page_size: 20, product_search_key: 'SEARCH_BY_PRODUCT_NAME', product_status: 'ONGOING' }) }) });
+      tasks.push({ api: 'tt.test_campaign_candidate_products', itemKey: TEST_CAMPAIGN, run: async () => ({ d: await call(`/affiliate_seller/202611/partner_campaigns/${TEST_CAMPAIGN}/candidate_products`, { page_size: 20, product_search_key: 'SEARCH_BY_PRODUCT_NAME' }) }) });
       tasks.push({ api: 'tt.open_collaboration_settings', itemKey: 'all', run: async () => ({ d: await call('/affiliate_seller/202409/open_collaboration_settings', {}) }) });
       pagedTt('tt.conversations', '/affiliate_seller/202412/conversations', {}, 50);
       tasks.push({ api: 'tt.newest_messages', itemKey: 'all', run: async () => ({ d: await call('/affiliate_seller/202412/conversations/messages/list/newest', { page_size: 20 }) }) });
@@ -1070,8 +1070,8 @@ async function affiliateApiPull(conn: any): Promise<void> {
           if (!id || detailCount >= 200) continue;
           detailCount += 1;
           tasks.push({ api: 'tt.partner_campaign', itemKey: String(id), run: async () => ({ d: await call(`/affiliate_seller/202611/partner_campaigns/${id}`, {}) }) });
-          tasks.push({ api: 'tt.partner_campaign_products', itemKey: String(id), run: async () => ({ d: await call(`/affiliate_seller/202611/partner_campaigns/${id}/products`, { page_size: 20, product_search_key: 'ALL' }) }) });
-          tasks.push({ api: 'tt.partner_campaign_candidate_products', itemKey: String(id), run: async () => ({ d: await call(`/affiliate_seller/202611/partner_campaigns/${id}/candidate_products`, { page_size: 20, product_search_key: 'ALL' }) }) });
+          tasks.push({ api: 'tt.partner_campaign_products', itemKey: String(id), run: async () => ({ d: await call(`/affiliate_seller/202611/partner_campaigns/${id}/products`, { page_size: 20, product_search_key: 'SEARCH_BY_PRODUCT_NAME', product_status: 'ONGOING' }) }) });
+          tasks.push({ api: 'tt.partner_campaign_candidate_products', itemKey: String(id), run: async () => ({ d: await call(`/affiliate_seller/202611/partner_campaigns/${id}/candidate_products`, { page_size: 20, product_search_key: 'SEARCH_BY_PRODUCT_NAME' }) }) });
         }
       }
     }
