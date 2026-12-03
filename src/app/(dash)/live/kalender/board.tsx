@@ -34,8 +34,6 @@ export function CalendarBoard({ months, promos, manual, slots, sessions, leaves,
 }) {
   const [day, setDay] = useState<string | null>(null);
   const slotSet = new Set(slots.map((s) => s.slot_no));
-  const tt = [...slots].filter((s) => s.platform === 'tiktok').sort((a, b) => a.start.localeCompare(b.start));
-  const sp = [...slots].filter((s) => s.platform === 'shopee').sort((a, b) => a.start.localeCompare(b.start));
   const timeline = [...slots].sort((a, b) => a.start.localeCompare(b.start) || a.platform.localeCompare(b.platform));
   const promosOn = (d: string) => promos.filter((p) => wib(p.start_at) <= d && wib(p.end_at) >= d);
   const manualOn = (d: string) => manual.filter((c) => c.start_date <= d && c.end_date >= d && c.status !== 'batal');
@@ -50,10 +48,8 @@ export function CalendarBoard({ months, promos, manual, slots, sessions, leaves,
     return () => window.removeEventListener('keydown', onKey);
   }, [day]);
 
-  const hostLine = (d: string, list: BSlot[], ses: BSession[], prob: BProblem[]) => list.map((s) => {
-    const a = ses.find((x) => x.slot === s.slot_no); const bad = prob.some((x) => x.slot === s.slot_no);
-    return <span key={s.slot_no} className={`cal-h1 ${s.platform}${bad ? ' bad' : ''}${a ? '' : ' none'}`}><i>{s.start.slice(0, 2)}</i>{a ? (a.host === 'PART_TIME' ? 'PT' : a.host) : '—'}</span>;
-  });
+  const timeOf = (slot: number) => slots.find((x) => x.slot_no === slot)?.start ?? '99';
+  const platOf = (slot: number) => slots.find((x) => x.slot_no === slot)?.platform ?? '';
 
   return (
     <>
@@ -66,29 +62,38 @@ export function CalendarBoard({ months, promos, manual, slots, sessions, leaves,
           while (cells.length % 7) cells.push(null);
           const sched = scheduleMonths.includes(month);
           return (
-            <div key={month} className="stack" style={{ gap: 6 }}>
-              <h3>{BULAN[m - 1]} {y}</h3>
-              <div className="cal cal-big">
-                {WD.map((w) => <div key={w} className="cal-h">{w}</div>)}
+            <div key={month} className="dcal">
+              <div className="dcal-title"><h3>{BULAN[m - 1]} {y}</h3>{!sched ? <span className="small muted">Jadwal host bulan ini belum diisi</span> : null}</div>
+              <div className="dcal-grid">
+                {WD.map((w, i) => <div key={w} className={`dcal-wd${i >= 5 ? ' we' : ''}`}>{w}</div>)}
                 {cells.map((d, i) => {
-                  if (!d) return <div key={i} className="cal-d empty" />;
-                  const pr = promosOn(d); const man = manualOn(d);
-                  const shown = [...pr.filter((p) => p.is_live), ...pr.filter((p) => !p.is_live && wib(p.start_at) === d)].slice(0, 2);
-                  const ses = sessOn(d); const prob = probOn(d); const lv = leavesOn(d);
+                  if (!d) return <div key={i} className={`dcal-d out${i % 7 >= 5 ? ' we' : ''}`} />;
+                  // 2 sesi paling awal (urut jam mulai). Promo: campaign manual, promo LIVE, promo yang mulai hari itu, lalu promo terbaru
+                  const ses = [...sessOn(d)].sort((a, b) => timeOf(a.slot).localeCompare(timeOf(b.slot)));
+                  const items = [
+                    ...manualOn(d).map((c) => ({ key: `m${c.id}`, cls: 'manual', label: c.name, rank: 0, t: 0 })),
+                    ...promosOn(d).map((p) => {
+                      const startsToday = wib(p.start_at) === d;
+                      return { key: `${p.platform}${p.kind}${p.promo_id}`, cls: `${p.platform}${p.is_live ? ' live' : ''}`, label: `${p.is_live ? 'LIVE · ' : ''}${p.name ?? KIND[p.kind] ?? p.kind}`,
+                        rank: p.is_live ? 1 : startsToday ? 2 : 3, t: startsToday || p.is_live ? Date.parse(p.start_at) : -Date.parse(p.start_at) };
+                    }),
+                  ].sort((a, b) => a.rank - b.rank || a.t - b.t);
+                  const prob = probOn(d);
                   return (
-                    <button key={d} type="button" className={`cal-d pick${d === today ? ' today' : ''}${d === day ? ' sel' : ''}`} onClick={() => setDay(d)} aria-haspopup="dialog">
-                      <span className="cal-n">{Number(d.slice(8))}{prob.length ? <b className="cal-warn"> ⚠ {prob.length}</b> : null}</span>
-                      {sched ? (
-                        <span className="cal-hosts">
-                          <span className="cal-col">{hostLine(d, tt, ses, prob)}</span>
-                          <span className="cal-col">{hostLine(d, sp, ses, prob)}</span>
-                        </span>
-                      ) : <span className="cal-more">Jadwal belum diisi</span>}
-                      {lv.length ? <span className="cal-lv">Libur: {lv.map((l) => hl(l.host_code)).join(', ')}</span> : null}
-                      <span className="cal-promos">
-                        {man.slice(0, 2).map((c) => <span key={`m${c.id}`} className="cal-e manual">{c.name}</span>)}
-                        {shown.map((p) => <span key={`${p.platform}${p.kind}${p.promo_id}`} className={`cal-e ${p.platform}${p.is_live ? ' live' : ''}`}>{p.is_live ? 'LIVE · ' : ''}{p.name ?? KIND[p.kind]}</span>)}
-                        {pr.length > shown.length ? <span className="cal-more">+{pr.length - shown.length} promo</span> : null}
+                    <button key={d} type="button" className={`dcal-d${i % 7 >= 5 ? ' we' : ''}${d === today ? ' today' : ''}${d === day ? ' sel' : ''}`} onClick={() => setDay(d)} aria-haspopup="dialog" aria-label={`${fmtDay(d)}: ${ses.length} sesi, ${items.length} promo`}>
+                      <span className="dcal-top">
+                        <span className="dcal-n">{Number(d.slice(8))}</span>
+                        {prob.length ? <span className="dcal-warn" title={`${prob.length} masalah jadwal`}>⚠ {prob.length}</span> : null}
+                      </span>
+                      <span className="dcal-sec">
+                        {ses.slice(0, 2).map((a) => (
+                          <span key={a.slot} className={`dcal-s ${platOf(a.slot)}${prob.some((x) => x.slot === a.slot) ? ' bad' : ''}`}><i>{timeOf(a.slot).slice(0, 5)}</i>{hl(a.host)}</span>
+                        ))}
+                        {ses.length > 2 ? <span className="dcal-more">+{ses.length - 2} sesi</span> : null}
+                      </span>
+                      <span className="dcal-sec">
+                        {items.slice(0, 2).map((it) => <span key={it.key} className={`dcal-p ${it.cls}`}>{it.label}</span>)}
+                        {items.length > 2 ? <span className="dcal-more">+{items.length - 2} promo</span> : null}
                       </span>
                     </button>
                   );
@@ -97,7 +102,7 @@ export function CalendarBoard({ months, promos, manual, slots, sessions, leaves,
             </div>
           );
         })}
-        <p className="small muted">Atas: jadwal host per jam (kiri TikTok, kanan Shopee; PT = part time, merah = bermasalah, — = kosong). Bawah: campaign manual (ungu), promo terkait live (garis tebal), dan promo yang mulai hari itu (oranye = Shopee, hijau tosca = TikTok). Klik tanggal untuk detail lengkap.</p>
+        <p className="small muted">Tiap tanggal: 2 sesi host paling awal (titik hijau tosca = TikTok, oranye = Shopee, merah = bermasalah) dan 2 promo teratas: campaign manual (ungu), promo LIVE, promo yang mulai hari itu, lalu promo terbaru. Klik tanggal untuk melihat semua sesi dan promo.</p>
       </div>
 
       {day ? (() => {
