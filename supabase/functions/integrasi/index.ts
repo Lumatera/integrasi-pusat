@@ -4180,7 +4180,7 @@ async function listShopeeData(table: string, url: URL, h: Record<string, string>
 
 // ---------- sinkronisasi terjadwal: incremental per hari, bisa dilanjutkan ----------
 
-const SHOPEE_ORDER_FIELDS = 'item_list,pay_time,recipient_address,buyer_username,payment_method,total_amount,shipping_carrier,cancel_by,cancel_reason,estimated_shipping_fee,actual_shipping_fee,ship_by_date,package_list,cod';
+const SHOPEE_ORDER_FIELDS = 'item_list,pay_time,recipient_address,buyer_user_id,buyer_username,payment_method,total_amount,shipping_carrier,cancel_by,cancel_reason,estimated_shipping_fee,actual_shipping_fee,ship_by_date,package_list,cod';
 
 const num = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number(v));
 
@@ -4194,9 +4194,39 @@ async function setState(key: string, value: string): Promise<void> {
   if (error) throw new Error('Gagal menyimpan progres sync: ' + error.message);
 }
 
-// Data penerima (alamat lengkap, telepon) tidak disimpan; hanya kota dan provinsi.
+// Data pembeli/penerima disimpan di tabel terpisah order_buyer_details (hanya service role), bukan di tabel order.
+function shopeeBuyerRow(connId: string, o: any) {
+  const a = o.recipient_address ?? {};
+  return {
+    platform: 'shopee', connection_id: connId, order_id: String(o.order_sn ?? ''),
+    buyer_user_id: o.buyer_user_id != null ? String(o.buyer_user_id) : null, buyer_username: o.buyer_username ?? null, buyer_email: o.buyer_email ?? null,
+    recipient_name: a.name ?? null, recipient_phone: a.phone ?? null, full_address: a.full_address ?? null,
+    district: a.district ?? null, city: a.city ?? null, province: a.state ?? null, region: a.region ?? null, zipcode: a.zipcode ?? null,
+    recipient_raw: o.recipient_address ?? null,
+  };
+}
+function tiktokBuyerRow(connId: string, o: any) {
+  const a = o.recipient_address ?? {};
+  const lvl = (name: string) => (a.district_info ?? []).find((x: any) => String(x.address_level_name ?? '').toLowerCase().startsWith(name))?.address_name ?? null;
+  return {
+    platform: 'tiktok', connection_id: connId, order_id: String(o.id ?? ''),
+    buyer_user_id: o.user_id != null ? String(o.user_id) : null, buyer_username: null, buyer_email: o.buyer_email ?? null,
+    recipient_name: a.name ?? ([a.first_name, a.last_name].filter(Boolean).join(' ') || null), recipient_phone: a.phone_number ?? null,
+    full_address: a.full_address ?? a.address_detail ?? null,
+    district: lvl('district'), city: lvl('city'), province: lvl('province') ?? lvl('state'), region: a.region_code ?? null, zipcode: a.postal_code ?? null,
+    recipient_raw: o.recipient_address ?? null,
+  };
+}
+async function saveBuyers(rows: any[]): Promise<void> {
+  const list = rows.filter((r) => r.order_id && (r.recipient_raw || r.buyer_email || r.buyer_user_id));
+  if (!list.length) return;
+  const { error } = await db.rpc('upsert_order_buyers', { p_rows: list });
+  if (error) console.error(`saveBuyers ${list[0].platform}: ${error.code ?? ''} ${error.message ?? ''}`);
+}
+
+// Data penerima lengkap disimpan di order_buyer_details; tabel order hanya menyimpan kota dan provinsi.
 function shopeeOrderRow(connId: string, o: any, now: string) {
-  // Data pribadi (alamat, email, telepon) tidak disimpan
+  // Data pribadi (alamat, email, telepon) disimpan terpisah di order_buyer_details, tidak di kolom raw tabel order
   const { recipient_address: _addr, buyer_email: _email, ...safe } = o;
   const items = o.item_list ?? [];
   const pkg = (o.package_list ?? [])[0] ?? {};
@@ -4237,7 +4267,7 @@ function shopeeOrderRow(connId: string, o: any, now: string) {
 }
 
 function tiktokOrderRow(connId: string, o: any, now: string) {
-  // Data pribadi (alamat, email, telepon) tidak disimpan
+  // Data pribadi (alamat, email, telepon) disimpan terpisah di order_buyer_details, tidak di kolom raw tabel order
   const { recipient_address: _addr, buyer_email: _email, ...safe } = o;
   const p = o.payment ?? {};
   const lines = o.line_items ?? [];
@@ -4348,6 +4378,7 @@ async function shopeeWindow(conn: any, partnerKey: string, token: string, from: 
         const { error } = await db.from('shopee_orders').upsert(rows, { onConflict: 'connection_id,order_sn' });
         if (error) throw new Error('Gagal menyimpan pesanan Shopee');
         n += rows.length;
+        await saveBuyers((r.order_list ?? []).map((o: any) => shopeeBuyerRow(conn.id, o)));
       }
     }
   }
@@ -4368,6 +4399,7 @@ async function tiktokWindow(conn: any, appSecret: string, token: string, from: n
       const { error } = await db.from('tiktok_orders').upsert(rows, { onConflict: 'connection_id,order_id' });
       if (error) throw new Error('Gagal menyimpan pesanan TikTok');
       orders += rows.length;
+      await saveBuyers((d.orders ?? []).map((o: any) => tiktokBuyerRow(conn.id, o)));
     }
     pageToken = d.next_page_token ?? '';
   } while (pageToken);
