@@ -13,6 +13,28 @@ const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const PUBLIC_BASE_URL = (Deno.env.get('PUBLIC_BASE_URL') ?? '').replace(/\/$/, '');
 const FUNCTION_BASE = `${SUPABASE_URL}/functions/v1/integrasi`;
 
+// Relay IP tetap untuk IP whitelist marketplace: panggilan server ke Shopee/TikTok produksi diteruskan lewat VPS
+// (container integrasi-mp-relay). Tanda tangan Shopee/TikTok memakai path, bukan domain, jadi tetap sah.
+// Hanya fetch yang diubah; link otorisasi untuk browser tidak lewat sini. Hapus secret MP_RELAY_URL untuk kembali langsung.
+const MP_RELAY_URL = (Deno.env.get('MP_RELAY_URL') ?? '').replace(/\/$/, '');
+const MP_RELAY_KEY = Deno.env.get('MP_RELAY_KEY') ?? '';
+const MP_RELAY_ROUTES: [string, string][] = [
+  ['https://partner.shopeemobile.com/', 'shopee/'],
+  ['https://open-api.tiktokglobalshop.com/', 'tiktok/'],
+  ['https://auth.tiktok-shops.com/', 'tiktok-auth/'],
+];
+if (MP_RELAY_URL && MP_RELAY_KEY) {
+  const directFetch = globalThis.fetch.bind(globalThis);
+  globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : null;
+    const route = url ? MP_RELAY_ROUTES.find(([from]) => url.startsWith(from)) : undefined;
+    if (!url || !route) return directFetch(input, init);
+    const headers = new Headers(init?.headers);
+    headers.set('X-Relay-Key', MP_RELAY_KEY);
+    return directFetch(`${MP_RELAY_URL}/${route[1]}${url.slice(route[0].length)}`, { ...init, headers });
+  };
+}
+
 const db: SupabaseClient = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
