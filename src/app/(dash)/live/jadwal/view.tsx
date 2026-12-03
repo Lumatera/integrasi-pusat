@@ -32,7 +32,7 @@ export async function JadwalView({ me, sp }: { me: Me; sp: SP }) {
   const days = daysOf(month);
   const hostCodes = d.hosts.filter((h) => h.active).map((h) => h.code);
   const colors = Object.fromEntries(hostCodes.map((h, i) => [h, PASTEL[i % PASTEL.length]]));
-  const qs = (t: string) => `/live/kalender?${new URLSearchParams({ view: 'sesi', ...Object.fromEntries(Object.entries(sp).filter(([, v]) => typeof v === 'string')) as Record<string, string>, tab: t })}`;
+  const qs = (t: string) => `/live/kalender?${new URLSearchParams({ bagian: 'jadwal', ...Object.fromEntries(Object.entries(sp).filter(([, v]) => typeof v === 'string')) as Record<string, string>, tab: t })}`;
   const real = problems.filter((p) => p.kind !== 'kosong').sort((a, b) => a.date.localeCompare(b.date) || a.slot - b.slot);
   const empty = problems.filter((p) => p.kind === 'kosong').length;
 
