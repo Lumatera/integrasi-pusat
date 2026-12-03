@@ -4207,13 +4207,14 @@ function shopeeBuyerRow(connId: string, o: any) {
 }
 function tiktokBuyerRow(connId: string, o: any) {
   const a = o.recipient_address ?? {};
-  const lvl = (name: string) => (a.district_info ?? []).find((x: any) => String(x.address_level_name ?? '').toLowerCase().startsWith(name))?.address_name ?? null;
+  // district_info: L1 provinsi, L2 kota/kabupaten (city/regency), L3 kecamatan (Sub-district)
+  const lvl = (code: string) => (a.district_info ?? []).find((x: any) => x.address_level === code)?.address_name ?? null;
   return {
     platform: 'tiktok', connection_id: connId, order_id: String(o.id ?? ''),
     buyer_user_id: o.user_id != null ? String(o.user_id) : null, buyer_username: null, buyer_email: o.buyer_email ?? null,
     recipient_name: a.name ?? ([a.first_name, a.last_name].filter(Boolean).join(' ') || null), recipient_phone: a.phone_number ?? null,
     full_address: a.full_address ?? a.address_detail ?? null,
-    district: lvl('district'), city: lvl('city'), province: lvl('province') ?? lvl('state'), region: a.region_code ?? null, zipcode: a.postal_code ?? null,
+    district: lvl('L3'), city: lvl('L2'), province: lvl('L1'), region: a.region_code ?? null, zipcode: a.postal_code ?? null,
     recipient_raw: o.recipient_address ?? null,
   };
 }
