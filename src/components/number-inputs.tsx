@@ -9,7 +9,9 @@ const SELECTOR = 'input[inputmode="numeric"], input[data-format="decimal-id"]';
 
 export function formatIdNumber(raw: string, allowDecimal: boolean): string {
   const neg = raw.trim().startsWith('-');
-  const [intPart, ...rest] = raw.replace(/[^\d,]/g, '').split(',');
+  // Kolom bilangan bulat (target, biaya, stok): titik maupun koma dianggap pemisah ribuan, jadi
+  // "300,000,000" atau "300.000.000" tetap 300 juta. Koma desimal hanya untuk kolom data-format="decimal-id".
+  const [intPart, ...rest] = allowDecimal ? raw.replace(/[^\d,]/g, '').split(',') : [raw.replace(/\D/g, '')];
   const digits = intPart.replace(/^0+(?=\d)/, '');
   const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const dec = allowDecimal && rest.length ? `,${rest.join('').slice(0, 4)}` : '';
@@ -32,12 +34,13 @@ function initInput(el: HTMLInputElement) {
 export function reformatInput(el: HTMLInputElement) {
   const dec = allowsDecimal(el);
   const pos = el.selectionStart ?? el.value.length;
-  const before = el.value.slice(0, pos).replace(/[^\d,]/g, '').length; // posisi kursor dihitung dari jumlah angka
+  const keep = dec ? /[^\d,]/g : /\D/g;
+  const before = el.value.slice(0, pos).replace(keep, '').length; // posisi kursor dihitung dari jumlah angka
   const next = formatIdNumber(el.value, dec);
   if (next === el.value) return;
   el.value = next;
   let count = 0; let caret = next.length;
-  for (let i = 0; i < next.length; i++) { if (/[\d,]/.test(next[i])) count++; if (count >= before) { caret = i + 1; break; } }
+  for (let i = 0; i < next.length; i++) { if (dec ? /[\d,]/.test(next[i]) : /\d/.test(next[i])) count++; if (count >= before) { caret = i + 1; break; } }
   if (before === 0) caret = 0;
   try { el.setSelectionRange(caret, caret); } catch { /* jenis input tanpa kursor */ }
 }
