@@ -1287,9 +1287,9 @@ async function shopeeLiveSync(conn: any): Promise<Record<string, unknown>> {
 // Metrik per sesi live: sesi di shopee_live_watch ditarik lewat API livestream.
 // Sesi yang belum pernah ditarik diprioritaskan; sesi baru (2 hari terakhir) diperbarui tiap jam.
 const LIVE_WATCH_BUDGET_MS = 90000;
-// Metrik API hanya ada saat sesi berjalan, jadi sesi yang baru dimulai ditarik tiap 5 menit.
+// Metrik API hanya ada saat sesi berjalan, jadi sesi yang sedang live ditarik tiap menit (cron tiap menit; ambang 50 detik).
 // Nilai terakhir saat sesi masih berjalan tetap tersimpan (nilai null tidak ditulis).
-const LIVE_WATCH_STALE_MS = 5 * 60 * 1000;
+const LIVE_WATCH_STALE_MS = 50 * 1000;
 const LIVE_WATCH_RECENT_MS = 12 * 60 * 60 * 1000;
 
 function shopeeLiveTs(v: any): string | null {
@@ -1560,7 +1560,8 @@ async function liveItemsUpsert(connId: string, sid: string, list: any[]): Promis
 
 // Metrik per produk dalam sesi (get_session_item_metric) dan komentar terbaru (get_latest_comment_list).
 // Hanya berhasil saat sesi sedang live; sesi lain dilewati tanpa menghentikan job.
-const LIVE_METRIC_EVERY_MS = 5 * 60 * 1000;
+// Metrik per produk dan komentar tiap 2 menit (ambang 110 detik supaya tidak terlewat satu siklus cron)
+const LIVE_METRIC_EVERY_MS = 110 * 1000;
 async function liveSessionLiveSafe(conn: any): Promise<void> {
   try {
     const next = Number(await getState(`livem:${conn.id}:next_at`)) || 0;
