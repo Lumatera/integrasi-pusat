@@ -6,6 +6,7 @@ import { todayWib } from '@/lib/filters';
 import { REQ_STATUS, REQ_TYPE, requestProblems, shiftLabel, slotMap, type ShiftReq } from '@/lib/live-swap';
 import { windowOf } from '@/lib/live-time';
 import { PreviewBanner } from '../preview';
+import { publishedWeeks, weekStartOf } from '@/lib/live-week';
 import { cancelShiftRequestAction, declineShiftAction, offerCoverAction, offerSwapAction, takeShiftAction } from '../actions';
 
 const addDays = (d: string, k: number) => new Date(Date.parse(`${d}T00:00:00Z`) + k * 86400e3).toISOString().slice(0, 10);
@@ -23,8 +24,9 @@ export default async function SayaTukar({ searchParams }: PageProps<'/saya/tukar
       sb.from('admin_users').select('host_code').not('host_code', 'is', null),
     ]);
     const now = Date.now();
+    const pub = await publishedWeeks(today, until);
     const win = (date: string, slot: number) => { const s = slots.get(slot); return s ? windowOf(date, s) : null; };
-    const future = (sched ?? []).map((r) => ({ ...r, w: win(r.date, r.slot_no) })).filter((r) => r.w && r.w.start.getTime() > now)
+    const future = (sched ?? []).filter((r) => pub.has(weekStartOf(r.date))).map((r) => ({ ...r, w: win(r.date, r.slot_no) })).filter((r) => r.w && r.w.start.getTime() > now)
       .sort((a, b) => a.w!.start.getTime() - b.w!.start.getTime());
     const mine = future.filter((r) => r.host_code === host);
     const others = future.filter((r) => r.host_code !== host && r.host_code !== 'PART_TIME');

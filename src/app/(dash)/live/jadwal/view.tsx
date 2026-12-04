@@ -11,9 +11,10 @@ import { analyze, daysOf, recap, slotLabel, suggestions, type Assign, type Leave
 import { monthLabel, monthOf } from '../_lib/data';
 import { addLeaveAction, applySuggestionAction, copyPrevMonthAction, deleteLeaveAction, saveHostScheduleAction } from './actions';
 import { ScheduleGrid, type Cell } from './grid';
+import { WeekSection } from './week-section';
 
 interface Sched { slots: Slot[]; hosts: SHost[]; schedule: Assign[]; leaves: Leave[] }
-const TABS = [['jadwal', 'Jadwal'], ['host', 'Per Host'], ['libur', 'Libur'], ['rekap', 'Rekap Host'], ['usulan', 'Usulan Perbaikan'], ['export', 'Export Zoom Shift']] as const;
+const TABS = [['minggu', 'Editor mingguan'], ['jadwal', 'Grid bulanan'], ['host', 'Per Host'], ['libur', 'Libur'], ['rekap', 'Rekap Host'], ['usulan', 'Usulan Perbaikan'], ['export', 'Export Zoom Shift']] as const;
 const WD = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 const PASTEL = ['#fde2e4', '#e2ece9', '#dfe7fd', '#fff1e6', '#e8e8ff', '#f0efeb', '#e4f1ee', '#fbe7c6', '#d8f3dc', '#f3d5ff', '#ffe5d9', '#cddafd', '#e9f5db', '#fae1dd'];
 const hlabel = (h: string | null) => (h === 'PART_TIME' ? 'PART TIME' : h ?? '—');
@@ -23,7 +24,7 @@ export async function JadwalView({ me, sp }: { me: Me; sp: SP }) {
   const canEdit = canEditModule(me, 'live');
   const f = parseFilters(sp);
   const month = monthOf(f.to);
-  const tab = (TABS.find(([k]) => k === sp.tab)?.[0] ?? 'jadwal') as (typeof TABS)[number][0];
+  const tab = (TABS.find(([k]) => k === sp.tab)?.[0] ?? 'minggu') as (typeof TABS)[number][0];
   let d: Sched;
   try { d = await rpc<Sched>('dash_live_schedule', { p_month: `${month}-01` }); }
   catch (e) { return <ErrorPanel error={e} />; }
@@ -37,7 +38,10 @@ export async function JadwalView({ me, sp }: { me: Me; sp: SP }) {
   const empty = problems.filter((p) => p.kind === 'kosong').length;
 
   let body: React.ReactNode = null;
-  if (tab === 'jadwal') {
+  const hrefWith = (extra: Record<string, string>) => `/live/kalender?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([, v]) => typeof v === 'string')) as Record<string, string>, bagian: 'jadwal', tab: 'minggu', ...extra })}#kelola`;
+  if (tab === 'minggu') {
+    body = <WeekSection sp={sp} canEdit={canEdit} hrefWith={hrefWith} />;
+  } else if (tab === 'jadwal') {
     const cells: Record<string, Cell> = {};
     for (const a of d.schedule) if (a.date.startsWith(month)) cells[`${a.date}|${a.slot}`] = { date: a.date, slot: a.slot, host: a.host, flags: [], note: '' };
     for (const p of real) { const k = `${p.date}|${p.slot}`; const c = cells[k] ?? (cells[k] = { date: p.date, slot: p.slot, host: p.host, flags: [], note: '' }); c.flags.push(p.kind); c.note = [c.note, p.text].filter(Boolean).join(' · '); }

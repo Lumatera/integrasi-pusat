@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { editGuard } from '@/lib/access';
 import { db } from '@/lib/db';
 import { notifyHost, tglPendek } from '@/lib/notify';
+import { isWeekPublished } from '@/lib/live-week';
 
 export interface JState { ok?: string; error?: string }
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -27,7 +28,9 @@ export async function setSlot(date: string, slot: number, host: string): Promise
   await log('live_schedule_set', { date, slot, host: host || null, by: g.me.username });
   // Beri tahu host lama dan host baru bila penugasan berubah
   const oldHost = prev?.host_code ?? null;
-  if (oldHost !== (host || null)) {
+  // Notifikasi hanya untuk minggu yang sudah terbit dan shift yang belum lewat
+  const startsAt = sl?.start_time ? Date.parse(`${date}T${String(sl.start_time).slice(0, 5)}:00+07:00`) : 0;
+  if (oldHost !== (host || null) && startsAt > Date.now() && (await isWeekPublished(date))) {
     const sesi = `${tglPendek(date)} ${String(sl?.start_time ?? '').slice(0, 5)}–${String(sl?.end_time ?? '').slice(0, 5)} ${sl?.platform === 'shopee' ? 'Shopee' : 'TikTok'}`;
     if (host) await notifyHost(host, { kind: 'jadwal', title: `Shift baru: ${sesi}`, body: oldHost ? `Menggantikan ${oldHost}.` : null, link: '/saya/jadwal' });
     if (oldHost) await notifyHost(oldHost, { kind: 'jadwal', title: `Shift dilepas: ${sesi}`, body: host ? `Digantikan ${host}.` : 'Slot dikosongkan leader.', link: '/saya/jadwal' });
@@ -94,4 +97,104 @@ export async function copyPrevMonthAction(_: JState | undefined, f: FormData): P
   if (error) return { error: 'Gagal menyalin target.' };
   revalidatePath('/live/kalender');
   return { ok: `Target sesi ${prev} disalin ke ${month} (yang sudah ada tidak ditimpa).` };
+}
+
+// ---------- Editor mingguan (gaya ZoomShift) ----------
+const WEEK = /^\d{4}-\d{2}-\d{2}$/;
+const plusDays = (d: string, k: number) => new Date(Date.parse(`${d}T00:00:00Z`) + k * 86400e3).toISOString().slice(0, 10);
+const fmtRange = (ws: string) => `${tglPendek(ws)}–${tglPendek(plusDays(ws, 6))}`;
+
+// Ganti jam shift: pindah ke slot lain di hari yang sama untuk host yang sama
+export async function changeSlotAction(date: string, fromSlot: number, toSlot: number): Promise<JState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  if (!DATE.test(date) || fromSlot === toSlot) return { error: 'Data tidak valid.' };
+  const { data: cur } = await db().from('live_schedule').select('slot_no, host_code').eq('date', date).in('slot_no', [fromSlot, toSlot]);
+  const host = cur?.find((r) => r.slot_no === fromSlot)?.host_code;
+  if (!host) return { error: 'Shift asal tidak ditemukan.' };
+  if (cur?.some((r) => r.slot_no === toSlot)) return { error: 'Slot tujuan sudah terisi.' };
+  const a = await setSlot(date, toSlot, host); if (a.error) return a;
+  return setSlot(date, fromSlot, '');
+}
+
+export async function publishWeekAction(weekStart: string): Promise<JState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  if (!WEEK.test(weekStart) || new Date(`${weekStart}T00:00:00Z`).getUTCDay() !== 1) return { error: 'Minggu tidak valid.' };
+  const { error } = await db().from('live_schedule_weeks').upsert({ week_start: weekStart, published_by: g.me.username, published_at: new Date().toISOString() });
+  if (error) return { error: 'Gagal menerbitkan.' };
+  const { data: rows } = await db().from('live_schedule').select('host_code').gte('date', weekStart).lte('date', plusDays(weekStart, 6));
+  const count = new Map<string, number>();
+  for (const r of rows ?? []) count.set(r.host_code, (count.get(r.host_code) ?? 0) + 1);
+  const { data: accts } = await db().from('admin_users').select('host_code').not('host_code', 'is', null);
+  for (const a of accts ?? []) {
+    const n = count.get(a.host_code as string) ?? 0;
+    if (n) await notifyHost(a.host_code as string, { kind: 'jadwal', title: `Jadwal ${fmtRange(weekStart)} terbit: ${n} shift`, body: 'Cek detailnya di Jadwal Saya.', link: '/saya/jadwal' });
+  }
+  await log('live_week_publish', { weekStart, by: g.me.username });
+  revalidatePath('/live/kalender');
+  return { ok: `Jadwal ${fmtRange(weekStart)} diterbitkan; ${count.size} host diberi tahu.` };
+}
+
+export async function saveTemplateAction(name: string, weekStart: string): Promise<JState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const nm = name.trim().slice(0, 60);
+  if (!nm) return { error: 'Isi nama template.' };
+  if (!WEEK.test(weekStart)) return { error: 'Minggu tidak valid.' };
+  const { data: rows } = await db().from('live_schedule').select('date, slot_no, host_code').gte('date', weekStart).lte('date', plusDays(weekStart, 6));
+  if (!rows?.length) return { error: 'Minggu ini masih kosong.' };
+  const pattern = rows.map((r) => ({ dow: Math.round((Date.parse(`${r.date}T00:00:00Z`) - Date.parse(`${weekStart}T00:00:00Z`)) / 86400e3) + 1, slot_no: r.slot_no, host_code: r.host_code }));
+  const { error } = await db().from('live_schedule_templates').upsert({ name: nm, pattern, created_by: g.me.username, created_at: new Date().toISOString() }, { onConflict: 'name' });
+  if (error) return { error: 'Gagal menyimpan template.' };
+  await log('live_template_save', { name: nm, weekStart, n: pattern.length, by: g.me.username });
+  revalidatePath('/live/kalender');
+  return { ok: `Template "${nm}" disimpan (${pattern.length} shift).` };
+}
+
+export async function deleteTemplateAction(id: number): Promise<JState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const { error } = await db().from('live_schedule_templates').delete().eq('id', id);
+  if (error) return { error: 'Gagal menghapus template.' };
+  revalidatePath('/live/kalender');
+  return { ok: 'Template dihapus.' };
+}
+
+// Terapkan pola (template atau minggu lalu) ke minggu tujuan. mode 'fill' = isi slot kosong saja, 'overwrite' = ganti seluruh minggu.
+// Host yang libur di tanggal itu atau sudah tidak aktif dilewati.
+export async function applyPatternAction(source: string, weekStart: string, mode: 'fill' | 'overwrite'): Promise<JState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  if (!WEEK.test(weekStart) || !['fill', 'overwrite'].includes(mode)) return { error: 'Data tidak valid.' };
+  const sb = db();
+  let pattern: { dow: number; slot_no: number; host_code: string }[] = [];
+  let label = '';
+  if (source === 'prev') {
+    const prev = plusDays(weekStart, -7);
+    const { data } = await sb.from('live_schedule').select('date, slot_no, host_code').gte('date', prev).lte('date', plusDays(prev, 6));
+    pattern = (data ?? []).map((r) => ({ dow: Math.round((Date.parse(`${r.date}T00:00:00Z`) - Date.parse(`${prev}T00:00:00Z`)) / 86400e3) + 1, slot_no: r.slot_no, host_code: r.host_code }));
+    label = 'minggu lalu';
+  } else {
+    const { data } = await sb.from('live_schedule_templates').select('name, pattern').eq('id', Number(source)).maybeSingle();
+    if (!data) return { error: 'Template tidak ditemukan.' };
+    pattern = data.pattern as typeof pattern; label = `template "${data.name}"`;
+  }
+  if (!pattern.length) return { error: `Pola ${label} kosong.` };
+  const end = plusDays(weekStart, 6);
+  const [{ data: existing }, { data: leaves }, { data: hosts }] = await Promise.all([
+    sb.from('live_schedule').select('date, slot_no').gte('date', weekStart).lte('date', end),
+    sb.from('live_leaves').select('date, host_code').gte('date', weekStart).lte('date', end),
+    sb.from('live_hosts').select('code').eq('active', true),
+  ]);
+  const active = new Set((hosts ?? []).map((h) => h.code));
+  const off = new Set((leaves ?? []).map((l) => `${l.date}|${l.host_code}`));
+  const filled = new Set((existing ?? []).map((e) => `${e.date}|${e.slot_no}`));
+  let skipped = 0;
+  const rows = pattern.flatMap((p) => {
+    const date = plusDays(weekStart, p.dow - 1);
+    if (!active.has(p.host_code) || off.has(`${date}|${p.host_code}`)) { skipped += 1; return []; }
+    if (mode === 'fill' && filled.has(`${date}|${p.slot_no}`)) return [];
+    return [{ date, slot_no: p.slot_no, host_code: p.host_code, updated_by: `${g.me.username} (${label})`, updated_at: new Date().toISOString() }];
+  });
+  if (mode === 'overwrite') { const { error } = await sb.from('live_schedule').delete().gte('date', weekStart).lte('date', end); if (error) return { error: 'Gagal mengosongkan minggu.' }; }
+  if (rows.length) { const { error } = await sb.from('live_schedule').upsert(rows); if (error) return { error: 'Gagal menerapkan pola.' }; }
+  await log('live_pattern_apply', { source, weekStart, mode, n: rows.length, skipped, by: g.me.username });
+  revalidatePath('/live/kalender');
+  return { ok: `${rows.length} shift diisi dari ${label}${skipped ? `; ${skipped} dilewati (host libur/tidak aktif)` : ''}.` };
 }

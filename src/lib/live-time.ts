@@ -1,4 +1,5 @@
 import { db } from './db';
+import { publishedWeeks, weekStartOf } from './live-week';
 
 // Aturan absen (disetujui Rizqy, 2026-12-04): clock in paling cepat 30 menit sebelum shift, telat bila > 5 menit
 // setelah jadwal mulai, lupa clock out ditutup otomatis di jam selesai (fungsi database live_time_autoclose).
@@ -32,7 +33,8 @@ export async function hostShiftsAround(host: string, now = new Date()): Promise<
     db().from('live_schedule_slots').select('slot_no, platform, start_time, end_time'),
   ]);
   const bySlot = new Map((slots ?? []).map((s) => [s.slot_no, s]));
-  return (sched ?? []).flatMap((r) => { const s = bySlot.get(r.slot_no); return s ? [windowOf(r.date, s)] : []; })
+  const pub = await publishedWeeks(addDays(today, -1), addDays(today, 1));
+  return (sched ?? []).filter((r) => pub.has(weekStartOf(r.date))).flatMap((r) => { const s = bySlot.get(r.slot_no); return s ? [windowOf(r.date, s)] : []; })
     .sort((a, b) => a.start.getTime() - b.start.getTime());
 }
 
