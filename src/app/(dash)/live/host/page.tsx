@@ -27,15 +27,29 @@ export default async function LiveHostPage({ searchParams }: PageProps<'/live/ho
   } catch (e) { return <><PageHead title="Performa Host" f={f} /><ErrorPanel error={e} /></>; }
 
   const cur = d.hosts.filter((h) => h.per === 'cur'); const prev = d.hosts.filter((h) => h.per === 'prev');
-  // Target rentang = target bulanan (manual atau dibagi dari target divisi menurut histori) × hari irisan / hari dalam bulan
-  const tHost: Record<string, number> = {}; let tDiv = 0; let tTT = 0; let tSP = 0; let hasDiv = false;
+  // Target = target bulanan penuh (tidak diprorata) dari bulan tanggal akhir filter: "Hari ini" → bulan berjalan,
+  // filter di bulan tertentu → target bulan itu.
+  // "tExp" = target yang semestinya sudah tercapai sesuai hari di rentang, dipakai untuk peringatan host tertinggal.
+  type HT = { tt: number | null; sp: number | null; total: number | null; exp: number };
+  const tHost: Record<string, HT> = {}; let tDiv = 0; let tTT = 0; let tSP = 0; let hasDiv = false; let hasTT = false; let hasSP = false;
+  const last = months[months.length - 1];
   for (const m of months) {
+    const isLast = m === last;
     const codes = [...new Set([...m.data.history[0].hosts.map((h) => h.host_code), ...cur.map((h) => h.host_code)])];
     const tg = hostTargets(codes, m.data.targets, m.data.history.slice(1));
     const k = m.overlap / m.days;
-    if (tg.division != null) { hasDiv = true; tDiv += tg.division * k; tTT += n(tg.divTikTok) * k; tSP += n(tg.divShopee) * k; }
-    for (const [h, t] of Object.entries(tg.perHost)) if (t.total != null) tHost[h] = (tHost[h] ?? 0) + t.total * k;
+    if (isLast) {
+      if (tg.divTikTok != null) { hasTT = true; tTT = Number(tg.divTikTok); }
+      if (tg.divShopee != null) { hasSP = true; tSP = Number(tg.divShopee); }
+      if (tg.division != null) { hasDiv = true; tDiv = tg.division; }
+    }
+    for (const [h, t] of Object.entries(tg.perHost)) {
+      const o = tHost[h] ?? { tt: null, sp: null, total: null, exp: 0 };
+      tHost[h] = isLast ? { tt: t.tiktok, sp: t.shopee, total: t.total, exp: o.exp + (t.total ?? 0) * k } : { ...o, exp: o.exp + (t.total ?? 0) * k };
+    }
   }
+  const targetLabel = monthLabel(last.month);
+  const lintasBulan = months.length > 1;
   const ttTotal = cur.reduce((s, r) => s + n(r.tt_omzet), 0); const spTotal = cur.reduce((s, r) => s + n(r.sp_omzet), 0);
   const total = ttTotal + spTotal + n(d.unmapped.gmv);
   const today = todayWib();
@@ -45,16 +59,18 @@ export default async function LiveHostPage({ searchParams }: PageProps<'/live/ho
   const table = cur.map((r) => {
     const p = prev.find((x) => x.host_code === r.host_code);
     const omzet = n(r.tt_omzet) + n(r.sp_omzet); const po = p ? n(p.tt_omzet) + n(p.sp_omzet) : null;
-    const target = tHost[r.host_code] ?? null;
-    return { host: r.host_code, sesi: r.tt_sessions + r.sp_sessions, target, omzet, capaian: safeDiv(omzet, target), sebelumnya: po, growth: po ? (omzet - po) / po : null, tiktok: n(r.tt_omzet), shopee: n(r.sp_omzet) };
+    const t = tHost[r.host_code]; const target = t?.total ?? null;
+    return { host: r.host_code, sesi: r.tt_sessions + r.sp_sessions, target, omzet, capaian: safeDiv(omzet, target),
+      targetTT: t?.tt ?? null, capaianTT: safeDiv(n(r.tt_omzet), t?.tt ?? null), targetSP: t?.sp ?? null, capaianSP: safeDiv(n(r.sp_omzet), t?.sp ?? null),
+      laju: safeDiv(omzet, t?.exp || null), sebelumnya: po, growth: po ? (omzet - po) / po : null, tiktok: n(r.tt_omzet), shopee: n(r.sp_omzet) };
   }).sort((a, b) => b.omzet - a.omzet);
-  const below = table.filter((r) => r.capaian != null && r.capaian < 0.5);
+  const below = table.filter((r) => r.laju != null && r.laju < 0.5);
   const trendSrc = months[months.length - 1].data.history;
   const trend = [...trendSrc].reverse().map((h) => ({ bulan: monthLabel(String(h.month).slice(0, 7)), tiktok: h.hosts.reduce((s, x) => s + n(x.tt_omzet), 0), shopee: h.hosts.reduce((s, x) => s + n(x.sp_omzet), 0) }));
   const top = (k: 'tiktok' | 'shopee') => [...table].sort((a, b) => b[k] - a[k]).slice(0, 5).map((r) => ({ host: r.host, omzet: r[k], porsi: safeDiv(r[k], k === 'tiktok' ? ttTotal : spTotal) }));
   return (
     <>
-      <PageHead title="Performa Host" desc="Omzet live akun toko per host di rentang filter. Target bulanan diprorata sesuai jumlah hari rentang. Host ditentukan dari mapping manual, spreadsheet host, atau nama di judul live."
+      <PageHead title="Performa Host" desc="Omzet live akun toko per host di rentang filter. Target = target bulanan penuh dari bulan pada tanggal akhir filter. Host ditentukan dari mapping manual, spreadsheet host, atau nama di judul live."
         f={f} source="live_sessions (akun toko) + mapping host" />
       {canEditModule(me, 'live') ? <p className="small"><Link href={`/live/pengaturan?bulan=${f.to.slice(0, 7)}`}>Atur host, target, dan kehadiran</Link></p> : null}
       {d.unmapped.sessions ? (
@@ -64,13 +80,15 @@ export default async function LiveHostPage({ searchParams }: PageProps<'/live/ho
       ) : null}
       <section className="kpis">
         <Kpi lead label="Omzet live total" cur={total} f="rp" note="TikTok + Shopee" />
-        <Kpi label="Target periode" cur={hasDiv ? tDiv : null} f="rp" note={hasDiv ? 'target divisi, diprorata' : 'target divisi belum diisi'} />
-        <Kpi label="Capaian" cur={hasDiv ? safeDiv(total, tDiv) : null} f="pct" />
-        <Kpi label="Omzet TikTok" cur={ttTotal} f="rp" note={`${hasDiv ? `target ${rp(tTT, true)} · ` : ''}porsi ${Math.round((safeDiv(ttTotal, ttTotal + spTotal) ?? 0) * 100)}%`} />
-        <Kpi label="Omzet Shopee" cur={spTotal} f="rp" note={`${hasDiv ? `target ${rp(tSP, true)} · ` : ''}porsi ${Math.round((safeDiv(spTotal, ttTotal + spTotal) ?? 0) * 100)}%`} />
+        <Kpi label={`Target ${targetLabel}`} cur={hasDiv ? tDiv : null} f="rp" note={!hasDiv ? 'target divisi belum diisi' : lintasBulan ? 'rentang lintas bulan: dibanding target bulan terakhir' : 'target divisi TikTok + Shopee'} />
+        <Kpi label="Capaian" cur={hasDiv ? safeDiv(total, tDiv) : null} f="pct" note="omzet total ÷ target" />
+        <Kpi label="Omzet TikTok" cur={ttTotal} f="rp" note={`porsi omzet ${Math.round((safeDiv(ttTotal, ttTotal + spTotal) ?? 0) * 100)}%`} />
+        <Kpi label="Target TikTok" cur={hasTT ? tTT : null} f="rp" note={hasTT ? `capaian ${Math.round((safeDiv(ttTotal, tTT) ?? 0) * 1000) / 10}%`.replace('.', ',') : 'belum diisi'} />
+        <Kpi label="Omzet Shopee" cur={spTotal} f="rp" note={`porsi omzet ${Math.round((safeDiv(spTotal, ttTotal + spTotal) ?? 0) * 100)}%`} />
+        <Kpi label="Target Shopee" cur={hasSP ? tSP : null} f="rp" note={hasSP ? `capaian ${Math.round((safeDiv(spTotal, tSP) ?? 0) * 1000) / 10}%`.replace('.', ',') : 'belum diisi'} />
         {projection != null ? <Kpi label="Proyeksi akhir bulan" cur={projection} f="rp" note={`${today.slice(8, 10)} dari ${daysInMonth} hari`} /> : null}
       </section>
-      {below.length ? <div className="notice" role="status">Host di bawah 50% target periode: {below.map((r) => `${r.host} (${Math.round((r.capaian ?? 0) * 100)}%)`).join(', ')}.</div> : null}
+      {below.length ? <div className="notice" role="status">Host di bawah 50% dari target yang semestinya sudah tercapai sampai {f.to.slice(8, 10)}/{f.to.slice(5, 7)}: {below.map((r) => `${r.host} (${Math.round((r.laju ?? 0) * 100)}%)`).join(', ')}.</div> : null}
       <div className="grid grid-2">
         <section className="panel">
           <div className="panel-head"><h2>Tren omzet 4 bulan</h2><p>Sampai {monthLabel(monthOf(f.to))}, host terpetakan</p></div>
@@ -94,13 +112,17 @@ export default async function LiveHostPage({ searchParams }: PageProps<'/live/ho
         <DataTable rows={table} initialSort={{ key: 'omzet' }} cols={[
           { key: 'host', label: 'Host' },
           { key: 'sesi', label: 'Sesi', fmt: 'int' },
-          { key: 'target', label: 'Target periode', fmt: 'rp' },
+          { key: 'target', label: 'Target bulan', fmt: 'rp' },
           { key: 'omzet', label: 'Omzet', fmt: 'rp' },
           { key: 'capaian', label: 'Capaian', fmt: 'pct' },
           { key: 'sebelumnya', label: 'Periode sebelumnya', fmt: 'rp' },
           { key: 'growth', label: 'Growth', fmt: 'pct' },
           { key: 'tiktok', label: 'Omzet TikTok', fmt: 'rp' },
+          { key: 'targetTT', label: 'Target TikTok', fmt: 'rp' },
+          { key: 'capaianTT', label: 'Capaian TikTok', fmt: 'pct' },
           { key: 'shopee', label: 'Omzet Shopee', fmt: 'rp' },
+          { key: 'targetSP', label: 'Target Shopee', fmt: 'rp' },
+          { key: 'capaianSP', label: 'Capaian Shopee', fmt: 'pct' },
         ]} />
       </section>
     </>
