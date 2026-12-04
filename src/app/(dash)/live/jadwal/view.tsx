@@ -38,7 +38,7 @@ export async function JadwalView({ me, sp }: { me: Me; sp: SP }) {
   const empty = problems.filter((p) => p.kind === 'kosong').length;
 
   let body: React.ReactNode = null;
-  const hrefWith = (extra: Record<string, string>) => `/live/kalender?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([, v]) => typeof v === 'string')) as Record<string, string>, bagian: 'jadwal', tab: 'minggu', ...extra })}#kelola`;
+  const hrefWith = (extra: Record<string, string>) => `/live/kalender?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([, v]) => typeof v === 'string')) as Record<string, string>, bagian: 'jadwal', tab: 'minggu', ...extra })}`;
   if (tab === 'minggu') {
     body = <WeekSection sp={sp} canEdit={canEdit} hrefWith={hrefWith} />;
   } else if (tab === 'jadwal') {

@@ -122,7 +122,7 @@ export function CalendarBoard({ months, promos, manual, slots, sessions, leaves,
               <div className="cal-pop-body">
                 <section className="stack" style={{ gap: 8 }}>
                   <h3>Sesi host</h3>
-                  {!hasSched ? <p className="small muted">Jadwal bulan ini belum diisi. Isi lewat bagian Jadwal host di bawah kalender.</p> : (
+                  {!hasSched ? <p className="small muted">Jadwal bulan ini belum diisi. Isi lewat tab Jadwal host.</p> : (
                     <div className="table-wrap">
                       <table className="t">
                         <thead><tr><th>Jam</th><th>Akun</th><th>Host</th></tr></thead>

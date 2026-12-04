@@ -90,7 +90,7 @@ export default async function PengajuanHostPage() {
               </div>
             );
           })}
-          {pend.some((r) => affected(r).length) ? <p className="small"><Link href="/live/kalender?bagian=jadwal&tab=usulan#kelola">Setelah menyetujui, cari pengganti di Kalender → Jadwal host → Usulan Perbaikan</Link></p> : null}
+          {pend.some((r) => affected(r).length) ? <p className="small"><Link href="/live/kalender?bagian=jadwal&tab=usulan">Setelah menyetujui, cari pengganti di Kalender → Jadwal host → Usulan Perbaikan</Link></p> : null}
         </section>
         <section className="panel stack" id="tukar">
           <h2>Tukar shift & open shift: menunggu persetujuan ({claimed.length})</h2>

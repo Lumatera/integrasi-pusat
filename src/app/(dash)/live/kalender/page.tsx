@@ -3,7 +3,7 @@ import { canEditModule, requirePage } from '@/lib/access';
 import { DataTable } from '@/components/data-table';
 import { rpc } from '@/lib/db';
 import { parseFilters } from '@/lib/filters';
-import { monthsInRange } from '../_lib/data';
+import { monthLabel, monthsInRange } from '../_lib/data';
 import { ActionForm } from '@/components/action-form';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
@@ -29,51 +29,75 @@ export default async function KalenderPage({ searchParams }: PageProps<'/live/ka
   const onlyLive = sp.tampil === 'live';
   const canEdit = canEditModule(me, 'live');
   const today = todayWib();
-  const bagian = sp.bagian === 'jadwal' ? 'jadwal' : 'promo';
+  const bagian = sp.bagian === 'jadwal' ? 'jadwal' : sp.bagian === 'promo' ? 'promo' : 'kalender';
   const keep = (extra: Record<string, string>, drop: string[] = []) => `/live/kalender?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([k, v]) => typeof v === 'string' && !drop.includes(k))) as Record<string, string>, ...extra })}`;
+  const tabs = (
+    <nav className="seg kal-tabs" aria-label="Bagian kalender">
+      <Link href={keep({ bagian: 'kalender' }, ['tab', 'host', 'minggu'])} aria-current={bagian === 'kalender' ? 'true' : undefined}>Kalender</Link>
+      <Link href={keep({ bagian: 'jadwal' }, ['bulan'])} aria-current={bagian === 'jadwal' ? 'true' : undefined}>Jadwal host</Link>
+      <Link href={keep({ bagian: 'promo' }, ['tab', 'host', 'minggu', 'bulan'])} aria-current={bagian === 'promo' ? 'true' : undefined}>Promo &amp; campaign</Link>
+    </nav>
+  );
+  const head = (updated?: string | null) => (
+    <PageHead title="Kalender" desc="Promo, campaign, dan jadwal sesi live host. Klik tanggal di kalender untuk melihat promo yang berjalan dan host yang live hari itu."
+      f={f} updated={updated} source="shopee/tiktok promo API (tiap 3 jam) · live_campaigns · jadwal host live" />
+  );
+  // Tab Jadwal host memuat datanya sendiri
+  if (bagian === 'jadwal') return <>{head()}{tabs}<JadwalView me={me} sp={sp} /></>;
   try {
-    const months = monthsInRange(f.from, f.to).slice(-3).map((m) => m.month);
+    const allMonths = monthsInRange(f.from, f.to).map((m) => m.month);
+    const month = typeof sp.bulan === 'string' && allMonths.includes(sp.bulan) ? sp.bulan : allMonths.includes(today.slice(0, 7)) ? today.slice(0, 7) : allMonths[allMonths.length - 1];
+    const months = [month];
     const [{ data }, cal, scheds] = await Promise.all([
-      db().from('live_campaigns').select('*').order('start_date', { ascending: false }).limit(300),
+      bagian === 'promo' ? db().from('live_campaigns').select('*').order('start_date', { ascending: false }).limit(300) : Promise.resolve({ data: [] as Record<string, any>[] }),
       rpc<Cal>('dash_live_calendar', { p_from: f.from, p_to: f.to }),
-      Promise.all(months.map((m) => rpc<Sched>('dash_live_schedule', { p_month: `${m}-01` }).then((d) => ({ m, d })).catch(() => null))),
+      bagian === 'kalender' ? Promise.all(months.map((m) => rpc<Sched>('dash_live_schedule', { p_month: `${m}-01` }).then((d) => ({ m, d })).catch(() => null))) : Promise.resolve([]),
     ]);
     const rows = data ?? [];
     const pf = f.platform === 'shopee' ? 'shopee' : f.platform === 'tiktok_shop' ? 'tiktok' : null;
     const promos = cal.promos.filter((p) => (!pf || p.platform === pf) && (!onlyLive || p.is_live));
-    // Sesi live per bulan yang tampil (hanya bulan yang jadwalnya sudah diisi)
-    const ok = scheds.filter((x): x is { m: string; d: Sched } => !!x && x.d.schedule.some((a) => a.date.startsWith(x.m)));
-    const slotsAll = ok[0] ? [...ok[0].d.slots].sort((a, b) => a.slot_no - b.slot_no) : [];
-    const slots = slotsAll.filter((s) => !pf || s.platform === pf);
-    const sessions = ok.flatMap(({ m, d }) => d.schedule.filter((a) => a.date.startsWith(m)));
-    const leaves = ok.flatMap(({ m, d }) => d.leaves.filter((l) => l.date.startsWith(m)));
-    const problems = ok.flatMap(({ m, d }) => analyze(m, [...d.slots].sort((a, b) => a.slot_no - b.slot_no), d.schedule, d.leaves).filter((p) => p.kind !== 'kosong'))
-      .map((p) => ({ date: p.date, slot: p.slot, kind: p.kind, text: p.text }));
-    const inRange = (d: string) => months.some((m) => d.startsWith(m));
-    const initialDay = typeof sp.tgl === 'string' && inRange(sp.tgl) ? sp.tgl : inRange(today) ? today : `${months[months.length - 1]}-01`;
-    const active = rows.filter((r) => r.start_date <= today && r.end_date >= today && r.status !== 'batal');
-    const upcoming = rows.filter((r) => r.start_date > today && r.status !== 'batal').sort((a, b) => a.start_date.localeCompare(b.start_date));
-    return (
-      <>
-        <PageHead title="Kalender" desc="Promo, campaign, dan sesi live dalam satu kalender. Klik tanggal untuk melihat promo apa saja yang berjalan dan siapa host yang live di tanggal itu. Promo dari API marketplace: Shopee (diskon, flash sale toko, voucher, bundle, add-on) dan TikTok (promosi, kupon)."
-          f={f} updated={cal.synced_at} source="shopee/tiktok promo API (tiap 3 jam) · live_campaigns · jadwal host live" />
-        <nav className="seg" aria-label="Tampilan promo">
-          <Link href={keep({ tampil: 'semua' })} aria-current={!onlyLive ? 'true' : undefined}>Semua promo</Link>
-          <Link href={keep({ tampil: 'live' })} aria-current={onlyLive ? 'true' : undefined}>Promo terkait live saja</Link>
-        </nav>
-        <section className="panel stack">
-          {months.length < monthsInRange(f.from, f.to).length ? <p className="small muted">Rentang lebih dari 3 bulan: kalender menampilkan 3 bulan terakhir.</p> : null}
-          <CalendarBoard months={months} today={today} initialDay={initialDay} scheduleMonths={ok.map((x) => x.m)}
+    if (bagian === 'kalender') {
+      // Sesi live bulan yang tampil (hanya bila jadwalnya sudah diisi)
+      const ok = scheds.filter((x): x is { m: string; d: Sched } => !!x && x.d.schedule.some((a) => a.date.startsWith(x.m)));
+      const slotsAll = ok[0] ? [...ok[0].d.slots].sort((a, b) => a.slot_no - b.slot_no) : [];
+      const slots = slotsAll.filter((s) => !pf || s.platform === pf);
+      const sessions = ok.flatMap(({ m, d }) => d.schedule.filter((a) => a.date.startsWith(m)));
+      const leaves = ok.flatMap(({ m, d }) => d.leaves.filter((l) => l.date.startsWith(m)));
+      const problems = ok.flatMap(({ m, d }) => analyze(m, [...d.slots].sort((a, b) => a.slot_no - b.slot_no), d.schedule, d.leaves).filter((p) => p.kind !== 'kosong'))
+        .map((p) => ({ date: p.date, slot: p.slot, kind: p.kind, text: p.text }));
+      return (
+        <>
+          {head(cal.synced_at)}
+          {tabs}
+          <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+            {allMonths.length > 1 ? (
+              <nav className="seg" aria-label="Bulan">
+                {allMonths.map((m) => <Link key={m} href={keep({ bulan: m })} aria-current={m === month ? 'true' : undefined}>{monthLabel(m)}</Link>)}
+              </nav>
+            ) : null}
+            <nav className="seg" aria-label="Tampilan promo">
+              <Link href={keep({ tampil: 'semua' })} aria-current={!onlyLive ? 'true' : undefined}>Semua promo</Link>
+              <Link href={keep({ tampil: 'live' })} aria-current={onlyLive ? 'true' : undefined}>Promo terkait live</Link>
+            </nav>
+          </div>
+          <CalendarBoard months={months} today={today} scheduleMonths={ok.map((x) => x.m)}
             promos={promos.map(({ detail: _d, ...p }) => p)}
             manual={cal.manual.map((c) => ({ id: c.id, name: c.name, marketplace: c.marketplace, kind: c.kind ?? null, start_date: c.start_date, end_date: c.end_date, status: c.status, note: c.note ?? null }))}
             slots={slots.map((s) => ({ slot_no: s.slot_no, platform: s.platform, start: s.start_time, end: s.end_time }))}
             sessions={sessions} leaves={leaves} problems={problems} />
-        </section>
-        <nav className="seg" aria-label="Bagian" id="kelola">
-          <Link href={`${keep({ bagian: 'promo' }, ['tab', 'host'])}#kelola`} aria-current={bagian === 'promo' ? 'true' : undefined}>Promo &amp; campaign</Link>
-          <Link href={`${keep({ bagian: 'jadwal' })}#kelola`} aria-current={bagian === 'jadwal' ? 'true' : undefined}>Jadwal host</Link>
+        </>
+      );
+    }
+    const active = rows.filter((r) => r.start_date <= today && r.end_date >= today && r.status !== 'batal');
+    const upcoming = rows.filter((r) => r.start_date > today && r.status !== 'batal').sort((a, b) => a.start_date.localeCompare(b.start_date));
+    return (
+      <>
+        {head(cal.synced_at)}
+        {tabs}
+        <nav className="seg" aria-label="Tampilan promo">
+          <Link href={keep({ tampil: 'semua' })} aria-current={!onlyLive ? 'true' : undefined}>Semua promo</Link>
+          <Link href={keep({ tampil: 'live' })} aria-current={onlyLive ? 'true' : undefined}>Promo terkait live</Link>
         </nav>
-        {bagian === 'jadwal' ? <JadwalView me={me} sp={sp} /> : <>
         <section className="panel">
           <div className="panel-head"><h2>Promo dari marketplace</h2><p>{promos.length} promo beririsan dengan rentang</p></div>
           <DataTable rows={promos.map((p) => ({ ...p, jenis: KIND[p.kind] ?? p.kind, live: p.is_live, platform: p.platform === 'tiktok' ? 'tiktok_shop' : 'shopee' }))} initialSort={{ key: 'start_at' }} cols={[
@@ -129,7 +153,6 @@ export default async function KalenderPage({ searchParams }: PageProps<'/live/ka
             </table>
           </div>
         </section>
-        </>}
       </>
     );
   } catch (e) {
