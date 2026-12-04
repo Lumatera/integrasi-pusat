@@ -5,6 +5,7 @@ import { getMe } from '@/lib/access';
 import { db } from '@/lib/db';
 import { hostsWithAccount, notifyHost, notifyHosts, notifyLiveLeaders } from '@/lib/notify';
 import { ownerOf, REQ_TYPE, requestProblems, shiftLabel, shiftWin, type ShiftReq } from '@/lib/live-swap';
+import { isWeekPublished } from '@/lib/live-week';
 import { clockInCandidate, isLate, jamWib, minutesEarly, minutesLate, openEntry } from '@/lib/live-time';
 
 export interface SState { ok?: string; error?: string }
@@ -97,7 +98,8 @@ async function futureOwned(host: string, date: string, slot: number): Promise<st
   const w = await shiftWin(date, slot);
   if (!w) return 'Shift tidak valid.';
   if (w.start.getTime() <= Date.now()) return 'Shift sudah dimulai atau lewat.';
-  if ((await ownerOf(date, slot)) !== host) return 'Shift ini bukan milikmu di jadwal saat ini.';
+  // Minggu draft belum terlihat oleh host: perlakukan seperti shift yang tidak ada
+  if (!(await isWeekPublished(date)) || (await ownerOf(date, slot)) !== host) return 'Shift ini bukan milikmu di jadwal saat ini.';
   return null;
 }
 
@@ -123,6 +125,8 @@ export async function offerSwapAction(_: SState | undefined, f: FormData): Promi
   const note = String(f.get('note') ?? '').trim().slice(0, 300) || null;
   const bad = await futureOwned(g.host, date, slot); if (bad) return { error: bad };
   if (!DATE.test(sDate ?? '') || !Number.isInteger(swapSlot)) return { error: 'Pilih shift yang ingin ditukar.' };
+  // Pesan sama untuk slot kosong dan slot di minggu draft, supaya isi jadwal draft tidak terbaca
+  if (!(await isWeekPublished(sDate))) return { error: 'Shift tujuan tidak valid.' };
   const target = await ownerOf(sDate, swapSlot);
   if (!target || target === g.host || target === 'PART_TIME') return { error: 'Shift tujuan tidak valid.' };
   const sw = await shiftWin(sDate, swapSlot); if (!sw || sw.start.getTime() <= Date.now()) return { error: 'Shift tujuan sudah dimulai atau lewat.' };
@@ -140,6 +144,7 @@ export async function takeShiftAction(_: SState | undefined, f: FormData): Promi
   const { data: r } = await db().from('live_shift_requests').select('*').eq('id', id).eq('status', 'open').maybeSingle();
   if (!r) return { error: 'Tawaran sudah tidak tersedia.' };
   const req = r as ShiftReq;
+  if (!(await isWeekPublished(req.date)) || (req.swap_date && !(await isWeekPublished(req.swap_date)))) return { error: 'Tawaran sudah tidak tersedia.' };
   if (req.from_host === g.host) return { error: 'Ini permintaanmu sendiri.' };
   if ((req.type === 'swap' || req.target_host) && req.target_host !== g.host) return { error: 'Tawaran ini untuk host lain.' };
   const problems = await requestProblems(req, g.host);

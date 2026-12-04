@@ -5,6 +5,7 @@ import { editGuard } from '@/lib/access';
 import { db } from '@/lib/db';
 import { hostsWithAccount, notifyHost, notifyHosts, tglPendek } from '@/lib/notify';
 import { ownerOf, REQ_TYPE, shiftLabel, shiftWin, type ShiftReq } from '@/lib/live-swap';
+import { isWeekPublished } from '@/lib/live-week';
 
 export interface PState { ok?: string; error?: string }
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -104,6 +105,7 @@ export async function publishOpenShiftAction(_: PState | undefined, f: FormData)
   const w = await shiftWin(date, slot);
   if (!w || w.start.getTime() <= Date.now()) return { error: 'Slot sudah dimulai atau lewat.' };
   if (await ownerOf(date, slot)) return { error: 'Slot ini sudah terisi.' };
+  if (!(await isWeekPublished(date))) return { error: 'Minggu ini masih draft. Terbitkan jadwalnya dulu sebelum menawarkan open shift.' };
   const { error } = await db().from('live_shift_requests').insert({ type: 'open', date, slot_no: slot, note, created_by: g.me.username });
   if (error) return { error: /duplicate|unique/i.test(error.message) ? 'Slot ini sudah ditawarkan.' : 'Gagal menawarkan slot.' };
   await notifyHosts(await hostsWithAccount(), { kind: 'tukar', title: `Open shift: ${shiftLabel(w)}`, body: note ?? 'Ambil di menu Tukar Shift.', link: '/saya/tukar' });

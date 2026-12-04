@@ -32,7 +32,10 @@ export default async function SayaTukar({ searchParams }: PageProps<'/saya/tukar
     const others = future.filter((r) => r.host_code !== host && r.host_code !== 'PART_TIME');
     const all = (reqs ?? []) as ShiftReq[];
     const active = new Map(all.filter((r) => r.status === 'open' || r.status === 'claimed').map((r) => [`${r.date}|${r.slot_no}`, r]));
-    const offers = all.filter((r) => r.status === 'open' && r.from_host !== host && (r.type === 'open' || (r.type === 'cover' && (!r.target_host || r.target_host === host)) || (r.type === 'swap' && r.target_host === host)));
+    const maxReq = all.reduce((m, r) => [r.date, r.swap_date ?? ''].reduce((a, b) => (b > a ? b : a), m), until);
+    const pubAll = maxReq > until ? await publishedWeeks(today, maxReq) : pub;
+    const visible = (r: ShiftReq) => pubAll.has(weekStartOf(r.date)) && (!r.swap_date || pubAll.has(weekStartOf(r.swap_date)));
+    const offers = all.filter((r) => r.status === 'open' && visible(r) && r.from_host !== host && (r.type === 'open' || (r.type === 'cover' && (!r.target_host || r.target_host === host)) || (r.type === 'swap' && r.target_host === host)));
     const offerProblems = await Promise.all(offers.slice(0, 30).map((r) => requestProblems(r, host)));
     const history = all.filter((r) => r.from_host === host || r.claimed_by === host).slice(0, 30);
     const targets = (accts ?? []).map((a) => a.host_code as string).filter((h) => h !== host).sort();
