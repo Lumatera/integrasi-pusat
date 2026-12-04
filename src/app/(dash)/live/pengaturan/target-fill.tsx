@@ -1,29 +1,43 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { formatIdNumber } from '@/components/number-inputs';
 
-// Isi target TikTok/Shopee yang sama ke semua host di form Target (belum tersimpan sampai klik "Simpan target")
-export function TargetFill() {
+// Isi target TikTok/Shopee yang sama ke semua host Full-Time atau Part-Time di form Target
+// (belum tersimpan sampai klik "Simpan target"). Kolom host ditandai data-wt="full_time" / "part_time".
+type WT = 'full_time' | 'part_time';
+const LABEL: Record<WT, string> = { full_time: 'Full-Time', part_time: 'Part-Time' };
+
+export function TargetFill({ counts }: { counts: Record<WT, number> }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [tt, setTt] = useState(''); const [sp, setSp] = useState(''); const [msg, setMsg] = useState('');
-  const apply = (onlyEmpty: boolean) => {
+  const [onlyEmpty, setOnlyEmpty] = useState(false);
+  const [msg, setMsg] = useState('');
+  const apply = (wt: WT) => {
     const form = ref.current?.closest('form'); if (!form) return;
+    // Isian tidak dikendalikan React (pemformat angka mengubah nilainya saat diketik), jadi dibaca langsung
+    const read = (pl: string) => ref.current?.querySelector<HTMLInputElement>(`input[data-fill="${wt}:${pl}"]`)?.value ?? '';
+    const tt = read('tiktok'); const sp = read('shopee');
     let n = 0;
-    form.querySelectorAll<HTMLInputElement>('input[name^="t:"]').forEach((el) => {
-      const m = el.name.match(/^t:([A-Z0-9_]+):(tiktok|shopee)$/); if (!m) return; // lewati baris Divisi (t::...)
-      const v = m[2] === 'tiktok' ? tt : sp;
+    form.querySelectorAll<HTMLInputElement>(`input[data-wt="${wt}"]`).forEach((el) => {
+      const v = el.name.endsWith(':tiktok') ? tt : sp;
       if (!v.trim() || (onlyEmpty && el.value.trim())) return;
-      el.value = v; n += 1;
+      el.value = formatIdNumber(v, false); n += 1;
     });
-    setMsg(n ? `${n} kolom terisi. Periksa lalu klik "Simpan target".` : 'Isi nilai TikTok atau Shopee dulu.');
+    setMsg(n ? `${n} kolom host ${LABEL[wt]} terisi. Periksa lalu klik "Simpan target".` : `Isi target TikTok atau Shopee untuk ${LABEL[wt]} dulu.`);
   };
   return (
     <div ref={ref} className="target-fill">
-      <b style={{ minWidth: 120 }}>Isi semua host</b>
-      <input value={tt} onChange={(e) => setTt(e.target.value)} placeholder="Target TikTok per host" inputMode="numeric" aria-label="Target TikTok untuk semua host" />
-      <input value={sp} onChange={(e) => setSp(e.target.value)} placeholder="Target Shopee per host" inputMode="numeric" aria-label="Target Shopee untuk semua host" />
-      <button type="button" className="btn ghost" onClick={() => apply(false)}>Terapkan ke semua</button>
-      <button type="button" className="btn ghost" onClick={() => apply(true)}>Isi yang kosong saja</button>
+      {(['full_time', 'part_time'] as WT[]).map((wt) => (
+        <div key={wt} className="row" style={{ gap: 8, flexWrap: 'wrap', width: '100%' }}>
+          <b style={{ minWidth: 120 }}>{LABEL[wt]} <span className="small muted">({counts[wt]} host)</span></b>
+          {(['tiktok', 'shopee'] as const).map((pl) => (
+            <input key={pl} data-fill={`${wt}:${pl}`}
+              placeholder={`Target ${pl === 'tiktok' ? 'TikTok' : 'Shopee'} per host`} inputMode="numeric" aria-label={`Target ${pl} per host ${LABEL[wt]}`} />
+          ))}
+          <button type="button" className="btn ghost" disabled={!counts[wt]} onClick={() => apply(wt)}>Terapkan ke host {LABEL[wt]}</button>
+        </div>
+      ))}
+      <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={onlyEmpty} onChange={(e) => setOnlyEmpty(e.target.checked)} /> Hanya isi host yang targetnya masih kosong</label>
       {msg ? <span className="small muted">{msg}</span> : null}
     </div>
   );

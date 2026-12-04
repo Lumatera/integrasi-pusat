@@ -35,6 +35,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
     const allHosts = ((ov ?? []) as HostOv[]);
     const liveHosts = allHosts.filter((h) => !h.removed_at);
     const removed = allHosts.filter((h) => h.removed_at);
+    const wtOf = (code: string) => allHosts.find((h) => h.code === code)?.work_type ?? '';
     const groups: [string, HostOv[]][] = [
       ['Full-Time', liveHosts.filter((h) => h.work_type === 'full_time')],
       ['Part-Time', liveHosts.filter((h) => h.work_type === 'part_time')],
@@ -228,7 +229,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
 
         <section className="panel stack">
           <h2>Target {monthLabel(month)}</h2>
-          <p className="small muted">Target divisi wajib diisi untuk komisi. Target per host boleh kosong: sisanya dibagi otomatis menurut rata-rata porsi omzet organik 3 bulan sebelumnya. Pakai &quot;Isi semua host&quot; untuk mengisi target yang sama ke semua host sekaligus.</p>
+          <p className="small muted">Target divisi wajib diisi untuk komisi. Target per host boleh kosong: sisanya dibagi otomatis menurut rata-rata porsi omzet organik 3 bulan sebelumnya. Pakai isian Full-Time / Part-Time untuk mengisi target yang sama ke semua host dengan tipe kerja itu sekaligus.</p>
           <ActionForm action={saveTargetsAction} submit="Simpan target">
             <input type="hidden" name="month" value={month} />
             <fieldset disabled={disabled} className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
@@ -237,14 +238,22 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
                 <input name="t::tiktok" defaultValue={fmtNum(tgt('', 'tiktok'))} placeholder="Target TikTok (Rp)" inputMode="numeric" />
                 <input name="t::shopee" defaultValue={fmtNum(tgt('', 'shopee'))} placeholder="Target Shopee (Rp)" inputMode="numeric" />
               </div>
-              <TargetFill />
-              {active.map((h) => (
-                <div key={h.code} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                  <span style={{ minWidth: 120 }}>{h.code}</span>
-                  <input name={`t:${h.code}:tiktok`} defaultValue={fmtNum(tgt(h.code, 'tiktok'))} placeholder="TikTok (otomatis)" inputMode="numeric" />
-                  <input name={`t:${h.code}:shopee`} defaultValue={fmtNum(tgt(h.code, 'shopee'))} placeholder="Shopee (otomatis)" inputMode="numeric" />
-                </div>
-              ))}
+              <TargetFill counts={{ full_time: active.filter((h) => wtOf(h.code) === 'full_time').length, part_time: active.filter((h) => wtOf(h.code) === 'part_time').length }} />
+              {([['full_time', 'Full-Time'], ['part_time', 'Part-Time'], ['', 'Tipe kerja belum diatur']] as const).map(([wt, label]) => {
+                const list = active.filter((h) => wtOf(h.code) === wt);
+                return list.length ? (
+                  <div key={label} className="stack" style={{ gap: 6 }}>
+                    <span className="small muted" style={{ fontWeight: 650 }}>{label}</span>
+                    {list.map((h) => (
+                      <div key={h.code} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                        <span style={{ minWidth: 120 }}>{h.code}</span>
+                        <input name={`t:${h.code}:tiktok`} data-wt={wt || undefined} defaultValue={fmtNum(tgt(h.code, 'tiktok'))} placeholder="TikTok (otomatis)" inputMode="numeric" />
+                        <input name={`t:${h.code}:shopee`} data-wt={wt || undefined} defaultValue={fmtNum(tgt(h.code, 'shopee'))} placeholder="Shopee (otomatis)" inputMode="numeric" />
+                      </div>
+                    ))}
+                  </div>
+                ) : null;
+              })}
             </fieldset>
           </ActionForm>
         </section>
