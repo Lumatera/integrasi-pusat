@@ -5,7 +5,7 @@ import {
 } from 'recharts';
 import { int, pct, rp } from '@/lib/format';
 
-export interface Series { key: string; label: string; color: string }
+export interface Series { key: string; label: string; color: string; dash?: string }
 type VF = 'rp' | 'int' | 'pct';
 
 const COLORS = {
@@ -23,7 +23,7 @@ const fmtX = (v: unknown) => {
 function Legend({ series }: { series: Series[] }) {
   return (
     <div className="legend">
-      {series.map((s) => <span key={s.key}><i style={{ background: s.color }} />{s.label}</span>)}
+      {series.map((s) => <span key={s.key}><i style={s.dash ? { background: `repeating-linear-gradient(90deg, ${s.color} 0 4px, transparent 4px 7px)` } : { background: s.color }} />{s.label}</span>)}
     </div>
   );
 }
@@ -38,7 +38,7 @@ function Tip({ active, label, payload, series, format, hint }: TipProps & { seri
   return (
     <div className="chart-tip">
       <b>{fmtX(label)}</b>
-      {payload.map((p) => {
+      {payload.filter((p) => p.value != null).map((p) => {
         const s = series.find((x) => x.key === p.dataKey);
         return <span key={String(p.dataKey)}><i style={{ background: s?.color }} />{s?.label ?? String(p.dataKey)}: {fmtV(Number(p.value), format, false)}</span>;
       })}
@@ -81,7 +81,7 @@ export function TrendChart({ data, series, x = 'date', kind = 'line', format = '
           ) : (
             <LineChart {...common}>
               {axes}
-              {series.map((s) => <Line key={s.key} dataKey={s.key} stroke={s.color} strokeWidth={2} dot={false} type="monotone" />)}
+              {series.map((s) => <Line key={s.key} dataKey={s.key} stroke={s.color} strokeWidth={2} strokeDasharray={s.dash} dot={false} type="monotone" />)}
             </LineChart>
           )}
         </ResponsiveContainer>

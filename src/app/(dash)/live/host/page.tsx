@@ -6,7 +6,7 @@ import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { rpc } from '@/lib/db';
 import { parseFilters, todayWib } from '@/lib/filters';
-import { int, rp, safeDiv } from '@/lib/format';
+import { int, pct, rp, safeDiv } from '@/lib/format';
 import { hostTargets } from '@/lib/live-commission';
 import { loadLiveMonth, monthLabel, monthOf, monthsInRange } from '../_lib/data';
 
@@ -26,6 +26,17 @@ export default async function LiveHostPage({ searchParams }: PageProps<'/live/ho
     ]);
   } catch (e) { return <><PageHead title="Performa Host" f={f} /><ErrorPanel error={e} /></>; }
 
+  // Forecast bulan target (bulan tanggal akhir filter): omzet harian dari tanggal 1 sampai hari ini / akhir bulan
+  const fMonth = f.to.slice(0, 7);
+  const fDays = new Date(Number(fMonth.slice(0, 4)), Number(fMonth.slice(5, 7)), 0).getDate();
+  const fEnd = `${fMonth}-${String(fDays).padStart(2, '0')}`;
+  const todayF = todayWib();
+  const fUntil = todayF < fEnd ? todayF : fEnd;
+  let fDaily: Record<string, unknown>[] = [];
+  if (fUntil >= `${fMonth}-01`) {
+    fDaily = f.from === `${fMonth}-01` && f.to === fUntil ? d.daily
+      : (await rpc<RangeData>('dash_live_hosts_range', { p_from: `${fMonth}-01`, p_to: fUntil }).catch(() => ({ daily: [] as Record<string, unknown>[] }) as unknown as RangeData)).daily;
+  }
   const cur = d.hosts.filter((h) => h.per === 'cur'); const prev = d.hosts.filter((h) => h.per === 'prev');
   // Target = target bulanan penuh (tidak diprorata) dari bulan tanggal akhir filter: "Hari ini" → bulan berjalan,
   // filter di bulan tertentu → target bulan itu.
@@ -52,10 +63,23 @@ export default async function LiveHostPage({ searchParams }: PageProps<'/live/ho
   const lintasBulan = months.length > 1;
   const ttTotal = cur.reduce((s, r) => s + n(r.tt_omzet), 0); const spTotal = cur.reduce((s, r) => s + n(r.sp_omzet), 0);
   const total = ttTotal + spTotal + n(d.unmapped.gmv);
-  const today = todayWib();
-  const monthToDate = f.from === `${today.slice(0, 7)}-01` && f.to === today;
-  const daysInMonth = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0).getDate();
-  const projection = monthToDate ? (total / Number(today.slice(8, 10))) * daysInMonth : null;
+  // Forecast = rata-rata omzet harian bulan berjalan × jumlah hari dalam bulan. Bulan yang sudah lewat = omzet akhir aktual.
+  const byDate = new Map(fDaily.map((r) => [String(r.date).slice(0, 10), n(r.tiktok) + n(r.shopee)]));
+  const elapsed = fUntil >= `${fMonth}-01` ? Number(fUntil.slice(8, 10)) : 0;
+  const monthDone = elapsed === fDays && todayF > fEnd;
+  let cum = 0; const mtd = [...Array(elapsed)].reduce((s, _, i) => s + (byDate.get(`${fMonth}-${String(i + 1).padStart(2, '0')}`) ?? 0), 0);
+  const perDay = elapsed ? mtd / elapsed : 0;
+  const projection = elapsed ? (monthDone ? mtd : perDay * fDays) : null;
+  const forecast = [...Array(fDays)].map((_, i) => {
+    const day = i + 1; const date = `${fMonth}-${String(day).padStart(2, '0')}`;
+    if (day <= elapsed) cum += byDate.get(date) ?? 0;
+    return {
+      date,
+      aktual: day <= elapsed ? cum : null,
+      forecast: !monthDone && elapsed && day >= elapsed ? mtd + perDay * (day - elapsed) : null,
+      target: hasDiv ? (tDiv * day) / fDays : null,
+    };
+  });
   const table = cur.map((r) => {
     const p = prev.find((x) => x.host_code === r.host_code);
     const omzet = n(r.tt_omzet) + n(r.sp_omzet); const po = p ? n(p.tt_omzet) + n(p.sp_omzet) : null;
@@ -86,9 +110,30 @@ export default async function LiveHostPage({ searchParams }: PageProps<'/live/ho
         <Kpi label="Target TikTok" cur={hasTT ? tTT : null} f="rp" note={hasTT ? `capaian ${Math.round((safeDiv(ttTotal, tTT) ?? 0) * 1000) / 10}%`.replace('.', ',') : 'belum diisi'} />
         <Kpi label="Omzet Shopee" cur={spTotal} f="rp" note={`porsi omzet ${Math.round((safeDiv(spTotal, ttTotal + spTotal) ?? 0) * 100)}%`} />
         <Kpi label="Target Shopee" cur={hasSP ? tSP : null} f="rp" note={hasSP ? `capaian ${Math.round((safeDiv(spTotal, tSP) ?? 0) * 1000) / 10}%`.replace('.', ',') : 'belum diisi'} />
-        {projection != null ? <Kpi label="Proyeksi akhir bulan" cur={projection} f="rp" note={`${today.slice(8, 10)} dari ${daysInMonth} hari`} /> : null}
       </section>
       {below.length ? <div className="notice" role="status">Host di bawah 50% dari target yang semestinya sudah tercapai sampai {f.to.slice(8, 10)}/{f.to.slice(5, 7)}: {below.map((r) => `${r.host} (${Math.round((r.laju ?? 0) * 100)}%)`).join(', ')}.</div> : null}
+      <section className="panel stack">
+        <div className="panel-head">
+          <h2>Forecast</h2>
+          <p>{monthLabel(fMonth)} · {monthDone ? 'bulan selesai, angka aktual' : `${elapsed} dari ${fDays} hari, rata-rata harian × ${fDays} hari`}</p>
+        </div>
+        {projection != null ? (
+          <div className="forecast-stats">
+            <div><span>{monthDone ? 'Omzet akhir bulan' : 'Proyeksi akhir bulan'}</span><b>{rp(projection, true)}</b></div>
+            <div><span>Omzet sampai {fUntil.slice(8, 10)}/{fUntil.slice(5, 7)}</span><b>{rp(mtd, true)}</b></div>
+            <div><span>Target {monthLabel(fMonth)}</span><b>{hasDiv ? rp(tDiv, true) : '–'}</b></div>
+            <div><span>Perkiraan capaian</span><b className={hasDiv ? ((safeDiv(projection, tDiv) ?? 0) >= 1 ? 'pos' : 'neg') : ''}>{hasDiv ? pct(safeDiv(projection, tDiv) ?? 0) : '–'}</b></div>
+            {hasDiv && !monthDone ? <div><span>Butuh per hari</span><b>{fDays - elapsed > 0 ? rp(Math.max(0, tDiv - mtd) / (fDays - elapsed), true) : '–'}</b></div> : null}
+          </div>
+        ) : null}
+        {projection != null ? (
+          <TrendChart data={forecast} kind="line" height={280} series={[
+            { key: 'aktual', label: 'Omzet aktual (kumulatif)', color: 'var(--accent)' },
+            ...(monthDone ? [] : [{ key: 'forecast', label: 'Forecast', color: 'var(--accent)', dash: '6 4' }]),
+            ...(hasDiv ? [{ key: 'target', label: 'Laju target', color: 'var(--muted)', dash: '2 4' }] : []),
+          ]} />
+        ) : <div className="empty">Bulan ini belum berjalan.</div>}
+      </section>
       <div className="grid grid-2">
         <section className="panel">
           <div className="panel-head"><h2>Tren omzet 4 bulan</h2><p>Sampai {monthLabel(monthOf(f.to))}, host terpetakan</p></div>
