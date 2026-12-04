@@ -22,10 +22,12 @@ export const getMe = cache(async (): Promise<Me | null> => {
   const { data } = await db().rpc('app_context', { p_token_hash: hash });
   if (!data?.user) return null;
   const u = data.user;
-  const full = u.role === 'developer' || u.role === 'superadmin';
+  // Akun host (portal Saya): tanpa akses penuh dan tanpa modul divisi, di semua lapisan
+  const isHost = !!u.host_code;
+  const full = !isHost && (u.role === 'developer' || u.role === 'superadmin');
   return {
     id: u.id, username: u.username, role: u.role, division: u.division, divisionRole: u.division_role, full,
-    modules: new Set(full ? [] : (data.modules as string[])), shops: data.shops ?? [],
+    modules: new Set(full || isHost ? [] : (data.modules as string[])), shops: isHost ? [] : data.shops ?? [],
     hostCode: u.host_code ?? null, unread: Number(data.unread ?? 0),
   };
 });

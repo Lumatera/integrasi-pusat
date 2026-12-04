@@ -178,11 +178,12 @@ async function adminFromReq(req: Request): Promise<AdminMe | null> {
     .eq('token_hash', await sha256Hex(token))
     .maybeSingle();
   if (!data || new Date(data.expires_at).getTime() < Date.now()) return null;
-  const { data: u } = await db.from('admin_users').select('id, role, division, division_role').eq('id', data.admin_id).maybeSingle();
+  const { data: u } = await db.from('admin_users').select('id, role, division, division_role, host_code').eq('id', data.admin_id).maybeSingle();
   if (!u) return null;
-  const full = u.role === 'developer' || u.role === 'superadmin';
+  // Akun host (portal Saya) tidak pernah mendapat akses modul atau akses penuh, apa pun divisinya
+  const full = !u.host_code && (u.role === 'developer' || u.role === 'superadmin');
   let modules: string[] = [];
-  if (!full && u.division) {
+  if (!full && !u.host_code && u.division) {
     const { data: dm } = await db.from('division_modules').select('module').eq('division', u.division);
     modules = (dm ?? []).map((r: any) => String(r.module));
   }
