@@ -28,7 +28,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const me = await getMe();
   if (!me) redirect('/login');
   // Jumlah notifikasi belum dibaca ditampilkan di menu Notifikasi portal host
-  const groups = visibleTree(me).map((g) => ({ ...g, subs: g.subs.map((s) => (s.href === '/saya/notifikasi' && me.unread ? { ...s, label: `${s.label} (${me.unread})` } : s)) }));
+  const groups = visibleTree(me).map((g) => ({ ...g, subs: g.subs.map((s) => ((s.href === '/saya/notifikasi' || s.href === '/live/pengajuan') && me.unread ? { ...s, label: `${s.label} (${me.unread})` } : s)) }));
   const shops = shopOptions(me.shops);
   return (
     <div className="shell">
