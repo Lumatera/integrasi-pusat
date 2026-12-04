@@ -1,6 +1,8 @@
 import { canEditModule, requirePage } from '@/lib/access';
 import { ActionForm } from '@/components/action-form';
 import { TargetFill } from './target-fill';
+import { MonthYearPicker } from './month-year';
+import { hostTargets } from '@/lib/live-commission';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { dateTime, int, rp } from '@/lib/format';
@@ -21,7 +23,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
   // Bulan yang diatur dipilih sendiri di halaman ini (default bulan berjalan), tidak mengikuti filter tanggal
   const month = typeof sp.bulan === 'string' && /^\d{4}-\d{2}$/.test(sp.bulan) ? sp.bulan : todayWib().slice(0, 7);
   const shiftM = (k: number) => { const [yy, mm] = month.split('-').map(Number); return new Date(Date.UTC(yy, mm - 1 + k, 1)).toISOString().slice(0, 7); };
-  const monthHref = (m: string) => `/live/pengaturan?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([k, v]) => typeof v === 'string' && k !== 'bulan')) as Record<string, string>, bulan: m })}`;
+  const monthHref = (m: string) => `/live/pengaturan?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([k, v]) => typeof v === 'string' && k !== 'bulan' && k !== 'edit')) as Record<string, string>, bulan: m })}`;
   const onlyUnmapped = sp.sesi !== 'semua';
   try {
     const d = await loadLiveMonth(month);
@@ -50,6 +52,9 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
     const tgt = (h: string, pf: string) => d.targets.find((t) => t.host_code === h && t.platform === pf)?.target;
     const att = (h: string) => d.attendance.find((a) => a.host_code === h);
     const disabled = !canEdit;
+    const editTarget = canEdit && sp.edit === 'target';
+    const baseQuery = new URLSearchParams(Object.fromEntries(Object.entries(sp).filter(([k, v]) => typeof v === 'string' && k !== 'edit')) as Record<string, string>).toString();
+    const tgView = hostTargets(active.map((h) => h.code), d.targets, d.history.slice(1));
     return (
       <>
         <PageHead title="Pengaturan Live" desc="Kebutuhan Live yang tidak tersedia dari API: host, mapping host ke sesi, target, kehadiran, biaya iklan live, dan parameter komisi." bare />
@@ -239,7 +244,47 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
         </section>
 
         <section className="panel stack">
-          <h2>Target {monthLabel(month)}</h2>
+          <div className="panel-head" id="target">
+            <h2>Target {monthLabel(month)}</h2>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <MonthYearPicker month={month} baseQuery={baseQuery} anchor="target" />
+              {canEdit ? (editTarget
+                ? <Link className="btn ghost" href={`${monthHref(month)}#target`}>Batal</Link>
+                : <Link className="btn" href={`${monthHref(month)}&edit=target#target`}>Edit target</Link>) : null}
+            </div>
+          </div>
+          {!editTarget ? (
+            <div className="stack" style={{ gap: 8 }}>
+              <div className="table-wrap">
+                <table className="t">
+                  <thead><tr><th>Host</th><th className="num">TikTok</th><th className="num">Shopee</th><th className="num">Total</th><th>Sumber</th></tr></thead>
+                  <tbody>
+                    <tr><td><b>Divisi</b></td><td className="num">{tgt('', 'tiktok') != null ? rp(tgt('', 'tiktok')) : '–'}</td><td className="num">{tgt('', 'shopee') != null ? rp(tgt('', 'shopee')) : '–'}</td>
+                      <td className="num"><b>{tgView.division != null ? rp(tgView.division) : '–'}</b></td><td className="small">{tgView.division != null ? 'manual' : 'belum diisi'}</td></tr>
+                    {([['full_time', 'Full-Time'], ['part_time', 'Part-Time'], ['', 'Tipe kerja belum diatur']] as const).flatMap(([wt, label]) => {
+                      const list = active.filter((h) => wtOf(h.code) === wt);
+                      return list.length ? [
+                        <tr key={`g-${label}`}><td colSpan={5} className="small muted" style={{ fontWeight: 650 }}>{label}</td></tr>,
+                        ...list.map((h) => {
+                          const t = tgView.perHost[h.code];
+                          const src = t ? [t.srcTT, t.srcSP].includes('manual') ? (t.srcTT === t.srcSP ? 'manual' : 'campuran') : t.srcTT === 'histori' || t.srcSP === 'histori' ? 'otomatis' : 'belum' : 'belum';
+                          return (
+                            <tr key={h.code}>
+                              <td>{h.code}</td>
+                              <td className="num">{t?.tiktok != null ? rp(t.tiktok) : '–'}</td><td className="num">{t?.shopee != null ? rp(t.shopee) : '–'}</td>
+                              <td className="num">{t?.total != null ? rp(t.total) : '–'}</td>
+                              <td className="small">{src === 'otomatis' ? 'otomatis (dibagi dari divisi)' : src}</td>
+                            </tr>
+                          );
+                        }),
+                      ] : [];
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <p className="small muted">Target per host yang kosong dibagi otomatis dari target divisi menurut rata-rata porsi omzet organik 3 bulan sebelumnya. Klik <b>Edit target</b> untuk mengubah.</p>
+            </div>
+          ) : (<>
           <p className="small muted">Target divisi wajib diisi untuk komisi. Target per host boleh kosong: sisanya dibagi otomatis menurut rata-rata porsi omzet organik 3 bulan sebelumnya. Pakai isian Full-Time / Part-Time untuk mengisi target yang sama ke semua host dengan tipe kerja itu sekaligus.</p>
           <ActionForm action={saveTargetsAction} submit="Simpan target">
             <input type="hidden" name="month" value={month} />
@@ -267,6 +312,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
               })}
             </fieldset>
           </ActionForm>
+          </>)}
         </section>
 
         <section className="panel stack">
