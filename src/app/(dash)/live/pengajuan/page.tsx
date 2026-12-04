@@ -5,7 +5,9 @@ import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { dateTime } from '@/lib/format';
 import { todayWib } from '@/lib/filters';
-import { decideLeaveAction, revokeLeaveAction } from './actions';
+import { cancelShiftRequestByLeaderAction, decideLeaveAction, decideShiftAction, publishOpenShiftAction, revokeLeaveAction } from './actions';
+import { REQ_STATUS, REQ_TYPE, requestProblems, shiftLabel, type ShiftReq } from '@/lib/live-swap';
+import { windowOf } from '@/lib/live-time';
 
 const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 const tgl = (d: string) => `${HARI[new Date(`${d}T00:00:00Z`).getUTCDay()]} ${d.slice(8)}/${d.slice(5, 7)}`;
@@ -34,9 +36,32 @@ export default async function PengajuanHostPage() {
     const { data: notes } = await sb.from('app_notifications').select('id').eq('audience', 'live_leader').gte('created_at', new Date(Date.now() - 60 * 86400e3).toISOString());
     if (notes?.length) await sb.from('app_notification_reads').upsert(notes.map((n) => ({ notification_id: n.id, admin_id: me.id })), { onConflict: 'notification_id,admin_id', ignoreDuplicates: true });
     const today = todayWib();
+    // Tukar shift & open shift
+    const until = new Date(Date.parse(`${today}T00:00:00Z`) + 14 * 86400e3).toISOString().slice(0, 10);
+    const [{ data: sreqs }, { data: next14 }] = await Promise.all([
+      sb.from('live_shift_requests').select('*').order('created_at', { ascending: false }).limit(80),
+      sb.from('live_schedule').select('date, slot_no').gte('date', today).lte('date', until),
+    ]);
+    const shiftReqs = (sreqs ?? []) as ShiftReq[];
+    const win = (date: string, slot: number) => { const sl = slotMap.get(slot); return sl ? windowOf(date, sl) : null; };
+    const claimed = shiftReqs.filter((r) => r.status === 'claimed');
+    const claimedProblems = await Promise.all(claimed.map((r) => requestProblems(r, r.claimed_by)));
+    const openReqs = shiftReqs.filter((r) => r.status === 'open');
+    const shiftHistory = shiftReqs.filter((r) => !['open', 'claimed'].includes(r.status)).slice(0, 25);
+    const filled = new Set((next14 ?? []).map((r) => `${r.date}|${r.slot_no}`));
+    const offered = new Set(openReqs.map((r) => `${r.date}|${r.slot_no}`));
+    const emptySlots: { key: string; label: string }[] = [];
+    for (let t = Date.parse(`${today}T00:00:00Z`); t <= Date.parse(`${until}T00:00:00Z`); t += 86400e3) {
+      const d = new Date(t).toISOString().slice(0, 10);
+      for (const sl of [...slotMap.values()].sort((a, b) => a.start_time.localeCompare(b.start_time))) {
+        const w = windowOf(d, sl); const key = `${d}|${sl.slot_no}`;
+        if (w.start.getTime() > Date.now() && !filled.has(key) && !offered.has(key)) emptySlots.push({ key, label: shiftLabel(w) });
+      }
+    }
+    const who = (r: ShiftReq) => r.type === 'open' ? `slot kosong → ${r.claimed_by ?? '?'}` : r.type === 'swap' ? `${r.from_host} ⇄ ${r.claimed_by ?? r.target_host}` : `${r.from_host} → ${r.claimed_by ?? (r.target_host ?? 'semua host')}`;
     return (
       <>
-        <PageHead title="Pengajuan Host" desc="Pengajuan libur, cuti, izin, dan sakit dari portal host. Setelah disetujui, tanggalnya masuk ke daftar libur: pengecekan jadwal di Kalender menandai shift yang bentrok, dan rekap kehadiran ikut menghitungnya." bare />
+        <PageHead title="Pengajuan Host" desc="Pengajuan libur, cuti, izin, sakit, dan tukar shift dari portal host. Setelah disetujui, tanggalnya masuk ke daftar libur: pengecekan jadwal di Kalender menandai shift yang bentrok, dan rekap kehadiran ikut menghitungnya." bare />
         <section className="panel stack">
           <h2>Menunggu keputusan ({pend.length})</h2>
           {pend.length === 0 ? <p className="small muted">Tidak ada pengajuan yang menunggu.</p> : null}
@@ -67,6 +92,64 @@ export default async function PengajuanHostPage() {
           })}
           {pend.some((r) => affected(r).length) ? <p className="small"><Link href="/live/kalender?bagian=jadwal&tab=usulan#kelola">Setelah menyetujui, cari pengganti di Kalender → Jadwal host → Usulan Perbaikan</Link></p> : null}
         </section>
+        <section className="panel stack" id="tukar">
+          <h2>Tukar shift & open shift: menunggu persetujuan ({claimed.length})</h2>
+          {claimed.length === 0 ? <p className="small muted">Tidak ada yang menunggu persetujuan.</p> : null}
+          {claimed.map((r, i) => (
+            <div key={r.id} className="cal-item" style={{ gap: 6 }}>
+              <b>{REQ_TYPE[r.type]} · {shiftLabel(win(r.date, r.slot_no))} · {who(r)}</b>
+              {r.type === 'swap' && r.swap_date ? <span className="small">Ditukar dengan {shiftLabel(win(r.swap_date, r.swap_slot!))} milik {r.claimed_by}.</span> : null}
+              {r.note ? <span className="small">Catatan: {r.note}</span> : null}
+              {claimedProblems[i]?.length ? <span className="small neg">Peringatan: {claimedProblems[i].join('; ')}.</span> : <span className="small">Tidak ada bentrok jadwal.</span>}
+              {canEdit ? (
+                <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                  <ActionForm action={decideShiftAction} submit="Setujui & ubah jadwal" inline>
+                    <input type="hidden" name="id" value={r.id} /><input type="hidden" name="decision" value="approve" />
+                    <input name="note" placeholder="Catatan (opsional)" />
+                  </ActionForm>
+                  <ActionForm action={decideShiftAction} submit="Tolak" inline danger>
+                    <input type="hidden" name="id" value={r.id} /><input type="hidden" name="decision" value="reject" />
+                    <input name="note" placeholder="Alasan penolakan" required />
+                  </ActionForm>
+                </div>
+              ) : null}
+            </div>
+          ))}
+          <h3>Belum diambil ({openReqs.length})</h3>
+          {openReqs.length === 0 ? <p className="small muted">Tidak ada tawaran aktif.</p> : (
+            <ul className="portal-list notif">
+              {openReqs.map((r) => (
+                <li key={r.id}>
+                  <span className="small"><b>{REQ_TYPE[r.type]}</b> · {shiftLabel(win(r.date, r.slot_no))} · {who(r)}{r.note ? ` · ${r.note}` : ''}</span>
+                  {canEdit ? <ActionForm action={cancelShiftRequestByLeaderAction} submit="Batalkan" inline danger><input type="hidden" name="id" value={r.id} /></ActionForm> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+          {canEdit ? (
+            <>
+              <h3>Tawarkan slot kosong (open shift)</h3>
+              {emptySlots.length ? (
+                <ActionForm action={publishOpenShiftAction} submit="Tawarkan ke semua host" inline>
+                  <select name="shift" aria-label="Slot kosong" required defaultValue=""><option value="" disabled>Pilih slot kosong 14 hari ke depan</option>{emptySlots.map((e) => <option key={e.key} value={e.key}>{e.label}</option>)}</select>
+                  <input name="note" placeholder="Catatan (opsional)" />
+                </ActionForm>
+              ) : <p className="small muted">Tidak ada slot kosong dalam 14 hari ke depan.</p>}
+            </>
+          ) : null}
+          <h3>Riwayat tukar shift</h3>
+          {shiftHistory.length === 0 ? <p className="small muted">Belum ada.</p> : (
+            <ul className="portal-list notif">
+              {shiftHistory.map((r) => (
+                <li key={r.id}>
+                  <span className="small"><b>{REQ_TYPE[r.type]}</b> · {shiftLabel(win(r.date, r.slot_no))} · {who(r)}{r.leader_note ? ` · ${r.leader_note}` : ''}{r.decided_by ? ` · oleh ${r.decided_by}` : ''}</span>
+                  <span className={`tag ${REQ_STATUS[r.status][1]}`}>{REQ_STATUS[r.status][0]}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         <section className="panel stack">
           <h2>Riwayat keputusan</h2>
           <div className="table-wrap">
