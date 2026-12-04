@@ -131,14 +131,14 @@ export async function JadwalView({ me, sp }: { me: Me; sp: SP }) {
     body = (
       <section className="panel stack">
         <DataTable search={false} rows={rows.map((r) => ({ ...r, host: hlabel(r.host) }))} initialSort={{ key: 'total' }} cols={[
-          { key: 'host', label: 'Host' }, { key: 'zoom_name', label: 'Nama di Zoom Shift' }, { key: 'employment', label: 'Status' }, { key: 'target', label: 'Target sesi', fmt: 'int' },
+          { key: 'host', label: 'Host' }, { key: 'zoom_name', label: 'Nama di Zoom Shift' }, { key: 'target', label: 'Target sesi', fmt: 'int' },
           { key: 'tiktok', label: 'Sesi TikTok', fmt: 'int' }, { key: 'shopee', label: 'Sesi Shopee', fmt: 'int' }, { key: 'total', label: 'Total', fmt: 'int' }, { key: 'selisih', label: 'Selisih', fmt: 'int' },
           { key: 'jam', label: 'Jam live', fmt: 'int' }, { key: 'libur', label: 'Hari libur/cuti', fmt: 'int' }, { key: 'malam', label: 'Sesi malam (22–07)', fmt: 'int' },
           { key: 'pct_malam', label: '% malam', fmt: 'pct' }, { key: 'weekend', label: 'Sesi Sab/Min', fmt: 'int' },
         ]} />
         {canEdit ? (
           <details>
-            <summary>Ubah nama Zoom Shift, status, dan target sesi {monthLabel(month)}</summary>
+            <summary>Ubah nama Zoom Shift dan target sesi {monthLabel(month)}</summary>
             <div className="stack" style={{ gap: 6, marginTop: 8 }}>
               <ActionForm action={copyPrevMonthAction} submit="Salin target sesi bulan lalu" inline><input type="hidden" name="month" value={month} /></ActionForm>
               {d.hosts.filter((h) => h.active).map((h) => (
@@ -146,7 +146,6 @@ export async function JadwalView({ me, sp }: { me: Me; sp: SP }) {
                   <input type="hidden" name="month" value={month} /><input type="hidden" name="host" value={h.code} />
                   <span style={{ minWidth: 100 }}>{hlabel(h.code)}</span>
                   <input name="zoom_name" defaultValue={h.zoom_name ?? ''} placeholder="Nama di Zoom Shift" />
-                  <select name="employment" defaultValue={h.employment ?? ''} aria-label="Status"><option value="">–</option><option>PKWTT</option><option>PKWT</option><option>PART TIME</option></select>
                   <input name="target" defaultValue={h.target ?? ''} placeholder="Target sesi" inputMode="numeric" style={{ width: 110 }} />
                 </ActionForm>
               ))}

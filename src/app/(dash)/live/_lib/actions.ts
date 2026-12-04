@@ -43,12 +43,11 @@ export async function updateHostAction(_: LState | undefined, f: FormData): Prom
   const g = await editGuard('live'); if ('error' in g) return { error: g.error };
   const code = str(f, 'code');
   if (!CODE.test(code)) return { error: 'Host tidak valid.' };
-  const wt = str(f, 'work_type'); const emp = str(f, 'employment');
+  const wt = str(f, 'work_type');
   if (wt && !['full_time', 'part_time'].includes(wt)) return { error: 'Tipe kerja tidak valid.' };
-  if (emp && !['PKWTT', 'PKWT', 'PART TIME'].includes(emp)) return { error: 'Status kontrak tidak valid.' };
   const { error } = await db().from('live_hosts').update({
     name: str(f, 'name') || null, active: f.get('active') === 'on', work_type: wt || null,
-    ...(f.has('employment') ? { employment: emp || null } : {}), updated_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
   }).eq('code', code).is('removed_at', null);
   if (error) return { error: 'Gagal menyimpan host.' };
   await log('live_host_update', { code, by: g.me.username });

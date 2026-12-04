@@ -79,7 +79,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
               <input name="name" placeholder="Nama lengkap (opsional)" />
             </ActionForm>
           ) : null}
-          <p className="small muted">Atur tipe kerja dan status kontrak tiap host. <b>Hapus host</b> untuk host yang sudah resign: host hilang dari pengaturan, jadwal, dan pilihan host; akun portalnya dihapus dan shift setelah hari ini dikosongkan. Histori sesi, performa, dan komisinya tetap tersimpan. Hapus permanen hanya tersedia untuk host tanpa histori sama sekali.</p>
+          <p className="small muted">Atur tipe kerja (Full-Time / Part-Time) tiap host. <b>Hapus host</b> untuk host yang sudah resign: host hilang dari pengaturan, jadwal, dan pilihan host; akun portalnya dihapus dan shift setelah hari ini dikosongkan. Histori sesi, performa, dan komisinya tetap tersimpan. Hapus permanen hanya tersedia untuk host tanpa histori sama sekali.</p>
           {groups.map(([label, list]) => list.length ? (
             <div key={label} className="stack" style={{ gap: 6 }}>
               <h3>{label} ({list.length})</h3>
@@ -98,10 +98,9 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
                                 <input type="hidden" name="code" value={h.code} />
                                 <input name="name" defaultValue={h.name ?? ''} placeholder="Nama lengkap" />
                                 <select name="work_type" defaultValue={h.work_type ?? ''} aria-label="Tipe kerja"><option value="">Tipe kerja…</option><option value="full_time">Full-Time</option><option value="part_time">Part-Time</option></select>
-                                <select name="employment" defaultValue={h.employment ?? ''} aria-label="Kontrak"><option value="">Kontrak…</option><option>PKWTT</option><option>PKWT</option><option>PART TIME</option></select>
                                 <label className="row small" style={{ gap: 4 }}><input type="checkbox" name="active" defaultChecked={h.active} /> Aktif</label>
                               </ActionForm>
-                            ) : <span className="small">{h.name ?? '–'} · {h.work_type === 'full_time' ? 'Full-Time' : h.work_type === 'part_time' ? 'Part-Time' : 'tipe belum diatur'} · {h.employment ?? '–'}{h.active ? '' : ' · nonaktif'}</span>}
+                            ) : <span className="small">{h.name ?? '–'} · {h.work_type === 'full_time' ? 'Full-Time' : h.work_type === 'part_time' ? 'Part-Time' : 'tipe belum diatur'}{h.active ? '' : ' · nonaktif'}</span>}
                           </td>
                           <td className="num">{h.sesi}</td>
                           <td className="num">{h.jadwal_depan}</td>

@@ -70,7 +70,7 @@ export async function saveHostScheduleAction(_: JState | undefined, f: FormData)
   if (!/^\d{4}-\d{2}$/.test(month) || !CODE.test(host)) return { error: 'Data tidak valid.' };
   const target = str(f, 'target');
   if (target && !/^\d{1,3}$/.test(target)) return { error: 'Target sesi harus angka.' };
-  const { error: e1 } = await db().from('live_hosts').update({ zoom_name: str(f, 'zoom_name') || null, employment: str(f, 'employment') || null, updated_at: new Date().toISOString() }).eq('code', host);
+  const { error: e1 } = await db().from('live_hosts').update({ zoom_name: str(f, 'zoom_name') || null, updated_at: new Date().toISOString() }).eq('code', host);
   const { error: e2 } = target
     ? await db().from('live_schedule_targets').upsert({ month: `${month}-01`, host_code: host, target_sessions: Number(target), updated_by: g.me.username, updated_at: new Date().toISOString() })
     : await db().from('live_schedule_targets').delete().eq('month', `${month}-01`).eq('host_code', host);
