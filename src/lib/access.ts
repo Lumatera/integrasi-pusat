@@ -10,6 +10,7 @@ export interface Me {
   id: string; username: string; role: 'developer' | 'superadmin' | 'member';
   division: string | null; divisionRole: 'leader' | 'staff' | null; full: boolean; modules: Set<string>;
   shops: { id: string; label: string; shop_id: string | null }[];
+  hostCode: string | null; unread: number;
 }
 
 // Sesi + akun + modul divisi + daftar toko dalam SATU panggilan database, dibaca sekali per request.
@@ -25,10 +26,14 @@ export const getMe = cache(async (): Promise<Me | null> => {
   return {
     id: u.id, username: u.username, role: u.role, division: u.division, divisionRole: u.division_role, full,
     modules: new Set(full ? [] : (data.modules as string[])), shops: data.shops ?? [],
+    hostCode: u.host_code ?? null, unread: Number(data.unread ?? 0),
   };
 });
 
 export function canViewSub(me: Me, mod: Module, sub: SubModule): boolean {
+  // Akun host hanya membuka portal "Saya"; akun lain tidak melihat portal di menu
+  if (me.hostCode) return !!mod.hostOnly;
+  if (mod.hostOnly) return false;
   if (me.full) return true;
   if (mod.fullOnly || !me.modules.has(mod.key)) return false;
   return !sub.leaderOnly || me.divisionRole === 'leader';
@@ -36,6 +41,7 @@ export function canViewSub(me: Me, mod: Module, sub: SubModule): boolean {
 
 // Ubah data di modul: akun akses penuh, atau leader divisi yang punya modul tersebut.
 export function canEditModule(me: Me, moduleKey: string): boolean {
+  if (me.hostCode) return false;
   if (me.full) return true;
   const mod = MODULES.find((m) => m.key === moduleKey);
   return !!mod && !mod.fullOnly && me.modules.has(moduleKey) && me.divisionRole === 'leader';
@@ -53,6 +59,7 @@ export function firstHref(me: Me): string | null {
 export async function requirePage(moduleKey: string, subKey: string): Promise<Me> {
   const me = await getMe();
   if (!me) redirect('/login');
+  if (me.hostCode && moduleKey !== 'saya') redirect('/saya');
   const f = findSub(moduleKey, subKey);
   if (!f || !canViewSub(me, f.mod, f.sub)) redirect(`/akses?dari=${encodeURIComponent(f?.sub.href ?? '/')}`);
   return me;
@@ -64,4 +71,16 @@ export async function editGuard(moduleKey: string): Promise<{ me: Me } | { error
   if (!me) return { error: 'Sesi habis. Silakan masuk lagi.' };
   if (!canEditModule(me, moduleKey)) return { error: 'Akun kamu hanya bisa melihat modul ini. Perubahan hanya untuk leader divisi.' };
   return { me };
+}
+
+// Portal host: akun host melihat datanya sendiri. Akun akses penuh dan leader Live boleh melihat portal
+// seorang host lewat ?sebagai=KODE (pratinjau, hanya baca).
+export async function requireHost(sp?: Record<string, string | string[] | undefined>): Promise<{ me: Me; host: string; preview: boolean }> {
+  const me = await getMe();
+  if (!me) redirect('/login');
+  if (me.hostCode) return { me, host: me.hostCode, preview: false };
+  const as = typeof sp?.sebagai === 'string' ? sp.sebagai.toUpperCase() : '';
+  const leader = me.full || (me.modules.has('live') && me.divisionRole === 'leader');
+  if (leader && /^[A-Z0-9_]{2,20}$/.test(as)) return { me, host: as, preview: true };
+  redirect(leader ? '/live/pengaturan#akun-host' : '/akses?dari=%2Fsaya');
 }

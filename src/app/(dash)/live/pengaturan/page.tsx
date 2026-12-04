@@ -6,7 +6,7 @@ import { dateTime, int, rp } from '@/lib/format';
 import { loadLiveMonth, monthLabel, monthOf } from '../_lib/data';
 import { parseFilters } from '@/lib/filters';
 import {
-  addHostAction, deleteAliasAction, saveAdsCostAction, saveAttendanceAction, saveParamsAction, saveTargetsAction, setSessionHostAction, updateHostAction,
+  addHostAction, createHostAccountAction, deleteAliasAction, deleteHostAccountAction, resetHostPasswordAction, saveAdsCostAction, saveAttendanceAction, saveParamsAction, saveTargetsAction, setSessionHostAction, updateHostAction,
 } from '../_lib/actions';
 
 const SRC: Record<string, string> = { manual: 'Manual', spreadsheet: 'Spreadsheet', judul: 'Judul live' };
@@ -26,7 +26,10 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
     let q = db().from('live_sessions_host').select('platform, session_id, title, start_time, gmv, host_code, host_source, host_detected')
       .gte('session_date', `${month}-01`).lt('session_date', `${next}-01`).order('start_time', { ascending: false }).limit(400);
     if (onlyUnmapped) q = q.is('host_code', null);
-    const { data: sessions } = await q;
+    const [{ data: sessions }, { data: accounts }] = await Promise.all([
+      q, db().from('admin_users').select('username, host_code, created_at').not('host_code', 'is', null),
+    ]);
+    const acc = new Map((accounts ?? []).map((a) => [a.host_code as string, a]));
     const ads = d.history[0].ads; const p = d.params;
     const tgt = (h: string, pf: string) => d.targets.find((t) => t.host_code === h && t.platform === pf)?.target;
     const att = (h: string) => d.attendance.find((a) => a.host_code === h);
@@ -96,6 +99,51 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
                 {canEdit ? <ActionForm action={deleteAliasAction} submit="Hapus" inline danger confirmText={`Hapus alias ${a.alias}?`}><input type="hidden" name="alias" value={a.alias} /></ActionForm> : null}
               </span>
             ))}
+          </div>
+        </section>
+
+        <section className="panel stack" id="akun-host">
+          <div className="panel-head">
+            <h2>Akun host (portal Saya)</h2>
+            <p>Host login di HP dan hanya melihat jadwal, performa, perkiraan komisi, dan notifikasinya sendiri.</p>
+          </div>
+          <div className="table-wrap">
+            <table className="t">
+              <thead><tr><th>Host</th><th>Akun</th><th>Portal</th>{canEdit ? <th>Kelola</th> : null}</tr></thead>
+              <tbody>
+                {active.map((h) => {
+                  const a = acc.get(h.code);
+                  return (
+                    <tr key={h.code}>
+                      <td><b>{h.code}</b>{h.name ? <span className="small muted"> · {h.name}</span> : null}</td>
+                      <td>{a ? <><b>{a.username}</b><span className="small muted"> · dibuat {dateTime(a.created_at)}</span></> : <span className="muted">belum ada</span>}</td>
+                      <td><a className="small" href={`/saya?sebagai=${h.code}`}>Lihat portal</a></td>
+                      {canEdit ? (
+                        <td>
+                          {a ? (
+                            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                              <ActionForm action={resetHostPasswordAction} submit="Ganti password" inline>
+                                <input type="hidden" name="host" value={h.code} />
+                                <input type="password" name="password" placeholder="Password baru (min. 8)" autoComplete="new-password" minLength={8} required />
+                              </ActionForm>
+                              <ActionForm action={deleteHostAccountAction} submit="Hapus akun" inline danger confirmText={`Hapus akun host ${h.code}? Host tidak bisa login lagi.`}>
+                                <input type="hidden" name="host" value={h.code} />
+                              </ActionForm>
+                            </div>
+                          ) : (
+                            <ActionForm action={createHostAccountAction} submit="Buat akun" inline>
+                              <input type="hidden" name="host" value={h.code} />
+                              <input name="username" placeholder="Username" defaultValue={h.code.toLowerCase()} autoComplete="off" required />
+                              <input type="password" name="password" placeholder="Password awal (min. 8)" autoComplete="new-password" minLength={8} required />
+                            </ActionForm>
+                          )}
+                        </td>
+                      ) : null}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </section>
 

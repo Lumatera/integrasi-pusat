@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { editGuard } from '@/lib/access';
 import { db } from '@/lib/db';
+import { notifyHost, tglPendek } from '@/lib/notify';
 
 export interface JState { ok?: string; error?: string }
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -15,11 +16,22 @@ export async function setSlot(date: string, slot: number, host: string): Promise
   const g = await editGuard('live'); if ('error' in g) return { error: g.error };
   if (!DATE.test(date) || !Number.isInteger(slot) || slot < 1 || slot > 12) return { error: 'Kotak jadwal tidak valid.' };
   if (host && !CODE.test(host)) return { error: 'Host tidak valid.' };
+  const [{ data: prev }, { data: sl }] = await Promise.all([
+    db().from('live_schedule').select('host_code').eq('date', date).eq('slot_no', slot).maybeSingle(),
+    db().from('live_schedule_slots').select('platform, start_time, end_time').eq('slot_no', slot).maybeSingle(),
+  ]);
   const { error } = host
     ? await db().from('live_schedule').upsert({ date, slot_no: slot, host_code: host, updated_by: g.me.username, updated_at: new Date().toISOString() })
     : await db().from('live_schedule').delete().eq('date', date).eq('slot_no', slot);
   if (error) return { error: 'Gagal menyimpan jadwal.' };
   await log('live_schedule_set', { date, slot, host: host || null, by: g.me.username });
+  // Beri tahu host lama dan host baru bila penugasan berubah
+  const oldHost = prev?.host_code ?? null;
+  if (oldHost !== (host || null)) {
+    const sesi = `${tglPendek(date)} ${String(sl?.start_time ?? '').slice(0, 5)}–${String(sl?.end_time ?? '').slice(0, 5)} ${sl?.platform === 'shopee' ? 'Shopee' : 'TikTok'}`;
+    if (host) await notifyHost(host, { kind: 'jadwal', title: `Shift baru: ${sesi}`, body: oldHost ? `Menggantikan ${oldHost}.` : null, link: '/saya/jadwal' });
+    if (oldHost) await notifyHost(oldHost, { kind: 'jadwal', title: `Shift dilepas: ${sesi}`, body: host ? `Digantikan ${host}.` : 'Slot dikosongkan leader.', link: '/saya/jadwal' });
+  }
   revalidatePath('/live/kalender');
   return { ok: 'Tersimpan.' };
 }
@@ -32,6 +44,7 @@ export async function addLeaveAction(_: JState | undefined, f: FormData): Promis
   const { error } = await db().from('live_leaves').upsert({ date, host_code: host, kind, note, updated_by: g.me.username, updated_at: new Date().toISOString() });
   if (error) return { error: 'Gagal menyimpan libur.' };
   await log('live_leave_add', { date, host, kind, by: g.me.username });
+  await notifyHost(host, { kind: 'libur', title: `${kind} dicatat: ${tglPendek(date)}`, body: note, link: '/saya/jadwal' });
   revalidatePath('/live/kalender');
   return { ok: `${kind} ${host} tanggal ${date} dicatat.` };
 }
@@ -43,6 +56,7 @@ export async function deleteLeaveAction(_: JState | undefined, f: FormData): Pro
   const { error } = await db().from('live_leaves').delete().eq('date', date).eq('host_code', host);
   if (error) return { error: 'Gagal menghapus.' };
   await log('live_leave_delete', { date, host, by: g.me.username });
+  await notifyHost(host, { kind: 'libur', title: `Libur dihapus: ${tglPendek(date)}`, link: '/saya/jadwal' });
   revalidatePath('/live/kalender');
   return { ok: 'Dihapus.' };
 }

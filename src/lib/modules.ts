@@ -2,9 +2,18 @@
 //   leaderOnly : sub-modul hanya untuk leader divisi (dan akun akses penuh)
 //   fullOnly   : modul hanya untuk akun akses penuh (developer/superadmin)
 export interface SubModule { key: string; label: string; href: string; leaderOnly?: boolean }
-export interface Module { key: string; label: string; subs: SubModule[]; fullOnly?: boolean }
+//   hostOnly   : modul khusus akun host (portal "Saya"); akun host hanya bisa membuka modul ini
+export interface Module { key: string; label: string; subs: SubModule[]; fullOnly?: boolean; hostOnly?: boolean }
 
 export const MODULES: Module[] = [
+  {
+    key: 'saya', label: 'Saya', hostOnly: true, subs: [
+      { key: 'beranda', label: 'Beranda', href: '/saya' },
+      { key: 'jadwal', label: 'Jadwal Saya', href: '/saya/jadwal' },
+      { key: 'performa', label: 'Performa Saya', href: '/saya/performa' },
+      { key: 'notifikasi', label: 'Notifikasi', href: '/saya/notifikasi' },
+    ],
+  },
   { key: 'ringkasan', label: 'Ringkasan', subs: [{ key: 'overview', label: 'Overview', href: '/' }] },
   {
     key: 'marketplace', label: 'Marketplace', subs: [
@@ -48,7 +57,7 @@ export const MODULES: Module[] = [
   },
 ];
 
-export const ACCESS_MODULES = MODULES.filter((m) => !m.fullOnly).map((m) => ({ key: m.key, label: m.label }));
+export const ACCESS_MODULES = MODULES.filter((m) => !m.fullOnly && !m.hostOnly).map((m) => ({ key: m.key, label: m.label }));
 
 export function findSub(moduleKey: string, subKey: string): { mod: Module; sub: SubModule } | null {
   const mod = MODULES.find((m) => m.key === moduleKey);

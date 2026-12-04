@@ -9,7 +9,8 @@ import { logoutAction } from '../login/actions';
 // Semua halaman dashboard membaca sesi dan data saat request, jadi dirender di server per request.
 export const instant = false;
 
-function ROLE_LABEL(me: { role: string; division: string | null; divisionRole: string | null }) {
+function ROLE_LABEL(me: { role: string; division: string | null; divisionRole: string | null; hostCode: string | null }) {
+  if (me.hostCode) return `Host ${me.hostCode}`;
   if (me.role === 'developer') return 'Developer';
   if (me.role === 'superadmin') return 'Superadmin';
   return me.division ? `${me.division} · ${me.divisionRole === 'leader' ? 'Leader' : 'Staff'}` : 'Belum ada divisi';
@@ -26,7 +27,8 @@ export default function DashLayout({ children }: LayoutProps<'/'>) {
 async function Shell({ children }: { children: React.ReactNode }) {
   const me = await getMe();
   if (!me) redirect('/login');
-  const groups = visibleTree(me);
+  // Jumlah notifikasi belum dibaca ditampilkan di menu Notifikasi portal host
+  const groups = visibleTree(me).map((g) => ({ ...g, subs: g.subs.map((s) => (s.href === '/saya/notifikasi' && me.unread ? { ...s, label: `${s.label} (${me.unread})` } : s)) }));
   const shops = shopOptions(me.shops);
   return (
     <div className="shell">
@@ -42,9 +44,11 @@ async function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </nav>
       <div className="main">
-        <header className="topbar">
-          <Suspense fallback={null}><FilterBar shops={shops} /></Suspense>
-        </header>
+        {me.hostCode ? null : (
+          <header className="topbar">
+            <Suspense fallback={null}><FilterBar shops={shops} /></Suspense>
+          </header>
+        )}
         <main className="content">
           <Suspense fallback={<div className="empty">Memuat data…</div>}>{children}</Suspense>
         </main>

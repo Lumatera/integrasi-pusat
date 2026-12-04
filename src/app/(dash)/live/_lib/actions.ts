@@ -161,3 +161,43 @@ export async function deleteCampaignAction(_: LState | undefined, f: FormData): 
   await log('live_campaign_delete', { id, by: g.me.username });
   return done('Campaign dihapus.');
 }
+
+// ---------- Akun host (portal "Saya") ----------
+// Leader Live membuat akun untuk host: peran member, divisi Live, staff, ditautkan ke kode host.
+export async function createHostAccountAction(_: LState | undefined, f: FormData): Promise<LState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const host = str(f, 'host'); const username = str(f, 'username').toLowerCase(); const password = String(f.get('password') ?? '');
+  if (!CODE.test(host) || host === 'PART_TIME') return { error: 'Host tidak valid.' };
+  if (!/^[a-z0-9._-]{3,40}$/.test(username)) return { error: 'Username 3–40 karakter: huruf kecil, angka, titik, minus, garis bawah.' };
+  if (password.length < 8) return { error: 'Password minimal 8 karakter.' };
+  const sb = db();
+  const { data: exists } = await sb.from('admin_users').select('id').eq('host_code', host).maybeSingle();
+  if (exists) return { error: `Host ${host} sudah punya akun.` };
+  const { data: id, error } = await sb.rpc('admin_create_user', { p_username: username, p_email: '', p_password: password });
+  if (error || !id) return { error: /duplicate key/i.test(error?.message ?? '') ? 'Username sudah dipakai.' : 'Gagal membuat akun.' };
+  const { error: e2 } = await sb.from('admin_users').update({ role: 'member', division: 'live', division_role: 'staff', host_code: host }).eq('id', id);
+  if (e2) { await sb.from('admin_users').delete().eq('id', id); return { error: 'Gagal menautkan akun ke host.' }; }
+  await log('host_account_create', { host, username, by: g.me.username });
+  return done(`Akun ${username} untuk ${host} dibuat. Berikan username & password ke host; minta ganti password di menu akun.`);
+}
+
+export async function resetHostPasswordAction(_: LState | undefined, f: FormData): Promise<LState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const host = str(f, 'host'); const password = String(f.get('password') ?? '');
+  if (!CODE.test(host)) return { error: 'Host tidak valid.' };
+  if (password.length < 8) return { error: 'Password minimal 8 karakter.' };
+  const { data, error } = await db().rpc('host_reset_password', { p_host_code: host, p_new: password });
+  if (error || !data) return { error: 'Gagal mengganti password.' };
+  await log('host_account_reset', { host, by: g.me.username });
+  return done(`Password akun ${host} diganti; sesi lama di HP host dikeluarkan.`);
+}
+
+export async function deleteHostAccountAction(_: LState | undefined, f: FormData): Promise<LState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const host = str(f, 'host');
+  if (!CODE.test(host)) return { error: 'Host tidak valid.' };
+  const { data, error } = await db().rpc('host_account_delete', { p_host_code: host });
+  if (error || !data) return { error: 'Gagal menghapus akun.' };
+  await log('host_account_delete', { host, by: g.me.username });
+  return done(`Akun host ${host} dihapus.`);
+}
