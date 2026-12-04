@@ -33,7 +33,8 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
       </div>
       {missing.length ? <div className="notice" role="status">Data belum lengkap: {missing.join(', ')}. Komisi yang bergantung pada data itu tampil kosong, bukan 0.</div> : null}
       <section className="kpis">
-        <Kpi lead label="Total dasar organik" cur={s.totalDasar} f="rp" />
+        <Kpi lead label="Total omzet live" cur={c.rows.reduce((t, r) => t + r.totalOmzet, 0)} f="rp" note="TikTok + Shopee, semua host" />
+        <Kpi label="Total dasar organik" cur={s.totalDasar} f="rp" />
         <Kpi label="Target divisi" cur={s.targetDivisi} f="rp" />
         <Kpi label="Capaian divisi" cur={s.capDiv} f="pct" note={s.faktor == null ? undefined : `faktor divisi ${s.faktor}`} />
         <Kpi label="Anggaran maksimal" cur={s.anggaran} f="rp" note={`${pct(d.params.plafon_total)} dari dasar`} />
@@ -51,6 +52,7 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
           { key: 'ttBiaya', label: 'Iklan TikTok', fmt: 'rp' },
           { key: 'spOmzet', label: 'Omzet Shopee', fmt: 'rp' },
           { key: 'spAds', label: 'Iklan Shopee', fmt: 'rp' },
+          { key: 'totalOmzet', label: 'Omzet total', fmt: 'rp' },
           { key: 'dasar', label: 'Dasar organik', fmt: 'rp' },
           { key: 'target', label: 'Target host', fmt: 'rp' },
           { key: 'capaian', label: 'Capaian', fmt: 'pct' },

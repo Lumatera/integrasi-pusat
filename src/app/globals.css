@@ -344,3 +344,4 @@ button.dcal-d:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .wk-empty-row .wk-chip.empty { font-size: 10.5px; padding: 2px 4px; text-align: center; }
 .kal-tabs a { font-size: 14px; padding: 8px 16px; font-weight: 600; }
 .wk-group { padding: 6px 10px; font-size: 12px; font-weight: 700; color: var(--muted); background: var(--surface-2); position: sticky; left: 0; }
+.target-fill { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 8px; border: 1px dashed var(--line-strong); border-radius: var(--radius-s); background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }

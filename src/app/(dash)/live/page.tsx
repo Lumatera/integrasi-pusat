@@ -23,7 +23,10 @@ export default async function LivePage({ searchParams }: PageProps<'/live'>) {
   const c = d.cur ?? {}; const p = d.prev ?? {};
   const hours = Array.from({ length: 24 }, (_, h) => {
     const r = d.by_hour.find((x) => Number(x.hour) === h);
-    return { hour: `${String(h).padStart(2, '0')}:00`, gmv_per_session: r ? Number(r.gmv_per_session) : 0, sessions: r ? Number(r.sessions) : 0 };
+    return {
+      hour: `${String(h).padStart(2, '0')}:00`, sessions: r ? Number(r.sessions) : 0,
+      gmv_ps_tiktok: r?.gmv_ps_tiktok != null ? Number(r.gmv_ps_tiktok) : 0, gmv_ps_shopee: r?.gmv_ps_shopee != null ? Number(r.gmv_ps_shopee) : 0,
+    };
   });
   return (
     <>
@@ -40,12 +43,12 @@ export default async function LivePage({ searchParams }: PageProps<'/live'>) {
       <div className="grid grid-2">
         <section className="panel">
           <div className="panel-head"><h2>GMV live per hari</h2></div>
-          <TrendChart data={d.daily} kind="bar" series={[{ key: 'gmv', label: 'GMV', color: 'var(--accent)' }]} />
+          <TrendChart data={d.daily} kind="bar" series={[{ key: 'gmv_tiktok', label: 'TikTok', color: 'var(--tiktok)' }, { key: 'gmv_shopee', label: 'Shopee', color: 'var(--shopee)' }]} />
         </section>
         <section className="panel">
-          <div className="panel-head"><h2>Jam terbaik</h2><p>Rata-rata GMV per sesi menurut jam mulai (WIB). Arahkan kursor untuk melihat jumlah sesinya.</p></div>
+          <div className="panel-head"><h2>Jam terbaik</h2><p>Rata-rata GMV per sesi menurut jam mulai (WIB), TikTok dan Shopee terpisah. Arahkan kursor untuk melihat jumlah sesinya.</p></div>
           <TrendChart data={hours} x="hour" kind="bar" xInterval={2}
-            series={[{ key: 'gmv_per_session', label: 'GMV per sesi', color: 'var(--accent)' }]}
+            series={[{ key: 'gmv_ps_tiktok', label: 'TikTok, GMV per sesi', color: 'var(--tiktok)' }, { key: 'gmv_ps_shopee', label: 'Shopee, GMV per sesi', color: 'var(--shopee)' }]}
             hint={{ key: 'sessions', label: 'Jumlah sesi', format: 'int' }} />
         </section>
       </div>

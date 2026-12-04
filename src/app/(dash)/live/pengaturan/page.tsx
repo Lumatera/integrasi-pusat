@@ -1,5 +1,6 @@
 import { canEditModule, requirePage } from '@/lib/access';
 import { ActionForm } from '@/components/action-form';
+import { TargetFill } from './target-fill';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { dateTime, int, rp } from '@/lib/format';
@@ -227,7 +228,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
 
         <section className="panel stack">
           <h2>Target {monthLabel(month)}</h2>
-          <p className="small muted">Target divisi wajib diisi untuk komisi. Target per host boleh kosong: sisanya dibagi otomatis menurut rata-rata porsi omzet organik 3 bulan sebelumnya.</p>
+          <p className="small muted">Target divisi wajib diisi untuk komisi. Target per host boleh kosong: sisanya dibagi otomatis menurut rata-rata porsi omzet organik 3 bulan sebelumnya. Pakai &quot;Isi semua host&quot; untuk mengisi target yang sama ke semua host sekaligus.</p>
           <ActionForm action={saveTargetsAction} submit="Simpan target">
             <input type="hidden" name="month" value={month} />
             <fieldset disabled={disabled} className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
@@ -236,6 +237,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
                 <input name="t::tiktok" defaultValue={fmtNum(tgt('', 'tiktok'))} placeholder="Target TikTok (Rp)" inputMode="numeric" />
                 <input name="t::shopee" defaultValue={fmtNum(tgt('', 'shopee'))} placeholder="Target Shopee (Rp)" inputMode="numeric" />
               </div>
+              <TargetFill />
               {active.map((h) => (
                 <div key={h.code} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                   <span style={{ minWidth: 120 }}>{h.code}</span>
