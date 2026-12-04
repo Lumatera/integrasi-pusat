@@ -4,15 +4,18 @@ import { ErrorPanel } from '@/components/page-head';
 import { todayWib } from '@/lib/filters';
 import { hariTanggal, loadMyMonth, myNotices, platformName, relTime, shiftMonth } from './_lib';
 import { PreviewBanner } from './preview';
+import { ActionForm } from '@/components/action-form';
+import { clockInCandidate, isLate, jamWib, openEntry, CLOCK_IN_EARLY_MIN } from '@/lib/live-time';
+import { clockInAction, clockOutAction } from './actions';
 
 export default async function SayaBeranda({ searchParams }: PageProps<'/saya'>) {
   const sp = await searchParams;
   const { me, host, preview } = await requireHost(sp);
   const month = todayWib().slice(0, 7);
   const q = preview ? `?sebagai=${host}` : '';
-  let cur, next, notices;
+  let cur, next, notices, open, cand;
   try {
-    [cur, next, notices] = await Promise.all([loadMyMonth(host, month), loadMyMonth(host, shiftMonth(month, 1)), myNotices(me, host, 5)]);
+    [cur, next, notices, open, cand] = await Promise.all([loadMyMonth(host, month), loadMyMonth(host, shiftMonth(month, 1)), myNotices(me, host, 5), openEntry(host), clockInCandidate(host)]);
   } catch (e) { return <ErrorPanel error={e} />; }
   const now = Date.now();
   const all = [...cur.shifts, ...next.shifts];
@@ -31,18 +34,37 @@ export default async function SayaBeranda({ searchParams }: PageProps<'/saya'>) 
         <p className="muted">{hariTanggal(today)}{offToday ? ` · hari ini kamu ${offToday.kind.toLowerCase()}` : ''}</p>
       </div></div>
 
-      <section className={`panel stack portal-now${ongoing ? ' live' : ''}`}>
-        {ongoing ? (
+      <section className={`panel stack portal-now${open ? ' live' : ''}`}>
+        {open ? (
+          <>
+            <span className="small portal-eyebrow">Sedang bertugas</span>
+            <h2 className="portal-big">{jamWib(open.sched_start)}–{jamWib(open.sched_end)}</h2>
+            <p className="small">Clock in {jamWib(open.clock_in)}{isLate(open.late_min) ? <b className="neg"> · telat {open.late_min} menit</b> : ' · tepat waktu'}. Jadwal selesai {jamWib(open.sched_end)}; bila lupa clock out, shift ditutup otomatis.</p>
+            {preview ? null : <ActionForm action={clockOutAction} submit="Clock Out" />}
+          </>
+        ) : cand ? (
+          <>
+            <span className="small portal-eyebrow">{cand.start.getTime() > Date.now() ? 'Shift segera dimulai' : 'Shift sedang berjalan'}</span>
+            <h2 className="portal-big">{cand.startLabel}–{cand.endLabel} · {platformName(cand.platform)}</h2>
+            <p className="small muted">{hariTanggal(cand.date)}. Clock in dibuka {CLOCK_IN_EARLY_MIN} menit sebelum mulai; lewat 5 menit dari jam mulai dihitung telat.</p>
+            {preview ? null : (
+              <ActionForm action={clockInAction} submit="Clock In">
+                <input name="note" placeholder="Catatan (opsional), mis. alasan telat" maxLength={300} />
+              </ActionForm>
+            )}
+          </>
+        ) : ongoing ? (
           <>
             <span className="small portal-eyebrow">Sedang berjalan</span>
             <h2 className="portal-big">{fmtShift(ongoing)}</h2>
-            <p className="small muted">Selesai pukul {ongoing.end}. Absen masuk/keluar hadir di tahap berikutnya.</p>
+            <p className="small muted">Shift ini sudah diabsen. Lihat di Kehadiran Saya.</p>
           </>
         ) : upcoming[0] ? (
           <>
             <span className="small portal-eyebrow">Shift berikutnya</span>
             <h2 className="portal-big">{hariTanggal(upcoming[0].date)}</h2>
             <p>{fmtShift(upcoming[0])}</p>
+            <p className="small muted">Tombol Clock In muncul {CLOCK_IN_EARLY_MIN} menit sebelum shift mulai.</p>
           </>
         ) : <p className="muted">Belum ada shift terjadwal untuk bulan ini dan bulan depan.</p>}
       </section>

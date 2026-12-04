@@ -304,3 +304,5 @@ button.dcal-d:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .portal-list li.unread { font-weight: 600; }
 .portal-list li.unread::before { content: ''; width: 8px; height: 8px; border-radius: 999px; background: var(--accent); flex: none; margin-top: 6px; align-self: flex-start; }
 .portal-list.notif li.unread::before { margin-top: 7px; }
+.portal-now .btn { font-size: 16px; padding: 11px 26px; }
+.portal-now input { max-width: 420px; }

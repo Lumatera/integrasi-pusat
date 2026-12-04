@@ -10,6 +10,7 @@ export const MODULES: Module[] = [
     key: 'saya', label: 'Saya', hostOnly: true, subs: [
       { key: 'beranda', label: 'Beranda', href: '/saya' },
       { key: 'jadwal', label: 'Jadwal Saya', href: '/saya/jadwal' },
+      { key: 'kehadiran', label: 'Kehadiran Saya', href: '/saya/kehadiran' },
       { key: 'performa', label: 'Performa Saya', href: '/saya/performa' },
       { key: 'notifikasi', label: 'Notifikasi', href: '/saya/notifikasi' },
     ],
@@ -28,6 +29,7 @@ export const MODULES: Module[] = [
       { key: 'host', label: 'Performa Host', href: '/live/host' },
       { key: 'komisi', label: 'Komisi Host', href: '/live/komisi', leaderOnly: true },
       { key: 'kalender', label: 'Kalender', href: '/live/kalender' },
+      { key: 'kehadiran', label: 'Kehadiran Host', href: '/live/kehadiran' },
       { key: 'pengaturan', label: 'Pengaturan Live', href: '/live/pengaturan', leaderOnly: true },
     ],
   },
