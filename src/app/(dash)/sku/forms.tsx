@@ -28,8 +28,8 @@ function SingleEditRow({ r }: { r: SingleRow }) {
         <form action={action} className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
           <input type="hidden" name="id" value={r.id} />
           <input className="input num" name="stock" defaultValue={r.stock} aria-label={`Stok ${r.sku_code}`} style={{ width: 80 }} inputMode="numeric" />
-          <input className="input num" name="hpp" defaultValue={r.hpp} aria-label={`HPP ${r.sku_code}`} style={{ width: 96 }} inputMode="decimal" />
-          <input className="input num" name="price" defaultValue={r.price ?? ''} placeholder="harga" aria-label={`Harga ${r.sku_code}`} style={{ width: 104 }} inputMode="decimal" />
+          <input className="input num" name="hpp" data-format="decimal-id" defaultValue={r.hpp} aria-label={`HPP ${r.sku_code}`} style={{ width: 96 }} inputMode="decimal" />
+          <input className="input num" name="price" data-format="decimal-id" defaultValue={r.price ?? ''} placeholder="harga" aria-label={`Harga ${r.sku_code}`} style={{ width: 104 }} inputMode="decimal" />
           <button className="btn ghost" type="submit" disabled={pending}>{pending ? '…' : 'Simpan'}</button>
           <Msg s={state} />
         </form>
@@ -77,7 +77,7 @@ function BundlePriceForm({ r }: { r: BundleRow }) {
   return (
     <form action={action} className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
       <input type="hidden" name="id" value={r.id} />
-      <input className="input num" name="price" defaultValue={r.price ?? ''} placeholder="harga" style={{ width: 104 }} aria-label={`Harga ${r.bundle_code}`} />
+      <input className="input num" name="price" data-format="decimal-id" defaultValue={r.price ?? ''} placeholder="harga" style={{ width: 104 }} aria-label={`Harga ${r.bundle_code}`} />
       <button className="btn ghost" type="submit" disabled={pending}>{pending ? '…' : 'Simpan'}</button>
       <Msg s={state} />
     </form>

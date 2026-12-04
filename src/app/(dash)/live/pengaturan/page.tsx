@@ -313,7 +313,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
               <label className="stack small" style={{ gap: 4 }}>Faktor divisi di bawah target<input name="faktor_divisi_bawah" defaultValue={String(p.faktor_divisi_bawah)} /></label>
               <label className="stack small" style={{ gap: 4 }}>Plafon total (%)<input name="plafon_total" defaultValue={String(+(p.plafon_total * 100).toFixed(3))} /></label>
               <label className="stack small" style={{ gap: 4 }}>Plafon bonus (%)<input name="plafon_bonus" defaultValue={String(+(p.plafon_bonus * 100).toFixed(3))} /></label>
-              <label className="stack small" style={{ gap: 4 }}>Shift wajib / bulan<input name="shift_wajib" defaultValue={String(p.shift_wajib)} /></label>
+              <label className="stack small" style={{ gap: 4 }}>Shift wajib / bulan<input name="shift_wajib" defaultValue={String(p.shift_wajib)} inputMode="numeric" /></label>
             </fieldset>
           </ActionForm>
         </section>

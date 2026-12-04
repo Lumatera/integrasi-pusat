@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { Nav } from '@/components/nav';
+import { NumberInputs } from '@/components/number-inputs';
 import { FilterBar } from '@/components/filter-bar';
 import { getMe, visibleTree } from '@/lib/access';
 import { shopOptions } from '@/lib/shops';
@@ -32,6 +33,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const shops = shopOptions(me.shops);
   return (
     <div className="shell">
+      <NumberInputs />
       <nav className="nav" aria-label="Navigasi utama">
         <div className="brand">
           <b>Pusat Integrasi</b>
