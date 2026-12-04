@@ -17,7 +17,7 @@ export async function WeekSection({ sp, canEdit, hrefWith }: { sp: Record<string
     sb.from('live_schedule_slots').select('slot_no, platform, start_time, end_time'),
     sb.from('live_schedule').select('date, slot_no, host_code').gte('date', addDays(ws, -1)).lte('date', addDays(ws, 7)),
     sb.from('live_leaves').select('date, host_code, kind').gte('date', ws).lte('date', addDays(ws, 6)),
-    sb.from('live_hosts').select('code, name, zoom_name, active').eq('active', true).order('code'),
+    sb.from('live_hosts').select('code, name, zoom_name, active, work_type').eq('active', true).is('removed_at', null).order('code'),
     sb.from('live_schedule_targets').select('host_code, target_sessions').eq('month', `${month}-01`),
     sb.from('live_schedule').select('host_code').gte('date', `${month}-01`).lte('date', `${month}-31`),
     sb.from('live_schedule_weeks').select('published_at, published_by').eq('week_start', ws).maybeSingle(),
@@ -28,10 +28,13 @@ export async function WeekSection({ sp, canEdit, hrefWith }: { sp: Record<string
   const monthCount = new Map<string, number>();
   for (const r of monthRows ?? []) monthCount.set(r.host_code, (monthCount.get(r.host_code) ?? 0) + 1);
   const tgt = new Map((targets ?? []).map((t) => [t.host_code, t.target_sessions as number]));
+  // Urutan baris: Full-Time, Part-Time, tipe belum diatur, lalu PART TIME (slot terbuka)
+  const rank = (h: { code: string; work_type: string | null }) => (h.code === 'PART_TIME' ? 3 : h.work_type === 'full_time' ? 0 : h.work_type === 'part_time' ? 1 : 2);
   // Baris: host jadwal reguler (punya akun portal, target sesi, atau shift bulan ini/minggu ini) + PART TIME
   const inWeek = new Set((sched ?? []).map((r) => r.host_code));
-  const list = (hosts ?? []).filter((h) => h.code === 'PART_TIME' || withAcct.has(h.code) || tgt.has(h.code) || monthCount.has(h.code) || inWeek.has(h.code)).sort((a, b) => (a.code === 'PART_TIME' ? 1 : b.code === 'PART_TIME' ? -1 : a.code.localeCompare(b.code)));
+  const list = (hosts ?? []).filter((h) => h.code === 'PART_TIME' || withAcct.has(h.code) || tgt.has(h.code) || monthCount.has(h.code) || inWeek.has(h.code)).sort((a, b) => rank(a) - rank(b) || a.code.localeCompare(b.code));
   const whosts: WHost[] = list.map((h, i) => ({
+    group: h.code === 'PART_TIME' ? 'Slot terbuka' : h.work_type === 'full_time' ? 'Full-Time' : h.work_type === 'part_time' ? 'Part-Time' : 'Tipe belum diatur',
     code: h.code, label: h.code === 'PART_TIME' ? 'PART TIME' : h.code, target: tgt.get(h.code) ?? null, monthCount: monthCount.get(h.code) ?? 0, color: COLORS[i % COLORS.length],
   }));
   const assign: Record<string, string> = {};

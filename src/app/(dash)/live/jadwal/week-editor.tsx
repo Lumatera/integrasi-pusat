@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { applyPatternAction, changeSlotAction, deleteTemplateAction, publishWeekAction, saveTemplateAction, setSlot } from './actions';
 
 export interface WSlot { slot_no: number; platform: string; start: string; end: string }
-export interface WHost { code: string; label: string; target: number | null; monthCount: number; color: string }
+export interface WHost { group: string; code: string; label: string; target: number | null; monthCount: number; color: string }
 export interface WeekProps {
   weekStart: string; days: string[]; prevHref: string; nextHref: string; todayHref: string; slots: WSlot[]; hosts: WHost[];
   assign: Record<string, string>; leaves: Record<string, string>; published: boolean; publishedInfo: string | null;
@@ -166,9 +166,11 @@ export function WeekEditor(p: WeekProps) {
           })}
           <div className="wk-cell wk-empty-row small">{totalSlots - weekShifts} kosong</div>
 
-          {p.hosts.map((h) => {
+          {p.hosts.map((h, hi) => {
             const n = p.days.reduce((c, d) => c + hostShifts(h.code, d).length, 0);
-            return [
+            const header = hi === 0 || p.hosts[hi - 1].group !== h.group
+              ? [<div key={`${h.group}-g`} className="wk-group" style={{ gridColumn: '1 / -1' }}>{h.group} · {p.hosts.filter((x) => x.group === h.group).length}</div>] : [];
+            return [...header,
               <div key={`${h.code}-n`} className="wk-name"><span className="wk-dot" style={{ background: h.color }} />{h.label}</div>,
               ...p.days.map((d) => {
                 const off = p.leaves[`${d}|${h.code}`];

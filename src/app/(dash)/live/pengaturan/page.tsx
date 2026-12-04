@@ -6,7 +6,7 @@ import { dateTime, int, rp } from '@/lib/format';
 import { loadLiveMonth, monthLabel, monthOf } from '../_lib/data';
 import { parseFilters } from '@/lib/filters';
 import {
-  addHostAction, createHostAccountAction, deleteAliasAction, deleteHostAccountAction, resetHostPasswordAction, saveAdsCostAction, saveAttendanceAction, saveParamsAction, saveTargetsAction, setSessionHostAction, updateHostAction,
+  addHostAction, createHostAccountAction, purgeHostAction, removeHostAction, restoreHostAction, deleteAliasAction, deleteHostAccountAction, resetHostPasswordAction, saveAdsCostAction, saveAttendanceAction, saveParamsAction, saveTargetsAction, setSessionHostAction, updateHostAction,
 } from '../_lib/actions';
 
 const SRC: Record<string, string> = { manual: 'Manual', spreadsheet: 'Spreadsheet', judul: 'Judul live' };
@@ -26,9 +26,19 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
     let q = db().from('live_sessions_host').select('platform, session_id, title, start_time, gmv, host_code, host_source, host_detected')
       .gte('session_date', `${month}-01`).lt('session_date', `${next}-01`).order('start_time', { ascending: false }).limit(400);
     if (onlyUnmapped) q = q.is('host_code', null);
-    const [{ data: sessions }, { data: accounts }] = await Promise.all([
+    const [{ data: sessions }, { data: accounts }, { data: ov }] = await Promise.all([
       q, db().from('admin_users').select('username, host_code, created_at').not('host_code', 'is', null),
+      db().rpc('live_hosts_overview'),
     ]);
+    interface HostOv { code: string; name: string | null; active: boolean; work_type: string | null; employment: string | null; removed_at: string | null; removed_by: string | null; sesi: number; jadwal_lalu: number; jadwal_depan: number; absen: number; kehadiran: number; akun: boolean }
+    const allHosts = ((ov ?? []) as HostOv[]);
+    const liveHosts = allHosts.filter((h) => !h.removed_at);
+    const removed = allHosts.filter((h) => h.removed_at);
+    const groups: [string, HostOv[]][] = [
+      ['Full-Time', liveHosts.filter((h) => h.work_type === 'full_time')],
+      ['Part-Time', liveHosts.filter((h) => h.work_type === 'part_time')],
+      ['Belum diatur', liveHosts.filter((h) => !h.work_type)],
+    ];
     const acc = new Map((accounts ?? []).map((a) => [a.host_code as string, a]));
     const ads = d.history[0].ads; const p = d.params;
     const tgt = (h: string, pf: string) => d.targets.find((t) => t.host_code === h && t.platform === pf)?.target;
@@ -69,27 +79,62 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
               <input name="name" placeholder="Nama lengkap (opsional)" />
             </ActionForm>
           ) : null}
-          <div className="table-wrap">
-            <table className="t">
-              <thead><tr><th>Kode</th><th>Nama lengkap</th><th>Aktif</th>{canEdit ? <th /> : null}</tr></thead>
-              <tbody>
-                {hosts.map((h) => (
-                  <tr key={h.code}>
-                    <td><b>{h.code}</b></td>
-                    {canEdit ? (
-                      <td colSpan={3}>
-                        <ActionForm action={updateHostAction} submit="Simpan" inline>
-                          <input type="hidden" name="code" value={h.code} />
-                          <input name="name" defaultValue={h.name ?? ''} placeholder="Nama lengkap" />
-                          <label className="row small" style={{ gap: 4 }}><input type="checkbox" name="active" defaultChecked={h.active} /> Aktif</label>
-                        </ActionForm>
-                      </td>
-                    ) : (<><td>{h.name ?? '–'}</td><td>{h.active ? 'Ya' : 'Tidak'}</td></>)}
-                  </tr>
+          <p className="small muted">Atur tipe kerja dan status kontrak tiap host. <b>Hapus host</b> untuk host yang sudah resign: host hilang dari pengaturan, jadwal, dan pilihan host; akun portalnya dihapus dan shift setelah hari ini dikosongkan. Histori sesi, performa, dan komisinya tetap tersimpan. Hapus permanen hanya tersedia untuk host tanpa histori sama sekali.</p>
+          {groups.map(([label, list]) => list.length ? (
+            <div key={label} className="stack" style={{ gap: 6 }}>
+              <h3>{label} ({list.length})</h3>
+              <div className="table-wrap">
+                <table className="t">
+                  <thead><tr><th>Kode</th><th>Detail</th><th className="num">Sesi</th><th className="num">Shift ke depan</th>{canEdit ? <th>Hapus</th> : null}</tr></thead>
+                  <tbody>
+                    {list.map((h) => {
+                      const clean = !h.sesi && !h.jadwal_lalu && !h.absen && !h.kehadiran;
+                      return (
+                        <tr key={h.code}>
+                          <td className="nowrap"><b>{h.code}</b>{h.akun ? <span className="small muted"> · akun</span> : null}</td>
+                          <td>
+                            {canEdit ? (
+                              <ActionForm action={updateHostAction} submit="Simpan" inline>
+                                <input type="hidden" name="code" value={h.code} />
+                                <input name="name" defaultValue={h.name ?? ''} placeholder="Nama lengkap" />
+                                <select name="work_type" defaultValue={h.work_type ?? ''} aria-label="Tipe kerja"><option value="">Tipe kerja…</option><option value="full_time">Full-Time</option><option value="part_time">Part-Time</option></select>
+                                <select name="employment" defaultValue={h.employment ?? ''} aria-label="Kontrak"><option value="">Kontrak…</option><option>PKWTT</option><option>PKWT</option><option>PART TIME</option></select>
+                                <label className="row small" style={{ gap: 4 }}><input type="checkbox" name="active" defaultChecked={h.active} /> Aktif</label>
+                              </ActionForm>
+                            ) : <span className="small">{h.name ?? '–'} · {h.work_type === 'full_time' ? 'Full-Time' : h.work_type === 'part_time' ? 'Part-Time' : 'tipe belum diatur'} · {h.employment ?? '–'}{h.active ? '' : ' · nonaktif'}</span>}
+                          </td>
+                          <td className="num">{h.sesi}</td>
+                          <td className="num">{h.jadwal_depan}</td>
+                          {canEdit ? (
+                            <td>
+                              {h.code === 'PART_TIME' ? <span className="small muted">slot terbuka</span> : clean ? (
+                                <ActionForm action={purgeHostAction} submit="Hapus permanen" inline danger confirmText={`Hapus permanen ${h.code}? Host ini belum punya histori.`}><input type="hidden" name="code" value={h.code} /></ActionForm>
+                              ) : (
+                                <ActionForm action={removeHostAction} submit="Hapus host" inline danger confirmText={`Hapus host ${h.code}?${h.jadwal_depan ? ` ${h.jadwal_depan} shift ke depan akan dikosongkan.` : ''}${h.akun ? ' Akun portalnya dihapus.' : ''} Histori sesi tetap tersimpan dan host bisa dipulihkan.`}><input type="hidden" name="code" value={h.code} /></ActionForm>
+                              )}
+                            </td>
+                          ) : null}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null)}
+          {removed.length ? (
+            <details>
+              <summary className="small">Host yang sudah dihapus ({removed.length})</summary>
+              <ul className="portal-list notif">
+                {removed.map((h) => (
+                  <li key={h.code}>
+                    <span className="small"><b>{h.code}</b>{h.name ? ` · ${h.name}` : ''} · {h.sesi} sesi di histori · dihapus {dateTime(h.removed_at)} oleh {h.removed_by ?? '–'}</span>
+                    {canEdit ? <ActionForm action={restoreHostAction} submit="Pulihkan" inline><input type="hidden" name="code" value={h.code} /></ActionForm> : null}
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </ul>
+            </details>
+          ) : null}
           <h3>Nama lain (alias)</h3>
           <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
             {d.aliases.length === 0 ? <span className="small muted">Belum ada.</span> : null}

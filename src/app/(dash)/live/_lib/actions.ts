@@ -43,7 +43,13 @@ export async function updateHostAction(_: LState | undefined, f: FormData): Prom
   const g = await editGuard('live'); if ('error' in g) return { error: g.error };
   const code = str(f, 'code');
   if (!CODE.test(code)) return { error: 'Host tidak valid.' };
-  const { error } = await db().from('live_hosts').update({ name: str(f, 'name') || null, active: f.get('active') === 'on', updated_at: new Date().toISOString() }).eq('code', code);
+  const wt = str(f, 'work_type'); const emp = str(f, 'employment');
+  if (wt && !['full_time', 'part_time'].includes(wt)) return { error: 'Tipe kerja tidak valid.' };
+  if (emp && !['PKWTT', 'PKWT', 'PART TIME'].includes(emp)) return { error: 'Status kontrak tidak valid.' };
+  const { error } = await db().from('live_hosts').update({
+    name: str(f, 'name') || null, active: f.get('active') === 'on', work_type: wt || null,
+    ...(f.has('employment') ? { employment: emp || null } : {}), updated_at: new Date().toISOString(),
+  }).eq('code', code).is('removed_at', null);
   if (error) return { error: 'Gagal menyimpan host.' };
   await log('live_host_update', { code, by: g.me.username });
   return done(`Host ${code} disimpan.`);
@@ -200,4 +206,51 @@ export async function deleteHostAccountAction(_: LState | undefined, f: FormData
   if (error || !data) return { error: 'Gagal menghapus akun.' };
   await log('host_account_delete', { host, by: g.me.username });
   return done(`Akun host ${host} dihapus.`);
+}
+
+// ---------- Hapus host (resign) ----------
+// Host disembunyikan dari pengaturan, jadwal, dan pilihan host; histori sesi/komisi tetap atas namanya.
+// Akun portal dihapus, shift setelah hari ini dikosongkan, pengajuan yang masih aktif dibatalkan.
+export async function removeHostAction(_: LState | undefined, f: FormData): Promise<LState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const code = str(f, 'code');
+  if (!CODE.test(code) || code === 'PART_TIME') return { error: 'Host tidak valid.' };
+  const sb = db(); const now = new Date().toISOString();
+  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  const { data: h } = await sb.from('live_hosts').update({ removed_at: now, removed_by: g.me.username, active: false, updated_at: now }).eq('code', code).is('removed_at', null).select('code').maybeSingle();
+  if (!h) return { error: 'Host tidak ditemukan atau sudah dihapus.' };
+  const { data: fut } = await sb.from('live_schedule').delete().eq('host_code', code).gt('date', today).select('date');
+  await sb.from('live_leave_requests').update({ status: 'cancelled', leader_note: 'Host dihapus' }).eq('host_code', code).eq('status', 'pending');
+  await sb.from('live_shift_requests').update({ status: 'cancelled', leader_note: 'Host dihapus' }).in('status', ['open', 'claimed']).or(`from_host.eq.${code},claimed_by.eq.${code},target_host.eq.${code}`);
+  await sb.rpc('host_account_delete', { p_host_code: code });
+  await log('live_host_remove', { code, futureShifts: fut?.length ?? 0, by: g.me.username });
+  revalidatePath('/live/kalender'); revalidatePath('/live/kehadiran'); revalidatePath('/live/pengajuan');
+  return done(`Host ${code} dihapus${fut?.length ? `; ${fut.length} shift setelah hari ini dikosongkan, cari pengganti di Jadwal host` : ''}. Histori sesi tetap tersimpan.`);
+}
+
+export async function restoreHostAction(_: LState | undefined, f: FormData): Promise<LState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const code = str(f, 'code');
+  if (!CODE.test(code)) return { error: 'Host tidak valid.' };
+  const { data } = await db().from('live_hosts').update({ removed_at: null, removed_by: null, active: true, updated_at: new Date().toISOString() }).eq('code', code).not('removed_at', 'is', null).select('code').maybeSingle();
+  if (!data) return { error: 'Host tidak ditemukan.' };
+  await log('live_host_restore', { code, by: g.me.username });
+  return done(`Host ${code} dipulihkan. Buat ulang akun portalnya bila perlu.`);
+}
+
+// Hapus permanen hanya untuk host tanpa histori sama sekali (mis. salah ketik)
+export async function purgeHostAction(_: LState | undefined, f: FormData): Promise<LState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  const code = str(f, 'code');
+  if (!CODE.test(code) || code === 'PART_TIME') return { error: 'Host tidak valid.' };
+  const sb = db();
+  const { data: hist } = await sb.rpc('live_host_history', { p_code: code });
+  const hh = (hist ?? {}) as Record<string, number>;
+  if (Object.values(hh).some((n) => Number(n) > 0)) return { error: `${code} punya histori (${hh.sesi ?? 0} sesi, ${hh.jadwal_lalu ?? 0} jadwal lalu); gunakan Hapus host biasa.` };
+  await sb.from('live_schedule').delete().eq('host_code', code);
+  await sb.rpc('host_account_delete', { p_host_code: code });
+  const { error } = await sb.from('live_hosts').delete().eq('code', code);
+  if (error) return { error: 'Gagal menghapus permanen.' };
+  await log('live_host_purge', { code, by: g.me.username });
+  return done(`Host ${code} dihapus permanen.`);
 }
