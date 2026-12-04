@@ -56,7 +56,7 @@ export default async function LiveHostPage({ searchParams }: PageProps<'/live/ho
     <>
       <PageHead title="Performa Host" desc="Omzet live akun toko per host di rentang filter. Target bulanan diprorata sesuai jumlah hari rentang. Host ditentukan dari mapping manual, spreadsheet host, atau nama di judul live."
         f={f} source="live_sessions (akun toko) + mapping host" />
-      {canEditModule(me, 'live') ? <p className="small"><Link href="/live/pengaturan">Atur host, target, dan kehadiran</Link></p> : null}
+      {canEditModule(me, 'live') ? <p className="small"><Link href={`/live/pengaturan?bulan=${f.to.slice(0, 7)}`}>Atur host, target, dan kehadiran</Link></p> : null}
       {d.unmapped.sessions ? (
         <div className="notice" role="status">
           {int(d.unmapped.sessions)} sesi ({rp(d.unmapped.gmv ?? 0, true)}) belum punya host{d.unmapped.detected.length ? `, nama terdeteksi: ${d.unmapped.detected.map((x) => x.name).join(', ')}` : ''}. Omzetnya ikut di total tetapi tidak di rincian host.

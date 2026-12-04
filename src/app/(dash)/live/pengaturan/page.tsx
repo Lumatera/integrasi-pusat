@@ -4,8 +4,9 @@ import { TargetFill } from './target-fill';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { dateTime, int, rp } from '@/lib/format';
-import { loadLiveMonth, monthLabel, monthOf } from '../_lib/data';
-import { parseFilters } from '@/lib/filters';
+import { loadLiveMonth, monthLabel } from '../_lib/data';
+import { todayWib } from '@/lib/filters';
+import Link from 'next/link';
 import {
   addHostAction, createHostAccountAction, purgeHostAction, removeHostAction, restoreHostAction, deleteAliasAction, deleteHostAccountAction, resetHostPasswordAction, saveAdsCostAction, saveAttendanceAction, saveParamsAction, saveTargetsAction, setSessionHostAction, updateHostAction,
 } from '../_lib/actions';
@@ -17,7 +18,10 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
   const me = await requirePage('live', 'pengaturan');
   const canEdit = canEditModule(me, 'live');
   const sp = await searchParams;
-  const month = monthOf(parseFilters(sp).to);
+  // Bulan yang diatur dipilih sendiri di halaman ini (default bulan berjalan), tidak mengikuti filter tanggal
+  const month = typeof sp.bulan === 'string' && /^\d{4}-\d{2}$/.test(sp.bulan) ? sp.bulan : todayWib().slice(0, 7);
+  const shiftM = (k: number) => { const [yy, mm] = month.split('-').map(Number); return new Date(Date.UTC(yy, mm - 1 + k, 1)).toISOString().slice(0, 7); };
+  const monthHref = (m: string) => `/live/pengaturan?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([k, v]) => typeof v === 'string' && k !== 'bulan')) as Record<string, string>, bulan: m })}`;
   const onlyUnmapped = sp.sesi !== 'semua';
   try {
     const d = await loadLiveMonth(month);
@@ -49,6 +53,13 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
     return (
       <>
         <PageHead title="Pengaturan Live" desc="Kebutuhan Live yang tidak tersedia dari API: host, mapping host ke sesi, target, kehadiran, biaya iklan live, dan parameter komisi." bare />
+        <div className="row month-pick" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <span className="small muted">Bulan yang diatur (target, kehadiran, biaya iklan, mapping sesi):</span>
+          <Link className="btn ghost" href={monthHref(shiftM(-1))}>‹</Link>
+          <b style={{ minWidth: 130, textAlign: 'center' }}>{monthLabel(month)}</b>
+          <Link className="btn ghost" href={monthHref(shiftM(1))}>›</Link>
+          {month !== todayWib().slice(0, 7) ? <Link className="small" href={monthHref(todayWib().slice(0, 7))}>Bulan ini</Link> : null}
+        </div>
         <p className="small muted">Pengaturan bulanan (target, kehadiran, biaya iklan, mapping) untuk <b>{monthLabel(month)}</b>, mengikuti tanggal akhir filter atas.</p>
         {disabled ? <div className="notice" role="status">Mode lihat saja. Perubahan hanya untuk leader divisi Live.</div> : null}
 
