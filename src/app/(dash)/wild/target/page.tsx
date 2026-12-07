@@ -86,7 +86,7 @@ export default async function WildTarget({ searchParams }: PageProps<'/wild/targ
 
     return (
       <>
-        <PageHead title="Wild Series · Target & Kontrol PKS" bare
+        <PageHead title="Wild Series · Target PKS" bare
           desc={`Target PKS ${int(total(targetsAt(params, today) as Record<string, number>))} pcs kumulatif per bulan (gabungan DOMW & SIDEFW). Bulan evaluasi pertama mulai tanggal launching ${dateOnly(launch)}. Capaian tidak dibatasi 100%.`} />
         {sel && selBy && selT ? (
           <section className="panel stack">
@@ -204,6 +204,6 @@ export default async function WildTarget({ searchParams }: PageProps<'/wild/targ
   try {
     return await view();
   } catch (e) {
-    return <><PageHead title="Wild Series · Target & Kontrol PKS" bare /><ErrorPanel error={e} /></>;
+    return <><PageHead title="Wild Series · Target PKS" bare /><ErrorPanel error={e} /></>;
   }
 }

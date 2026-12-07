@@ -1,6 +1,6 @@
 # Wild Series Control
 
-Modul `wild` (menu **Wild Series**, hanya akun akses penuh: developer/superadmin). Pengganti situs lama di GPT Sites,
+Modul `wild` (menu **Wild Series**: akun akses penuh, dan divisi yang diberi akses modul di halaman Akses). Pengganti situs lama di GPT Sites,
 dibangun dari dokumen "Spesifikasi Fungsional & Aturan Bisnis — Wild Series Control v1.0 (baseline v107)".
 
 Tampilan boleh berubah. Aturan bisnis dan rumus di bawah tidak boleh berubah tanpa adendum PKS, dan perubahan dicatat
@@ -12,7 +12,10 @@ sebagai versi parameter baru dengan tanggal berlaku.
 |---|---|
 | `/wild` | Ringkasan: KPI sales per produk/ukuran, grafik harian, per kanal, target bulan berjalan, ringkasan PO & finance |
 | `/wild/penjualan` | Filter produk/ukuran, kanal × produk, rekap harian, rincian transaksi (bukti) |
-| `/wild/target` | Target & Kontrol PKS: capaian per bulan evaluasi, jadwal laporan, parameter + riwayat versi |
+| `/wild/target` | Target PKS: capaian unit & **nilai Rupiah** per ukuran/SKU, alokasi target hak NAI Rp1 M, parameter + riwayat versi |
+| `/wild/kontrol` | Kontrol PKS: ringkasan akta, arus perhitungan kontrak, jadwal (laporan pertama, evaluasi, lead time, batas kirim, target selesai) |
+| `/wild/pengajuan` | Pengajuan Harga khusus: Draft BD → Review tim → Persetujuan NAI (bukti) → Pelaksanaan → Evaluasi; peran tim |
+| `/wild/pembayaran` | Pembayaran & Mutasi: target pembayaran NAI per bulan (alokasi invoice), rencana master, debit bank Moota, pencocokan |
 | `/wild/stok` | PO, pengiriman vendor, penerimaan (PIC, bukti, selisih), HPP barang diterima, stok gudang |
 | `/wild/finance` | Tab Ringkasan, Parameter, Invoice, Pembayaran, Alokasi, Panduan |
 | `/wild/report` | Report NAI Daily/Weekly/Monthly (pratinjau → Final), Report History, revisi, cetak/PDF |
@@ -56,6 +59,27 @@ Form input manualnya sudah dihapus dari halaman; dashboard membaca saja.
 - Baris dari sheet dicatat apa adanya; pengaman alokasi (`ws_allocation_guard`) hanya untuk input manual. Alokasi melebihi invoice
   dan uang muka tanpa invoice muncul di daftar periksa Finance.
 - Rumus invoice di sheet (qty × HPP Rp122.100, kategori Rebranding) disimpan apa adanya; rumus modul (`invoice_formula`) tidak diubah.
+
+## Tarif acuan & nilai Rupiah (migrasi `0076_wild_tarif.sql`)
+
+- `harga_dasar` = tarif acuan operasional pemilik: 50 ml Rp250.000, 100 ml Rp350.000 (berlaku 15 Jun 2026). Rekap hak NAI = qty × tarif × `nai_pct` (65%)
+  → Rp162.500 / Rp227.500 per pcs. Acuan operasional, bukan Gross/Net Revenue terverifikasi. Teruji sama dengan situs lama
+  (report 22–30 Nov = Rp245.765.000; kewajiban 72.206 pcs diterima = Rp12.505.870.000).
+- `nai_target_rp` per SKU (325/325/175/175 jt) dan `nai_commitment` Rp1 M/bulan (setelah bulan evaluasi pertama).
+- Report: retur & complimentary selalu ditampilkan sebagai informasi (nilai acuan); hanya masuk dasar invoice bila formula Juni–Juli.
+- Report historis = invoice Hak NAI di Finance; periode = sehari setelah invoice sebelumnya s.d. tanggal invoice (nama file bukti
+  INV0017–INV0020 salah tempel, jadi tidak dipakai). Dibandingkan dengan hitungan dashboard per periode.
+- `loadAgg` membaca `ws_agg` per potongan 31 hari (batas 1.000 baris PostgREST; sebelum perbaikan, data setelah ±Okt terpotong).
+
+## Master payment & Pengajuan Harga (migrasi `0077_wild_master_pengajuan.sql`)
+
+- Sumber `master_plan` (Rincian Detail, kolom I = rekening CV NAI 1340077777141), `master_moota` (Mutasi Moota, uraian berisi
+  NUANSA AROMA INDONESIA, DB), `master_recon` (Rekonsiliasi APRV PAID, kolom E = rekening CV NAI). Edge Function hanya menyimpan baris
+  yang cocok + baris judul kolom; data pembayaran lain perusahaan tidak disimpan. Tabel: `ws_pay_plans`, `ws_bank_debits`, `ws_pay_recon`.
+- KPI: pengajuan aktif = Payment & masuk rekap; menunggu approval = PENDING/perlu validasi & belum dibayar; PAID perlu dicocokkan =
+  PAID di master tanpa debit bank dengan nominal sama ±3 hari (pencocokan otomatis, usulan; pemeriksa tetap cek bukti Kopra).
+- Pengajuan Harga: `ws_price_requests`, `ws_price_request_events`, `ws_team_roles` (bd/marketplace/finance/pemilik; akun akses penuh = pemilik).
+  Aturan perpindahan status di `src/lib/wild/pengajuan.ts` (diuji). Pemeriksaan harian: `ws_daily_checks` (bar status di semua halaman Wild).
 
 ## Aturan inti
 

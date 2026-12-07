@@ -10,7 +10,7 @@ import { hppAt, lastRefresh, loadAgg, loadParams, num, paramAt, tariffAt } from 
 import { CHANNEL_LABEL, DATE_BASIS_LABEL, PRODUCTS, PRODUCT_CODES, daysBetween, productName, sumByProduct, total, type ProductCode } from '@/lib/wild/rules';
 import { SyncBar } from '../_ui';
 
-const LIMIT = 3000;
+const LIMIT = 1000;   // batas baris PostgREST per permintaan
 
 export default async function WildSales({ searchParams }: PageProps<'/wild/penjualan'>) {
   const me = await requirePage('wild', 'penjualan');

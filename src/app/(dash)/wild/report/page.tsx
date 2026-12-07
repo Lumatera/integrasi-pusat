@@ -6,8 +6,8 @@ import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { addDays, todayWib } from '@/lib/filters';
 import { dateOnly, dateTime, int, pct, rp } from '@/lib/format';
-import { computeReport } from '@/lib/wild/data';
-import { CHANNEL_LABEL, FORMULA_LABEL, calendarWeeks, monthRange, type ReportPayload } from '@/lib/wild/rules';
+import { computeReport, loadAdj, loadAgg, loadFinance, loadParams, num, paramAt, tariffAt } from '@/lib/wild/data';
+import { CHANNEL_LABEL, FORMULA_LABEL, PRODUCT_CODES, calendarWeeks, invoiceBasis, monthRange, rekapValue, sumByProduct, total, type InvoiceFormula, type ReportPayload } from '@/lib/wild/rules';
 import { finalizeReport } from '../actions';
 import { Tabs } from '../_ui';
 import { PrintButton } from './print-button';
@@ -138,11 +138,46 @@ export default async function WildReport({ searchParams }: PageProps<'/wild/repo
         const t = (r.totals ?? {}) as { sales?: number; final?: number; invoice?: number | null };
         return { ...r, kind: KIND_LABEL[r.kind] ?? r.kind, status: r.status === 'final' ? 'Final' : 'Digantikan', sales: t.sales ?? null, final: t.final ?? null, invoice: t.invoice ?? null, href: `/wild/report?id=${r.id}` };
       });
+      // Report historis = invoice Hak NAI di spreadsheet Finance. Periode = sehari setelah invoice sebelumnya s.d. tanggal invoice
+      // (bulan pertama mulai launching). Dibandingkan dengan hitungan dashboard untuk periode yang sama.
+      const [fin, params] = await Promise.all([loadFinance(), loadParams()]);
+      const launch = paramAt(params, 'launch_date', null, today)?.value_text ?? '2026-06-15';
+      const invs = fin.invoices.filter((i) => i.status === 'terbit' && i.category !== 'produksi').sort((a, b) => (a.issued_date < b.issued_date ? -1 : 1));
+      const aggAll = await loadAgg(launch, today);
+      const hist = await Promise.all(invs.map(async (inv, i) => {
+        const from = i === 0 ? launch : addDays(invs[i - 1].issued_date, 1);
+        const to = inv.issued_date;
+        const formula = (paramAt(params, 'invoice_formula', null, from)?.value_text ?? 'sales_only') as InvoiceFormula;
+        const by = sumByProduct(aggAll.filter((r) => r.d >= from && r.d <= to));
+        const adj = formula === 'sales_minus_return_plus_comp' ? await loadAdj(from, to) : [];
+        const basisBy = Object.fromEntries(PRODUCT_CODES.map((c) => [c, invoiceBasis(formula, by[c],
+          adj.filter((a) => a.kind === 'retur' && a.product === c).reduce((t, a) => t + a.qty, 0),
+          adj.filter((a) => a.kind === 'complimentary' && a.product === c).reduce((t, a) => t + a.qty, 0))]));
+        const dashQty = total(basisBy);
+        const dashVal = rekapValue(basisBy, tariffAt(params, from), num(paramAt(params, 'nai_pct', null, from)));
+        const nameMismatch = !!inv.evidence_name && !inv.evidence_name.match(new RegExp(`\\b${Number(to.slice(8, 10))}\\b`));
+        return {
+          inv: inv.inv_no, from, to, method: formula === 'sales_minus_return_plus_comp' ? '(Sales − retur + comp) × 65%' : 'Sales × 65%',
+          qty: inv.qty, amount: inv.amount, dashQty, dashVal, dQty: inv.qty == null ? null : dashQty - Number(inv.qty), dVal: dashVal == null ? null : dashVal - inv.amount,
+          evidence: inv.evidence_name, flag: nameMismatch ? 'Nama bukti tidak sesuai periode' : '',
+          href: `/wild/report?tab=weekly&dari=${from}&sampai=${to}`,
+        };
+      }));
       return (
         <>
           {head}
           <section className="panel">
-            <div className="panel-head"><h2>Report History</h2><p>Klik periode untuk melihat & mencetak. Arsip historis: {ARCHIVE.map(([a, b]) => `${dateOnly(a)}–${dateOnly(b)}`).join(', ')} (terbitkan lewat tab Weekly dengan periode tersebut).</p></div>
+            <div className="panel-head"><h2>Report historis (invoice Hak NAI di Finance)</h2>
+              <p>{hist.length} periode. Qty & nominal = report yang sudah ditagihkan; kolom dashboard = hitungan ulang dari data saat ini untuk periode yang sama. Klik periode untuk pratinjau.</p></div>
+            <DataTable rows={hist} csv="wild-report-historis" empty="Belum ada invoice Hak NAI dari spreadsheet." cols={[
+              { key: 'inv', label: 'Invoice' }, { key: 'from', label: 'Dari', fmt: 'date', link: 'href' }, { key: 'to', label: 'Sampai', fmt: 'date' }, { key: 'method', label: 'Metode' },
+              { key: 'qty', label: 'Qty report', fmt: 'int' }, { key: 'amount', label: 'Nominal report', fmt: 'rp' }, { key: 'dashQty', label: 'Qty dashboard', fmt: 'int' },
+              { key: 'dashVal', label: 'Nominal dashboard', fmt: 'rp' }, { key: 'dQty', label: 'Selisih qty', fmt: 'int' }, { key: 'dVal', label: 'Selisih nominal', fmt: 'rp' },
+              { key: 'evidence', label: 'Bukti', fmt: 'clip' }, { key: 'flag', label: 'Catatan', fmt: 'clip' },
+            ]} />
+          </section>
+          <section className="panel">
+            <div className="panel-head"><h2>Report Final dari dashboard</h2><p>Klik periode untuk melihat & mencetak. Arsip historis: {ARCHIVE.map(([a, b]) => `${dateOnly(a)}–${dateOnly(b)}`).join(', ')} (terbitkan lewat tab Weekly dengan periode tersebut).</p></div>
             <DataTable rows={rows} empty="Belum ada laporan Final." cols={[
               { key: 'period_from', label: 'Dari', fmt: 'date', link: 'href' }, { key: 'period_to', label: 'Sampai', fmt: 'date' }, { key: 'kind', label: 'Jenis' },
               { key: 'version', label: 'Versi', fmt: 'int' }, { key: 'status', label: 'Status', fmt: 'tag' }, { key: 'sales', label: 'Sales', fmt: 'int' },

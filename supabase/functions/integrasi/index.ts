@@ -5364,8 +5364,11 @@ async function wildSheetsRoute(req: Request, h: Record<string, string>): Promise
         }
       } else {
         const v = await sheetValues(token, s.spreadsheet_id, `${quoteTab(s.sheet)}!${s.cols}`, s.render === 'formatted');
+        // Filter baris: regex sumber (mis. rekening CV NAI di sheet master) atau SKU Wild. Baris lain tidak disimpan.
+        const re = s.filter_re ? new RegExp(s.filter_re, 'i') : null;
         rows = v.map((cells, i) => ({ row_no: i + 1, cells }))
-          .filter((r) => s.sku_col == null || r.row_no <= s.header_rows || WILD_SKU_RE.test(String(r.cells[s.sku_col] ?? '')))
+          .filter((r) => (re ? r.row_no === s.header_rows : r.row_no <= s.header_rows)   // sheet master: hanya baris judul kolom
+            || (re ? re.test(String(r.cells[s.filter_col ?? 0] ?? '')) : s.sku_col == null || WILD_SKU_RE.test(String(r.cells[s.sku_col] ?? ''))))
           .filter((r) => r.cells.some((c) => c !== '' && c != null));
       }
       if (!rows.length) throw new Error('Sheet kosong atau tidak terbaca');
@@ -5384,7 +5387,9 @@ async function wildSheetsRoute(req: Request, h: Record<string, string>): Promise
     }
   }
   const { data: applied, error: aerr } = ok.length ? await db.rpc('ws_sheets_apply', { p_sources: ok }) : { data: null, error: null };
-  return json({ fetched: result, applied: aerr ? `error: ${aerr.message}` : applied }, 200, h);
+  const masterOk = ok.filter((k) => k.startsWith('master_'));
+  const { data: appliedMaster, error: merr } = masterOk.length ? await db.rpc('ws_sheets_apply_master', { p_sources: masterOk }) : { data: null, error: null };
+  return json({ fetched: result, applied: aerr ? `error: ${aerr.message}` : applied, master: merr ? `error: ${merr.message}` : appliedMaster }, 200, h);
 }
 
 // ---------- Shopee Affiliate: performa per affiliate (AMS) ----------

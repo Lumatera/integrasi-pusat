@@ -1,7 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { editGuard } from '@/lib/access';
+import { editGuard, getMe, type Me } from '@/lib/access';
+import { checkTransition, type Role, type Status } from '@/lib/wild/pengajuan';
+import { wildRole } from '@/lib/wild/data';
 import { db, rpc } from '@/lib/db';
 import { todayWib, addDays } from '@/lib/filters';
 import { parseIdNumber } from '@/lib/sku/csv';
@@ -112,5 +114,100 @@ export async function finalizeReport(_: State, f: FormData): Promise<State> {
     if (prev?.length) await sb.from('ws_reports').update({ status: 'digantikan' }).eq('id', prev[0].id);
     await audit(actor, version > 1 ? 'report_revise' : 'report_final', 'ws_reports', data.id, prev?.[0] ?? null, { kind, from, to, version, totals: payload.totals }, note);
     return done(['/wild/report', '/wild/rekonsiliasi'], `Laporan ${kind} ${from}${from === to ? '' : ` – ${to}`} diterbitkan Final (versi ${version}).`);
+  });
+}
+
+// ------------------------------------------------------------------ Pengajuan Harga & peran tim
+// Peran: akun akses penuh = Pemilik; selain itu dari ws_team_roles (diatur Pemilik). Melihat modul Wild wajib punya akses modul.
+async function viewGuard(): Promise<{ me: Me; role: Role | null }> {
+  const me = await getMe();
+  if (!me || me.hostCode || !(me.full || me.modules.has('wild'))) throw new Error('Tidak punya akses ke modul Wild Series.');
+  return { me, role: await wildRole(me) };
+}
+const num0 = (f: FormData, k: string) => { const v = str(f, k, 30); if (!v) return null; const n = parseIdNumber(v); return n == null || !Number.isFinite(n) ? NaN : n; };
+
+export async function createPriceRequest(_: State, f: FormData): Promise<State> {
+  return run(async () => {
+    const { me, role } = await viewGuard();
+    if (role !== 'bd' && role !== 'pemilik') return { error: 'Draft pengajuan dibuat oleh Business Development (atau Pemilik).' };
+    const title = str(f, 'title', 160); const rationale = str(f, 'rationale', 2000);
+    const product = opt(f, 'product'); const channel = opt(f, 'channel');
+    const normal = num0(f, 'normal_price'); const proposed = num0(f, 'proposed_price'); const minp = num0(f, 'min_price'); const qty = num0(f, 'qty_plan');
+    const from = opt(f, 'period_from'); const to = opt(f, 'period_to'); const evalMonth = opt(f, 'eval_month');
+    if (!title || !rationale) return { error: 'Judul dan dasar pengajuan wajib diisi.' };
+    if (proposed == null || Number.isNaN(proposed) || [normal, minp, qty].some((x) => Number.isNaN(x))) return { error: 'Angka harga/qty tidak valid.' };
+    if (product && !PRODUCT_CODES.includes(product as never)) return { error: 'Produk tidak dikenal.' };
+    if ((from && !ISO.test(from)) || (to && !ISO.test(to)) || (from && to && from > to)) return { error: 'Periode promo tidak valid.' };
+    if (evalMonth && !/^\d{4}-\d{2}$/.test(evalMonth)) return { error: 'Periode evaluasi tidak valid.' };
+    const sb = db();
+    const { data, error } = await sb.from('ws_price_requests').insert({
+      title, product, channel, normal_price: normal, proposed_price: proposed, min_price: minp, qty_plan: qty == null ? null : Math.round(qty),
+      period_from: from, period_to: to, eval_month: evalMonth, rationale, created_by: me.username,
+    }).select('id').single();
+    if (error) return { error: error.message };
+    await sb.from('ws_price_request_events').insert({ request_id: data.id, actor: me.username, role, to_status: 'draft', note: 'Draft dibuat' });
+    await audit(me.username, 'price_request_create', 'ws_price_requests', data.id, null, { title, proposed });
+    return done(['/wild/pengajuan'], `Draft pengajuan #${data.id} dibuat.`);
+  });
+}
+
+export async function movePriceRequest(_: State, f: FormData): Promise<State> {
+  return run(async () => {
+    const { me, role } = await viewGuard();
+    const id = Number(str(f, 'id', 20)); const to = str(f, 'to', 20) as Status;
+    const note = opt(f, 'note', 1000); const naiRef = opt(f, 'nai_ref', 500); const evaluation = opt(f, 'evaluation', 2000);
+    const qtyActual = num0(f, 'qty_actual');
+    if (Number.isNaN(qtyActual)) return { error: 'Qty aktual tidak valid.' };
+    const sb = db();
+    const { data: req } = await sb.from('ws_price_requests').select('id, status').eq('id', id).maybeSingle();
+    if (!req) return { error: 'Pengajuan tidak ditemukan.' };
+    const err = checkTransition(req.status as Status, to, role, { note, naiRef, evaluation });
+    if (err) return { error: err };
+    const patch: Record<string, unknown> = { status: to, updated_at: new Date().toISOString() };
+    if (naiRef) patch.nai_decision_ref = naiRef;
+    if (evaluation) patch.evaluation = evaluation;
+    if (qtyActual != null) patch.qty_actual = Math.round(qtyActual);
+    // Kunci optimistis: hanya berubah bila status masih sama (cegah dua orang memproses bersamaan)
+    const { data: upd, error } = await sb.from('ws_price_requests').update(patch).eq('id', id).eq('status', req.status).select('id');
+    if (error) return { error: error.message };
+    if (!upd?.length) return { error: 'Status pengajuan sudah berubah. Muat ulang halaman.' };
+    await sb.from('ws_price_request_events').insert({ request_id: id, actor: me.username, role, from_status: req.status, to_status: to, note: [note, naiRef && `Bukti NAI: ${naiRef}`, evaluation].filter(Boolean).join(' · ') || null });
+    await audit(me.username, 'price_request_move', 'ws_price_requests', id, { status: req.status }, patch, note);
+    return done(['/wild/pengajuan'], `Pengajuan #${id} dipindah ke status baru.`);
+  });
+}
+
+export async function setTeamRole(_: State, f: FormData): Promise<State> {
+  return run(async () => {
+    const { me, role } = await viewGuard();
+    if (role !== 'pemilik') return { error: 'Peran tim diatur oleh Pemilik.' };
+    const username = str(f, 'username', 80); const r = str(f, 'role', 20);
+    if (!username) return { error: 'Isi username.' };
+    const sb = db();
+    const { data: user } = await sb.from('admin_users').select('username').eq('username', username).maybeSingle();
+    if (!user) return { error: `Akun ${username} tidak ditemukan.` };
+    if (r === 'hapus') {
+      await sb.from('ws_team_roles').delete().eq('username', username);
+      await audit(me.username, 'team_role_remove', 'ws_team_roles', username, null, null);
+      return done(['/wild/pengajuan'], `Peran ${username} dihapus.`);
+    }
+    if (!['bd', 'marketplace', 'finance', 'pemilik'].includes(r)) return { error: 'Peran tidak dikenal.' };
+    const { error } = await sb.from('ws_team_roles').upsert({ username, role: r, updated_by: me.username, updated_at: new Date().toISOString() });
+    if (error) return { error: error.message };
+    await audit(me.username, 'team_role_set', 'ws_team_roles', username, null, { role: r });
+    return done(['/wild/pengajuan'], `Peran ${username} disimpan. Pastikan divisinya punya akses modul Wild Series di halaman Akses.`);
+  });
+}
+
+// ------------------------------------------------------------------ pemeriksaan harian
+export async function recordDailyCheck(_: State, f: FormData): Promise<State> {
+  return run(async () => {
+    const actor = await guard();
+    const yes = (k: string) => f.get(k) === 'on';
+    const row = { check_date: todayWib(), checked_by: actor, checked_at: new Date().toISOString(), sales_ok: yes('sales_ok'), sheets_ok: yes('sheets_ok'), finance_ok: yes('finance_ok'), note: opt(f, 'note', 1000) };
+    const { error } = await db().from('ws_daily_checks').upsert(row);
+    if (error) return { error: error.message };
+    await audit(actor, 'daily_check', 'ws_daily_checks', row.check_date, null, row);
+    return done(['/wild'], 'Pemeriksaan harian dicatat.');
   });
 }

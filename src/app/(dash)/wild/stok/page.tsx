@@ -7,7 +7,7 @@ import { todayWib } from '@/lib/filters';
 import { int } from '@/lib/format';
 import { loadParams, loadPo, loadStock, num, paramAt } from '@/lib/wild/data';
 import { PRODUCTS, productName } from '@/lib/wild/rules';
-import { SheetSources, Verify } from '../_ui';
+import { Bar, SheetSources, Verify } from '../_ui';
 
 const SKU: Record<string, string> = {
   DOMW50: 'SCNT-DOMW-50-BOX-U', DOMW100: 'SCNT-DOMW-100-BOX-U', SIDEFW50: 'SCNT-SIDEFW-50-BOX-U', SIDEFW100: 'SCNT-SIDEFW-100-BOX-U',
@@ -19,10 +19,14 @@ export default async function WildStock() {
   const today = todayWib();
   const view = async () => {
     const params = await loadParams();
-    const [po, sheetStock, { data: stock }] = await Promise.all([
+    const [po, sheetStock, { data: stock }, { data: grand }] = await Promise.all([
       loadPo(params), loadStock(),
       db().from('sku_single').select('sku_code, stock').in('sku_code', Object.values(SKU)),
+      db().from('ws_sheet_rows').select('cells').eq('source', 'po').limit(60),
     ]);
+    // Sel GRAND TOTAL di tab PO dibandingkan dengan jumlah rincian SKU (sel total sumber pernah salah).
+    const grandRow = (grand ?? []).map((r) => r.cells as unknown[]).find((c) => String(c?.[1] ?? '').trim().toUpperCase() === 'GRAND TOTAL' && c?.[3] != null && c[3] !== '');
+    const grandTotal = grandRow ? Number(String(grandRow[3]).replace(/[^0-9]/g, '')) || null : null;
     const stockOf = (c: string) => (stock ?? []).find((s) => s.sku_code === SKU[c])?.stock ?? null;
     const ref = num(paramAt(params, 'po_total_ref', null, today));
     const minShip = num(paramAt(params, 'po_min_shipment', null, today));
@@ -58,11 +62,33 @@ export default async function WildStock() {
         <SheetSources keys={['po', 'sj', 'stock']} canEdit={canEdit} />
         <section className="kpis">
           <Kpi lead label="Total PO tercatat" cur={po.totals.po} f="int" note={ref != null ? `Acuan PKS ${int(ref)} pcs (perlu verifikasi)` : undefined} />
-          <Kpi label="Dikirim vendor" cur={po.totals.sent} f="int" />
+          <Kpi label="Dikirim vendor (SJ)" cur={po.totals.sent} f="int" />
           <Kpi label="Diterima" cur={po.totals.received} f="int" />
           <Kpi label="Dalam perjalanan" cur={po.totals.inTransit} f="int" />
           <Kpi label="Belum diterima" cur={po.totals.notReceived} f="int" />
           <Kpi label="HPP barang diterima" cur={po.totals.hppReceived} f="rp" note={po.totals.hppReceived == null && po.totals.received ? 'HPP belum lengkap' : undefined} />
+        </section>
+
+        <section className="panel stack">
+          <div className="panel-head"><h2>Diterima vs PO</h2><p>Dari kolom TOTAL DITERIMA tab PO.</p></div>
+          <div className="grid grid-2">
+            {byProduct.map((r) => (
+              <div key={r.product} className="stack" style={{ gap: 4 }}>
+                <div className="row" style={{ justifyContent: 'space-between' }}><span className="small">{r.name}</span><b className="small">{int(r.received)} / {int(r.po)} pcs</b></div>
+                <Bar ratio={r.po ? r.received / r.po : null} />
+              </div>
+            ))}
+          </div>
+          {grandTotal != null && grandTotal !== po.totals.po ? (
+            <div className="notice" role="status">Rekonsiliasi PO: jumlah empat SKU {int(po.totals.po)} unit, tetapi sel GRAND TOTAL di tab PO {int(grandTotal)} unit. Dashboard memakai rincian SKU; sel total di sheet perlu diperbaiki.</div>
+          ) : null}
+        </section>
+
+        <section className="panel">
+          <div className="panel-head"><h2>Rekonsiliasi penerimaan surat jalan</h2><p>Qty SJ = rincian pembanding, bukan tambahan stok atau penerimaan PO.</p></div>
+          <DataTable search={false} rows={byProduct.map((r) => ({ name: r.name, recv: r.received, sj: r.sent, diff: r.received - r.sent }))} cols={[
+            { key: 'name', label: 'Produk' }, { key: 'recv', label: 'Diterima pada PO', fmt: 'int' }, { key: 'sj', label: 'Qty surat jalan', fmt: 'int' }, { key: 'diff', label: 'Selisih PO − SJ', fmt: 'int' },
+          ]} />
         </section>
 
         <section className="panel">

@@ -1,5 +1,7 @@
 // Hanya untuk server: db() menolak dipanggil di browser.
 import { db, rpc } from '@/lib/db';
+import type { Me } from '@/lib/access';
+import type { Role } from './pengajuan';
 import { PRODUCT_CODES, buildReport, type AdjRow, type AggRow, type InvoiceFormula, type ProductCode, type ReportPayload } from './rules';
 
 export interface ParamRow {
@@ -48,9 +50,18 @@ export const tariffAt = (rows: ParamRow[], date: string) => byProductParam(rows,
 export const hppAt = (rows: ParamRow[], date: string) => byProductParam(rows, 'hpp', date);
 export const naiTargetsAt = (rows: ParamRow[], date: string) => byProductParam(rows, 'nai_target_rp', date);
 
+// ws_agg = satu baris per tanggal × kanal × produk. PostgREST membatasi 1.000 baris per panggilan (rentang Juni–Desember
+// ±1.450 baris), jadi dibaca per potongan 31 hari (maks. 31 × 5 kanal × 4 produk = 620 baris) lalu digabung.
 export async function loadAgg(from: string, to: string): Promise<AggRow[]> {
-  const rows = await rpc<AggRow[]>('ws_agg', { p_from: from, p_to: to });
-  return (rows ?? []).map((r) => ({ ...r, qty: Number(r.qty), orders: Number(r.orders), value: r.value == null ? null : Number(r.value) }));
+  const chunks: [string, string][] = [];
+  for (let a = from; a <= to; ) {
+    const end = new Date(`${a}T00:00:00Z`); end.setUTCDate(end.getUTCDate() + 30);
+    const b = end.toISOString().slice(0, 10) < to ? end.toISOString().slice(0, 10) : to;
+    chunks.push([a, b]);
+    const next = new Date(`${b}T00:00:00Z`); next.setUTCDate(next.getUTCDate() + 1); a = next.toISOString().slice(0, 10);
+  }
+  const parts = await Promise.all(chunks.map(([a, b]) => rpc<AggRow[]>('ws_agg', { p_from: a, p_to: b })));
+  return parts.flat().map((r) => ({ ...r, qty: Number(r.qty), orders: Number(r.orders), value: r.value == null ? null : Number(r.value) }));
 }
 
 export async function loadAdj(from: string, to: string): Promise<AdjRow[]> {
@@ -83,7 +94,7 @@ export interface Shipment {
 export interface PoSummary {
   pos: { po_no: string; po_date: string; supplier: string | null; note: string | null }[];
   lines: PoLine[]; shipments: Shipment[];
-  byProduct: { product: string; po: number; sent: number; received: number; inTransit: number; notReceived: number; hppReceived: number | null }[];
+  byProduct: { product: string; po: number; sent: number; received: number; sjReceived: number; inTransit: number; notReceived: number; hppReceived: number | null }[];
   totals: { po: number; sent: number; received: number; inTransit: number; notReceived: number; hppReceived: number | null };
   discrepancies: Shipment[];
 }
@@ -103,15 +114,22 @@ export async function loadPo(params?: ParamRow[]): Promise<PoSummary> {
     if (line?.hpp_unit != null) return Number(line.hpp_unit);
     return num(paramAt(p, 'hpp', s.product, s.received_date ?? s.sent_date ?? '9999-12-31'));
   };
+  // Diterima mengikuti kolom TOTAL DITERIMA di tab PO (sumber resmi penerimaan, sama dengan situs lama).
+  // Surat Jalan = pembanding (qty kirim per SJ); bila tab PO belum ada nilainya, pakai penerimaan dari SJ.
   const byProduct = PRODUCT_CODES.map((c) => {
-    const po = L.filter((l) => l.product === c).reduce((t, l) => t + Number(l.qty), 0);
+    const ls = L.filter((l) => l.product === c);
+    const po = ls.reduce((t, l) => t + Number(l.qty), 0);
     const ss = S.filter((s) => s.product === c);
     const sent = ss.reduce((t, s) => t + Number(s.qty_sent), 0);
-    const received = ss.reduce((t, s) => t + Number(s.qty_received ?? 0), 0);
+    const sjReceived = ss.reduce((t, s) => t + Number(s.qty_received ?? 0), 0);
+    const sheetRecv = ls.some((l) => l.qty_received_sheet != null) ? ls.reduce((t, l) => t + Number(l.qty_received_sheet ?? 0), 0) : null;
+    const received = sheetRecv ?? sjReceived;
     const inTransit = ss.filter((s) => s.qty_received == null).reduce((t, s) => t + Number(s.qty_sent), 0);
-    const recvd = ss.filter((s) => s.qty_received != null);
-    const hpps = recvd.map((s) => { const h = hppOf(s); return h == null ? null : h * Number(s.qty_received); });
-    return { product: c, po, sent, received, inTransit, notReceived: po - received, hppReceived: hpps.some((h) => h == null) ? null : hpps.reduce<number>((t, h) => t + (h ?? 0), 0) };
+    const hppUnit = ls.find((l) => l.hpp_unit != null)?.hpp_unit ?? num(paramAt(p, 'hpp', c, '9999-12-31'));
+    const hppReceived = sheetRecv != null
+      ? (hppUnit == null ? null : Number(hppUnit) * sheetRecv)
+      : (() => { const h = ss.filter((s) => s.qty_received != null).map((s) => { const u = hppOf(s); return u == null ? null : u * Number(s.qty_received); }); return h.some((x) => x == null) ? null : h.reduce<number>((t, x) => t + (x ?? 0), 0); })();
+    return { product: c, po, sent, received, sjReceived, inTransit, notReceived: po - received, hppReceived };
   });
   const sum = (k: 'po' | 'sent' | 'received' | 'inTransit' | 'notReceived') => byProduct.reduce((t, r) => t + r[k], 0);
   return {
@@ -212,4 +230,44 @@ export async function loadSheetParams(): Promise<SheetParam[]> {
   const { data, error } = await db().from('ws_sheet_params').select('row_no, label, value_text, ref, approved_by, note').order('row_no');
   if (error) throw new Error(`ws_sheet_params: ${error.message}`);
   return (data ?? []) as SheetParam[];
+}
+
+// ------------------------------------------------------------------ Master payment (hanya baris CV NAI)
+export type PayPlan = { id: string; plan_date: string | null; description: string | null; nominal: number | null; paid: number | null; unpaid: number | null; status_payment: string | null; status_approval: string | null; data_kind: string | null; in_recap: boolean; note: string | null; debt_opening: number | null; plan_remaining: number | null };
+export type BankDebit = { mutasi_id: string; bank_date: string | null; amount: number; description: string | null };
+export type PayRecon = { id: string; scheduled: string | null; purpose: string | null; nominal: number | null; approval: string | null; paid_status: string | null; mutasi_id: string | null; bank_date: string | null; result: string | null };
+
+export async function loadMaster() {
+  const sb = db();
+  const [{ data: plans, error: e1 }, { data: debits, error: e2 }, { data: recon, error: e3 }] = await Promise.all([
+    sb.from('ws_pay_plans').select('*').order('plan_date', { ascending: true }),
+    sb.from('ws_bank_debits').select('mutasi_id, bank_date, amount, description').order('bank_date', { ascending: true }),
+    sb.from('ws_pay_recon').select('id, scheduled, purpose, nominal, approval, paid_status, mutasi_id, bank_date, result').order('scheduled', { ascending: true }),
+  ]);
+  const err = e1 ?? e2 ?? e3;
+  if (err) throw new Error(`master payment: ${err.message}`);
+  const P = ((plans ?? []) as PayPlan[]).map((p) => ({ ...p, nominal: p.nominal == null ? null : Number(p.nominal), paid: p.paid == null ? null : Number(p.paid) }));
+  const D = ((debits ?? []) as BankDebit[]).map((d) => ({ ...d, amount: Number(d.amount) }));
+  return { plans: P, debits: D, recon: (recon ?? []) as PayRecon[] };
+}
+
+// Pasangkan pembayaran berstatus PAID dengan debit bank: nominal sama, tanggal ±3 hari, satu debit dipakai sekali.
+// Hasil = usulan pencocokan otomatis (pemeriksa tetap memastikan tujuan & bukti Kopra di master).
+export function matchDebits<T extends { id: string; date: string | null; amount: number }>(items: T[], debits: BankDebit[], days = 3) {
+  const used = new Set<string>();
+  const dist = (a: string, b: string) => Math.abs((Date.parse(a) - Date.parse(b)) / 86400000);
+  const matched = items.map((it) => {
+    const cand = debits.filter((d) => !used.has(d.mutasi_id) && d.amount === it.amount && it.date && d.bank_date && dist(it.date, d.bank_date) <= days)
+      .sort((a, b) => dist(it.date!, a.bank_date!) - dist(it.date!, b.bank_date!))[0];
+    if (cand) used.add(cand.mutasi_id);
+    return { ...it, debit: cand ?? null };
+  });
+  return { matched, unusedDebits: debits.filter((d) => !used.has(d.mutasi_id)) };
+}
+
+// Peran tim Wild: akun akses penuh = Pemilik; lainnya dari ws_team_roles (diatur Pemilik di halaman Pengajuan Harga).
+export async function wildRole(me: Me): Promise<Role | null> {
+  if (me.full) return 'pemilik';
+  const { data } = await db().from('ws_team_roles').select('role').eq('username', me.username).maybeSingle();
+  return (data?.role as Role | undefined) ?? null;
 }
