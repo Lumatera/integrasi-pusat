@@ -6043,6 +6043,7 @@ const DATA_SCOPE_LIST = [
   'connections:read', 'overview:read', 'sync:read', 'fx:read',
   'seller:read', 'orders:read', 'products:read', 'returns:read',
   'ads:read', 'ams:read', 'video:read', 'live:read', 'affiliate:read', 'finance:read', 'chats:read', 'logistics:read',
+  'buyers:read',
 ];
 
 type DataRoute = { scope: string; run: (url: URL, h: Record<string, string>) => Promise<Response> };
@@ -6065,6 +6066,24 @@ function dataRoute(p: string): DataRoute | null {
     '/data/v1/sync-status': { scope: 'sync:read', run: (_u, h) => syncStatus(h) },
     '/data/v1/fx': { scope: 'fx:read', run: (_u, h) => fxList(h) },
     '/data/v1/chats': { scope: 'chats:read', run: (u, h) => waChatsList(u, h) },
+    // CDP / Customer 360°: pesanan per invoice + item SKU & qty + data pembeli (nama, HP, buyer_user_id, wilayah)
+    '/data/v1/customers/orders': { scope: 'buyers:read', run: async (u, h) => {
+      const from = u.searchParams.get('from') ?? ''; const to = u.searchParams.get('to') ?? '';
+      const ok = /^\d{4}-\d{2}-\d{2}$/;
+      if (!ok.test(from) || !ok.test(to) || to < from) return json({ error: 'from dan to (YYYY-MM-DD) wajib' }, 400, h);
+      if ((Date.parse(to) - Date.parse(from)) / DAY_MS > 31) return json({ error: 'Rentang maksimal 31 hari' }, 400, h);
+      const platform = u.searchParams.get('platform');
+      if (platform && !['shopee', 'tiktok_shop'].includes(platform)) return json({ error: 'platform: shopee atau tiktok_shop' }, 400, h);
+      const cid = u.searchParams.get('connection_id');
+      if (cid && !/^[0-9a-f-]{36}$/.test(cid)) return json({ error: 'connection_id tidak valid' }, 400, h);
+      const { data, error } = await db.rpc('data_customer_orders', {
+        p_from: from, p_to: to, p_platform: platform || null, p_connection: cid || null,
+        p_limit: Math.min(Math.max(Number(u.searchParams.get('limit') ?? 200) || 200, 1), 500),
+        p_offset: Math.max(Number(u.searchParams.get('offset') ?? 0) || 0, 0),
+      });
+      if (error) return json({ error: 'Gagal membaca data' }, 500, h);
+      return json(data, 200, h);
+    } },
     '/data/v1/returns': { scope: 'returns:read', run: (u, h) => dataTable('tiktok_returns', RETURN_COLS, 'update_time', u, h) },
     '/data/v1/seller/returns': { scope: 'seller:read', run: (u, h) => dataTable('tiktok_returns', RETURN_COLS, 'update_time', u, h) },
     '/data/v1/seller/returns/summary': { scope: 'seller:read', run: (u, h) => tiktokReturnsSummary(u, h) },

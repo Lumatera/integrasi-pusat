@@ -84,6 +84,15 @@ Semua memakai `connection_id` koneksi `shopee_affiliate`.
 ### chats:read
 - `GET /data/v1/chats`: chat WhatsApp Commerce.
 
+### buyers:read (pesanan + data pembeli, untuk CDP / Customer 360°)
+- `GET /data/v1/customers/orders?from=&to=[&platform=shopee|tiktok_shop][&connection_id=][&limit=200][&offset=0]`:
+  pesanan per invoice (Shopee dan TikTok Shop) berdasarkan tanggal pesanan WIB. Rentang maksimal 31 hari, `limit` maksimal 500.
+  Tiap pesanan berisi status, nilai (`gmv`, `buyer_paid`, `cancel_amount`, `refund_amount`), `items` (SKU seller, SKU platform,
+  nama, variasi, qty, harga, qty batal/retur), dan `buyer` (`user_id`, `username`, `name`, `phone`, `province`, `city`, `district`, `zipcode`).
+- Data pembeli bersifat pribadi. Scope ini diberikan terpisah dan hanya untuk sistem yang disetujui pemilik data.
+- Nama dan No. HP bisa tersamar (`*`) dari marketplace sesuai kebijakan Shopee/TikTok untuk logistik terintegrasi.
+  `name_masked` / `phone_masked` bernilai `true` bila tersamar. Nilai asli yang pernah tertangkap tidak ditimpa nilai tersamar.
+
 ### sync:read
 - `GET /data/v1/sync-status`: status sinkronisasi tiap koneksi.
 
