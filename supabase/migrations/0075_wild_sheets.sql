@@ -14,6 +14,7 @@ create table if not exists public.ws_sheet_sources (
   cols text not null default 'A:AB',
   sku_col int,                           -- kolom SKU (0 = A) untuk menyaring baris Wild; null = semua baris
   header_rows int not null default 0,    -- baris judul yang selalu ikut (untuk cek format)
+  render text not null default 'unformatted',  -- formatted = baca teks tampilan (sheet berlokal US tapi diketik tanggal/bulan)
   enabled boolean not null default true,
   sort int not null default 0,
   last_fetch_at timestamptz,
@@ -35,6 +36,11 @@ insert into public.ws_sheet_sources (key, label, spreadsheet_id, sheet, cols, sk
   ('fin_payment', 'Finance · Pembayaran',                 '1nYoZjKAOkPXm8q9IN25WKbUblx00aMgMyBNgbE_8Dcg', 'Pembayaran', 'A:K',  null, 0, 90),
   ('fin_alloc',   'Finance · Alokasi',                    '1nYoZjKAOkPXm8q9IN25WKbUblx00aMgMyBNgbE_8Dcg', 'Alokasi',    'A:N',  null, 0, 100)
 on conflict (key) do nothing;
+
+-- Untuk instalasi yang tabelnya sudah ada
+alter table public.ws_sheet_sources add column if not exists render text not null default 'unformatted';
+-- Tab PO berlokal US: "05/09/2026" (5 Sep) tersimpan sebagai 9 Mei, "20/06/2026" tetap teks. Baca teks tampilannya.
+update public.ws_sheet_sources set render = 'formatted' where key = 'po';
 
 -- Baris mentah per sumber (diganti utuh setiap sinkron berhasil). row_no = nomor baris di sheet (lazada: urutan).
 create table if not exists public.ws_sheet_rows (

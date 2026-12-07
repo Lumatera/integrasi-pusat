@@ -5312,9 +5312,9 @@ async function googleAccessToken(scope: string): Promise<string> {
   return j.access_token as string;
 }
 
-async function sheetValues(token: string, spreadsheetId: string, range: string): Promise<unknown[][]> {
+async function sheetValues(token: string, spreadsheetId: string, range: string, formatted = false): Promise<unknown[][]> {
   const u = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}`
-    + '?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER&majorDimension=ROWS';
+    + (formatted ? '?valueRenderOption=FORMATTED_VALUE' : '?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER') + '&majorDimension=ROWS';
   const r = await fetch(u, { headers: { authorization: `Bearer ${token}` } });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`Sheets ${r.status}: ${j?.error?.message ?? 'gagal membaca'}`);
@@ -5363,7 +5363,7 @@ async function wildSheetsRoute(req: Request, h: Record<string, string>): Promise
           }
         }
       } else {
-        const v = await sheetValues(token, s.spreadsheet_id, `${quoteTab(s.sheet)}!${s.cols}`);
+        const v = await sheetValues(token, s.spreadsheet_id, `${quoteTab(s.sheet)}!${s.cols}`, s.render === 'formatted');
         rows = v.map((cells, i) => ({ row_no: i + 1, cells }))
           .filter((r) => s.sku_col == null || r.row_no <= s.header_rows || WILD_SKU_RE.test(String(r.cells[s.sku_col] ?? '')))
           .filter((r) => r.cells.some((c) => c !== '' && c != null));
