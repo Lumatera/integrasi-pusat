@@ -60,12 +60,15 @@ export async function computeReport(kind: ReportPayload['kind'], from: string, t
 }
 
 export async function lastRefresh(): Promise<{ started_at: string; finished_at: string | null; status: string; error: string | null; details: Record<string, unknown> | null } | null> {
-  const { data } = await db().from('ops_sync_runs').select('started_at, finished_at, status, error, details').eq('module', 'wild').order('id', { ascending: false }).limit(1);
+  const { data } = await db().from('ops_sync_runs').select('started_at, finished_at, status, error, details').eq('module', 'wild').eq('job', 'ws_refresh').order('id', { ascending: false }).limit(1);
   return (data?.[0] as never) ?? null;
 }
 
 // ------------------------------------------------------------------ Stok & PO
-export interface PoLine { po_no: string; product: string; qty: number; hpp_unit: number | null }
+export interface PoLine {
+  po_no: string; product: string; qty: number; hpp_unit: number | null;
+  qty_received_sheet: number | null; sample_qty: number | null; shortage: number | null; status_sheet: string | null; receipts: { date: string | null; qty: number }[] | null;
+}
 export interface Shipment {
   id: number; po_no: string; ship_no: string; product: string; qty_sent: number; sent_date: string | null;
   qty_received: number | null; received_date: string | null; pic: string | null; evidence_url: string | null; note: string | null; created_at: string;
@@ -82,7 +85,7 @@ export async function loadPo(params?: ParamRow[]): Promise<PoSummary> {
   const sb = db();
   const [{ data: pos }, { data: lines }, { data: ships }, p] = await Promise.all([
     sb.from('ws_po').select('po_no, po_date, supplier, note').order('po_date', { ascending: false }),
-    sb.from('ws_po_lines').select('po_no, product, qty, hpp_unit'),
+    sb.from('ws_po_lines').select('po_no, product, qty, hpp_unit, qty_received_sheet, sample_qty, shortage, status_sheet, receipts'),
     sb.from('ws_shipments').select('*').order('created_at', { ascending: false }),
     params ? Promise.resolve(params) : loadParams(),
   ]);
@@ -113,9 +116,21 @@ export async function loadPo(params?: ParamRow[]): Promise<PoSummary> {
 }
 
 // ------------------------------------------------------------------ Finance
-export interface Invoice { id: number; inv_no: string; category: string; issued_date: string; period_from: string | null; period_to: string | null; amount: number; report_id: number | null; evidence_url: string | null; status: string; note: string | null; created_by: string }
-export interface Payment { id: number; pay_date: string; amount: number; category: string | null; ref: string | null; evidence_url: string | null; note: string | null; created_by: string; voided_at: string | null; void_reason: string | null }
-export interface Allocation { id: number; payment_id: number; invoice_id: number; amount: number; created_by: string; created_at: string; voided_at: string | null }
+// Kolom *_name, recipient, verify_status, pic: dari spreadsheet Finance (bukti = nama file di sheet).
+export interface Invoice {
+  id: number; inv_no: string; category: string; issued_date: string; period_from: string | null; period_to: string | null; amount: number; report_id: number | null;
+  evidence_url: string | null; status: string; note: string | null; created_by: string;
+  source: string; recipient: string | null; qty: number | null; hpp_unit: number | null; due_date: string | null; verify_status: string | null; evidence_name: string | null; pic: string | null;
+}
+export interface Payment {
+  id: number; pay_date: string; amount: number; category: string | null; ref: string | null; evidence_url: string | null; note: string | null; created_by: string;
+  voided_at: string | null; void_reason: string | null; source: string; recipient: string | null; verify_status: string | null; evidence_name: string | null; pic: string | null;
+}
+export interface Allocation {
+  id: number; payment_id: number; invoice_id: number | null; amount: number; created_by: string; created_at: string; voided_at: string | null;
+  source: string; alloc_ref: string | null; reduce_balance: boolean | null; verify_status: string | null; note: string | null;
+}
+const hasEvidence = (x: { evidence_url: string | null; evidence_name: string | null }) => !!(x.evidence_url || x.evidence_name);
 
 export const CATEGORY_LABEL: Record<string, string> = { nai: 'Hak NAI (penjualan)', produksi: 'Produksi / pengadaan', rebranding: 'Rebranding' };
 
@@ -145,9 +160,11 @@ export async function loadFinance() {
   const totalAlloc = liveAlloc.reduce((t, a) => t + a.amount, 0);
   const checks = {
     unallocated: livePay.filter((p) => allocOfPay(p.id) < p.amount).map((p) => ({ ...p, unallocated: p.amount - allocOfPay(p.id) })),
-    noEvidence: livePay.filter((p) => !p.evidence_url),
+    noEvidence: livePay.filter((p) => !hasEvidence(p)),
     noCategory: livePay.filter((p) => !p.category),
-    invoiceNoEvidence: liveInv.filter((i) => !i.evidence_url),
+    invoiceNoEvidence: liveInv.filter((i) => !hasEvidence(i)),
+    allocNoInvoice: liveAlloc.filter((a) => a.invoice_id == null),
+    overAllocated: liveInv.filter((i) => allocOfInv(i.id) > i.amount).map((i) => ({ ...i, over: allocOfInv(i.id) - i.amount })),
   };
   return {
     invoices: invoices.map((i) => ({ ...i, allocated: allocOfInv(i.id), remaining: i.status === 'terbit' ? i.amount - allocOfInv(i.id) : 0 })),
@@ -161,4 +178,31 @@ export async function loadFinance() {
     // Status rekonsiliasi: hanya "Selesai" bila tidak ada pembayaran tanpa bukti, belum teralokasi, atau tanpa kategori.
     reconciled: !checks.unallocated.length && !checks.noEvidence.length && !checks.noCategory.length,
   };
+}
+
+// ------------------------------------------------------------------ Spreadsheet
+export interface SheetSource {
+  key: string; label: string; spreadsheet_id: string; sheet: string; enabled: boolean;
+  last_fetch_at: string | null; last_apply_at: string | null; last_status: string | null; last_error: string | null; last_rows: number | null;
+}
+export async function loadSheetSources(keys: string[]): Promise<SheetSource[]> {
+  const { data, error } = await db().from('ws_sheet_sources')
+    .select('key, label, spreadsheet_id, sheet, enabled, last_fetch_at, last_apply_at, last_status, last_error, last_rows').in('key', keys).order('sort');
+  if (error) throw new Error(`ws_sheet_sources: ${error.message}`);
+  return (data ?? []) as SheetSource[];
+}
+export const sheetUrl = (id: string) => `https://docs.google.com/spreadsheets/d/${id}/edit`;
+
+export interface StockRow { product: string; sku: string; erp: number | null; wacom: number | null; total: number | null; allocated: number | null; so_erp: number | null; so_wacom: number | null; physical: number | null; diff: number | null; sheet_updated: string | null; synced_at: string }
+export async function loadStock(): Promise<StockRow[]> {
+  const { data, error } = await db().from('ws_stock').select('*');
+  if (error) throw new Error(`ws_stock: ${error.message}`);
+  return (data ?? []) as StockRow[];
+}
+
+export type SheetParam = { row_no: number; label: string; value_text: string | null; ref: string | null; approved_by: string | null; note: string | null };
+export async function loadSheetParams(): Promise<SheetParam[]> {
+  const { data, error } = await db().from('ws_sheet_params').select('row_no, label, value_text, ref, approved_by, note').order('row_no');
+  if (error) throw new Error(`ws_sheet_params: ${error.message}`);
+  return (data ?? []) as SheetParam[];
 }

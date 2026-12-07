@@ -1,5 +1,4 @@
 import { canEditModule, requirePage } from '@/lib/access';
-import { ActionForm } from '@/components/action-form';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db, rpc } from '@/lib/db';
@@ -7,12 +6,11 @@ import { addDays, parseFilters, todayWib } from '@/lib/filters';
 import { int } from '@/lib/format';
 import { lastRefresh, loadAgg } from '@/lib/wild/data';
 import { CHANNEL_LABEL, DATE_BASIS_LABEL, PRODUCTS, productName, sumByProduct, total, weeklyVsDaily, type ReportPayload } from '@/lib/wild/rules';
-import { addAdjustment, uploadManualOrders, voidAdjustment } from '../actions';
-import { ChannelSelect, ProductSelect, SyncBar, Tabs } from '../_ui';
+import { SheetSources, SyncBar, Tabs } from '../_ui';
 
 const TABS = [
   { id: 'sumber', label: 'Sumber & rekap' }, { id: 'pengecualian', label: 'Pengecualian' }, { id: 'cod', label: 'Status COD' },
-  { id: 'laporan', label: 'Daily vs Weekly' }, { id: 'input', label: 'Upload & Retur/Comp' }, { id: 'audit', label: 'Audit log' },
+  { id: 'laporan', label: 'Daily vs Weekly' }, { id: 'input', label: 'Retur, Comp & Lazada' }, { id: 'audit', label: 'Audit log' },
 ];
 
 export default async function WildRecon({ searchParams }: PageProps<'/wild/rekonsiliasi'>) {
@@ -115,69 +113,29 @@ export default async function WildRecon({ searchParams }: PageProps<'/wild/rekon
     }
 
     if (tab === 'input') {
-      const [{ data: adj }, { data: ups }] = await Promise.all([
-        sb.from('ws_adjustments').select('*').order('adj_date', { ascending: false }).limit(1000),
-        sb.from('raw_csv_imports').select('id, module, filename, rows_total, status, created_at').like('module', 'wild:%').order('id', { ascending: false }).limit(50),
+      const [{ data: adj }, { data: laz }] = await Promise.all([
+        sb.from('ws_adjustments').select('*').is('voided_at', null).order('adj_date', { ascending: false }).limit(2000),
+        sb.from('ws_manual_orders').select('order_id, seller_sku, order_date, qty, amount, status').eq('channel', 'lazada').order('order_date', { ascending: false }).limit(2000),
       ]);
-      const adjRows = (adj ?? []).map((a) => ({ ...a, kind: a.kind === 'retur' ? 'Retur' : 'Complimentary', product: productName(a.product), channel: a.channel ? CHANNEL_LABEL[a.channel] ?? a.channel : null, state: a.voided_at ? `Dibatalkan: ${a.void_reason ?? ''}` : 'Aktif' }));
+      const adjRows = (adj ?? []).map((a) => ({ ...a, kind: a.kind === 'retur' ? 'Retur' : 'Complimentary', product: productName(a.product) }));
       return (
         <>
           {head}
-          {canEdit ? (
-            <div className="grid grid-2">
-              <section className="panel stack">
-                <div className="panel-head"><h2>Upload pesanan Lazada / Blibli</h2>
-                  <p>CSV dengan judul kolom: order_id, tanggal (YYYY-MM-DD), sku, qty; opsional nilai, status. Satu baris error = seluruh file ditolak. Upload ulang order yang sama memperbarui, tidak menggandakan.</p></div>
-                <ActionForm action={uploadManualOrders} submit="Upload">
-                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                    <select className="input" name="channel" required defaultValue="" aria-label="Kanal">
-                      <option value="" disabled>Pilih kanal</option><option value="lazada">Lazada</option><option value="blibli">Blibli</option>
-                    </select>
-                    <input className="input" type="file" name="file" accept=".csv,text/csv" required />
-                  </div>
-                </ActionForm>
-              </section>
-              <section className="panel stack">
-                <div className="panel-head"><h2>Catat retur / complimentary</h2><p>Sumber: spreadsheet Barang In/Out. Wajib nomor referensi baris sumber.</p></div>
-                <ActionForm action={addAdjustment} submit="Simpan">
-                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                    <select className="input" name="kind" required defaultValue="" aria-label="Jenis">
-                      <option value="" disabled>Jenis</option><option value="retur">Retur</option><option value="complimentary">Complimentary</option>
-                    </select>
-                    <ProductSelect />
-                    <input className="input" type="date" name="adj_date" aria-label="Tanggal" required />
-                    <input className="input" name="qty" inputMode="numeric" placeholder="Qty" required />
-                    <input className="input" name="ref" placeholder="Ref. Barang In/Out" required />
-                    <ChannelSelect />
-                    <input className="input" name="order_id" placeholder="Order ID (opsional)" />
-                    <input className="input" name="note" placeholder="Catatan" />
-                  </div>
-                </ActionForm>
-                <ActionForm action={voidAdjustment} submit="Batalkan entri" danger confirmText="Batalkan entri ini?">
-                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                    <select className="input" name="id" required defaultValue="" aria-label="Entri">
-                      <option value="" disabled>Pilih entri</option>
-                      {(adj ?? []).filter((a) => !a.voided_at).map((a) => <option key={a.id} value={a.id}>#{a.id} {a.adj_date} {a.kind} {productName(a.product)} {a.qty} pcs</option>)}
-                    </select>
-                    <input className="input" name="reason" placeholder="Alasan" required />
-                  </div>
-                </ActionForm>
-              </section>
-            </div>
-          ) : null}
+          <SheetSources keys={['retur', 'comp', 'lazada']} canEdit={canEdit} />
           <section className="panel">
-            <div className="panel-head"><h2>Retur & complimentary</h2></div>
+            <div className="panel-head"><h2>Retur & complimentary</h2>
+              <p>Retur = Database Return OUT kategori Penjualan berstatus Layak. Complimentary = semua barang Wild di Database Barang Keluar Tanpa Pembelian.</p></div>
             <DataTable rows={adjRows} empty="Belum ada entri." cols={[
-              { key: 'id', label: 'ID', fmt: 'int' }, { key: 'adj_date', label: 'Tanggal', fmt: 'date' }, { key: 'kind', label: 'Jenis', fmt: 'tag' }, { key: 'product', label: 'Produk' },
-              { key: 'qty', label: 'Qty', fmt: 'int' }, { key: 'channel', label: 'Kanal' }, { key: 'order_id', label: 'Order ID' }, { key: 'ref', label: 'Ref' },
-              { key: 'source', label: 'Sumber' }, { key: 'state', label: 'Status', fmt: 'clip' }, { key: 'created_by', label: 'Oleh' },
+              { key: 'adj_date', label: 'Tanggal', fmt: 'date' }, { key: 'kind', label: 'Jenis', fmt: 'tag' }, { key: 'product', label: 'Produk' },
+              { key: 'qty', label: 'Qty', fmt: 'int' }, { key: 'note', label: 'Kategori · peminta', fmt: 'clip' }, { key: 'ref', label: 'Baris sumber' },
             ]} />
           </section>
           <section className="panel">
-            <div className="panel-head"><h2>Riwayat upload</h2></div>
-            <DataTable search={false} rows={ups ?? []} empty="Belum ada upload." cols={[
-              { key: 'created_at', label: 'Waktu', fmt: 'datetime' }, { key: 'module', label: 'Kanal' }, { key: 'filename', label: 'File', fmt: 'clip' },
-              { key: 'rows_total', label: 'Baris', fmt: 'int' }, { key: 'status', label: 'Status', fmt: 'tag' },
+            <div className="panel-head"><h2>Pesanan Lazada (SKU Wild)</h2>
+              <p>Dari tab Lazada_YYYY_MM. Item batal/gagal/retur tidak dihitung. Data pribadi pembeli tidak disimpan.</p></div>
+            <DataTable rows={laz ?? []} empty="Belum ada pesanan Lazada." cols={[
+              { key: 'order_date', label: 'Tanggal', fmt: 'date' }, { key: 'order_id', label: 'No. order' }, { key: 'seller_sku', label: 'SKU' },
+              { key: 'qty', label: 'Qty', fmt: 'int' }, { key: 'amount', label: 'Dibayar', fmt: 'rp' }, { key: 'status', label: 'Status', fmt: 'tag' },
             ]} />
           </section>
         </>
@@ -187,7 +145,7 @@ export default async function WildRecon({ searchParams }: PageProps<'/wild/rekon
     if (tab === 'audit') {
       const [{ data: log }, { data: runs }] = await Promise.all([
         sb.from('ws_audit').select('*').order('at', { ascending: false }).limit(1000),
-        sb.from('ops_sync_runs').select('started_at, finished_at, status, error, details').eq('module', 'wild').order('id', { ascending: false }).limit(50),
+        sb.from('ops_sync_runs').select('job, started_at, finished_at, status, error, details').eq('module', 'wild').order('id', { ascending: false }).limit(50),
       ]);
       return (
         <>
@@ -202,7 +160,7 @@ export default async function WildRecon({ searchParams }: PageProps<'/wild/rekon
           <section className="panel">
             <div className="panel-head"><h2>Riwayat sinkronisasi (50 terakhir)</h2><p>Bila sinkronisasi gagal, data terakhir yang valid tetap dipakai.</p></div>
             <DataTable search={false} rows={(runs ?? []).map((r) => ({ ...r, details: r.details ? JSON.stringify(r.details) : null }))} cols={[
-              { key: 'started_at', label: 'Mulai', fmt: 'datetime' }, { key: 'finished_at', label: 'Selesai', fmt: 'datetime' }, { key: 'status', label: 'Status', fmt: 'tag' },
+              { key: 'job', label: 'Proses' }, { key: 'started_at', label: 'Mulai', fmt: 'datetime' }, { key: 'finished_at', label: 'Selesai', fmt: 'datetime' }, { key: 'status', label: 'Status', fmt: 'tag' },
               { key: 'details', label: 'Hasil', fmt: 'clip' }, { key: 'error', label: 'Error', fmt: 'clip' },
             ]} />
           </section>

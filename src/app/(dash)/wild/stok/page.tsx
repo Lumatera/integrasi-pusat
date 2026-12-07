@@ -1,15 +1,13 @@
 import { canEditModule, requirePage } from '@/lib/access';
-import { ActionForm } from '@/components/action-form';
 import { Kpi } from '@/components/kpi';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { todayWib } from '@/lib/filters';
 import { int } from '@/lib/format';
-import { loadParams, loadPo, num, paramAt } from '@/lib/wild/data';
+import { loadParams, loadPo, loadStock, num, paramAt } from '@/lib/wild/data';
 import { PRODUCTS, productName } from '@/lib/wild/rules';
-import { addPo, addShipment, receiveShipment } from '../actions';
-import { ProductSelect, Verify } from '../_ui';
+import { SheetSources, Verify } from '../_ui';
 
 const SKU: Record<string, string> = {
   DOMW50: 'SCNT-DOMW-50-BOX-U', DOMW100: 'SCNT-DOMW-100-BOX-U', SIDEFW50: 'SCNT-SIDEFW-50-BOX-U', SIDEFW100: 'SCNT-SIDEFW-100-BOX-U',
@@ -21,8 +19,8 @@ export default async function WildStock() {
   const today = todayWib();
   const view = async () => {
     const params = await loadParams();
-    const [po, { data: stock }] = await Promise.all([
-      loadPo(params),
+    const [po, sheetStock, { data: stock }] = await Promise.all([
+      loadPo(params), loadStock(),
       db().from('sku_single').select('sku_code, stock').in('sku_code', Object.values(SKU)),
     ]);
     const stockOf = (c: string) => (stock ?? []).find((s) => s.sku_code === SKU[c])?.stock ?? null;
@@ -30,8 +28,18 @@ export default async function WildStock() {
     const minShip = num(paramAt(params, 'po_min_shipment', null, today));
     const lead = num(paramAt(params, 'po_lead_days', null, today));
 
-    const byProduct = po.byProduct.map((r) => ({ ...r, name: productName(r.product), sku: SKU[r.product], stock: stockOf(r.product) }));
-    const pending = po.shipments.filter((s) => s.qty_received == null);
+    const byProduct = po.byProduct.map((r) => {
+      const st = sheetStock.find((x) => x.product === r.product);
+      return { ...r, name: productName(r.product), sku: SKU[r.product], stock: stockOf(r.product), physical: st?.physical ?? null, allocated: st?.allocated ?? null, soDiff: st?.diff ?? null };
+    });
+    const stockUpdated = sheetStock[0]?.sheet_updated ?? null;
+    // Rekap tab PO di sheet: total PO, diterima per tanggal, sampel, kekurangan, status
+    const receiptDates = [...new Set(po.lines.flatMap((l) => (l.receipts ?? []).map((x) => x.date ?? '')))].filter(Boolean).sort();
+    const poSheet = po.lines.map((l) => {
+      const o: Record<string, unknown> = { name: productName(l.product), po: Number(l.qty), received: l.qty_received_sheet, sample: l.sample_qty, shortage: l.shortage, status: l.status_sheet };
+      for (const d of receiptDates) o[`r_${d}`] = (l.receipts ?? []).filter((x) => x.date === d).reduce((t, x) => t + Number(x.qty), 0) || null;
+      return o;
+    });
     const ships = po.shipments.map((s) => ({
       ...s, product: productName(s.product), status: s.qty_received == null ? 'Dalam perjalanan' : Number(s.qty_received) === Number(s.qty_sent) ? 'Diterima' : 'Diterima, selisih',
       diff: s.qty_received == null ? null : Number(s.qty_received) - Number(s.qty_sent), evidence: s.evidence_url ? 'Ada' : 'Belum',
@@ -46,7 +54,8 @@ export default async function WildStock() {
     return (
       <>
         <PageHead title="Wild Series · Sinkronisasi Stok & PO" bare
-          desc="Barang dalam perjalanan tidak dihitung sebagai diterima. Setiap penerimaan mencatat no. PO, no. pengiriman, tanggal, qty dikirim/diterima, selisih, bukti, dan PIC. HPP pengadaan = qty diterima × HPP." />
+          desc="PO dari tab rekap PO, pengiriman dari Tracking Surat Jalan, stok dari Master Stock. Semua dari spreadsheet. HPP pengadaan = qty diterima × HPP." />
+        <SheetSources keys={['po', 'sj', 'stock']} canEdit={canEdit} />
         <section className="kpis">
           <Kpi lead label="Total PO tercatat" cur={po.totals.po} f="int" note={ref != null ? `Acuan PKS ${int(ref)} pcs (perlu verifikasi)` : undefined} />
           <Kpi label="Dikirim vendor" cur={po.totals.sent} f="int" />
@@ -57,11 +66,13 @@ export default async function WildStock() {
         </section>
 
         <section className="panel">
-          <div className="panel-head"><h2>Status per produk</h2><p>Stok gudang dari modul SKU (dashboard = sumber kebenaran stok).</p></div>
+          <div className="panel-head"><h2>Status per produk</h2><p>Stok fisik dari Master Stock{stockUpdated ? ` (update sheet ${stockUpdated})` : ''}. Stok dashboard dari modul SKU sebagai pembanding.</p></div>
           <DataTable search={false} rows={byProduct} cols={[
             { key: 'name', label: 'Produk' }, { key: 'sku', label: 'SKU' }, { key: 'po', label: 'PO', fmt: 'int' }, { key: 'sent', label: 'Dikirim', fmt: 'int' },
             { key: 'received', label: 'Diterima', fmt: 'int' }, { key: 'inTransit', label: 'Dalam perjalanan', fmt: 'int' },
-            { key: 'notReceived', label: 'Belum diterima', fmt: 'int' }, { key: 'hppReceived', label: 'HPP diterima', fmt: 'rp' }, { key: 'stock', label: 'Stok gudang', fmt: 'int' },
+            { key: 'notReceived', label: 'Belum diterima', fmt: 'int' }, { key: 'hppReceived', label: 'HPP diterima', fmt: 'rp' },
+            { key: 'physical', label: 'Stok fisik (sheet)', fmt: 'int' }, { key: 'allocated', label: 'Dialokasikan pesanan', fmt: 'int' }, { key: 'soDiff', label: 'Selisih SO', fmt: 'int' },
+            { key: 'stock', label: 'Stok dashboard', fmt: 'int' },
           ]} />
         </section>
 
@@ -95,6 +106,15 @@ export default async function WildStock() {
         </section>
 
         <section className="panel">
+          <div className="panel-head"><h2>Rekap PO di spreadsheet</h2><p>Kolom DI TERIMA per tanggal, sampel, dan kekurangan apa adanya dari tab PO.</p></div>
+          <DataTable search={false} rows={poSheet} empty="Belum ada data PO dari spreadsheet." cols={[
+            { key: 'name', label: 'Produk' }, { key: 'po', label: 'Total PO', fmt: 'int' },
+            ...receiptDates.map((d) => ({ key: `r_${d}`, label: `Diterima ${d.slice(8, 10)}/${d.slice(5, 7)}`, fmt: 'int' as const })),
+            { key: 'sample', label: 'Sampel', fmt: 'int' }, { key: 'received', label: 'Total diterima', fmt: 'int' }, { key: 'shortage', label: 'Kekurangan', fmt: 'int' }, { key: 'status', label: 'Status', fmt: 'tag' },
+          ]} />
+        </section>
+
+        <section className="panel">
           <div className="panel-head"><h2>Daftar PO</h2></div>
           <DataTable search={false} rows={lines} empty="Belum ada PO tercatat." cols={[
             { key: 'po_no', label: 'No. PO' }, { key: 'po_date', label: 'Tanggal', fmt: 'date' }, { key: 'supplier', label: 'Vendor' },
@@ -102,61 +122,6 @@ export default async function WildStock() {
           ]} />
         </section>
 
-        {canEdit ? (
-          <div className="grid grid-2">
-            <section className="panel stack">
-              <div className="panel-head"><h2>Catat PO</h2></div>
-              <ActionForm action={addPo} submit="Simpan PO">
-                <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                  <input className="input" name="po_no" placeholder="No. PO" required />
-                  <input className="input" type="date" name="po_date" aria-label="Tanggal PO" required />
-                  <input className="input" name="supplier" placeholder="Vendor" defaultValue="CV NAI" />
-                </div>
-                {PRODUCTS.map((p) => (
-                  <div key={p.code} className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                    <span className="small" style={{ minWidth: 160 }}>{p.name}</span>
-                    <input className="input" name={`qty_${p.code}`} inputMode="numeric" placeholder="Qty" />
-                    <input className="input" name={`hpp_${p.code}`} inputMode="numeric" placeholder="HPP/pcs (kosong = parameter)" />
-                  </div>
-                ))}
-                <input className="input" name="note" placeholder="Catatan" />
-              </ActionForm>
-            </section>
-            <section className="panel stack">
-              <div className="panel-head"><h2>Catat pengiriman vendor</h2><p>Tercatat sebagai dalam perjalanan sampai diterima.</p></div>
-              <ActionForm action={addShipment} submit="Simpan pengiriman">
-                <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                  <select className="input" name="po_no" required defaultValue="" aria-label="PO">
-                    <option value="" disabled>Pilih PO</option>
-                    {po.pos.map((p) => <option key={p.po_no} value={p.po_no}>{p.po_no}</option>)}
-                  </select>
-                  <input className="input" name="ship_no" placeholder="No. pengiriman / surat jalan" required />
-                  <ProductSelect />
-                  <input className="input" name="qty_sent" inputMode="numeric" placeholder="Qty dikirim" required />
-                  <input className="input" type="date" name="sent_date" aria-label="Tanggal kirim" />
-                  <input className="input" name="evidence_url" placeholder="Link bukti (https://…)" />
-                  <input className="input" name="note" placeholder="Catatan" />
-                </div>
-              </ActionForm>
-              <div className="panel-head"><h2>Catat / koreksi penerimaan</h2></div>
-              <ActionForm action={receiveShipment} submit="Simpan penerimaan">
-                <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                  <select className="input" name="id" required defaultValue="" aria-label="Pengiriman">
-                    <option value="" disabled>Pilih pengiriman</option>
-                    {pending.map((s) => <option key={s.id} value={s.id}>#{s.id} {s.ship_no} · {productName(s.product)} · {int(s.qty_sent)} pcs</option>)}
-                    {po.shipments.filter((s) => s.qty_received != null).map((s) => <option key={s.id} value={s.id}>Koreksi #{s.id} {s.ship_no} · {productName(s.product)}</option>)}
-                  </select>
-                  <input className="input" name="qty_received" inputMode="numeric" placeholder="Qty diterima" required />
-                  <input className="input" type="date" name="received_date" aria-label="Tanggal terima" required />
-                  <input className="input" name="pic" placeholder="PIC penerima" required />
-                  <input className="input" name="evidence_url" placeholder="Link bukti terima (https://…)" />
-                  <input className="input" name="note" placeholder="Catatan selisih" />
-                  <input className="input" name="reason" placeholder="Alasan koreksi (wajib bila mengubah)" />
-                </div>
-              </ActionForm>
-            </section>
-          </div>
-        ) : null}
       </>
     );
   };

@@ -1,30 +1,19 @@
 import Link from 'next/link';
 import { canEditModule, requirePage } from '@/lib/access';
-import { ActionForm } from '@/components/action-form';
 import { Kpi } from '@/components/kpi';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
-import { db } from '@/lib/db';
 import { todayWib } from '@/lib/filters';
 import { int, pct, rp } from '@/lib/format';
-import { CATEGORY_LABEL, PARAM_KEYS, loadFinance, loadParams, loadPo, num, paramAt } from '@/lib/wild/data';
+import { CATEGORY_LABEL, PARAM_KEYS, loadFinance, loadParams, loadPo, loadSheetParams, num, paramAt } from '@/lib/wild/data';
 import { FORMULA_LABEL, PRODUCTS, productName, type InvoiceFormula } from '@/lib/wild/rules';
-import { addAllocation, addInvoice, addPayment, cancelInvoice, voidAllocation, voidPayment } from '../actions';
-import { Tabs, Verify } from '../_ui';
+import { SheetSources, Tabs, Verify } from '../_ui';
 
 const TABS = [
   { id: 'ringkasan', label: 'Ringkasan' }, { id: 'parameter', label: 'Parameter' }, { id: 'invoice', label: 'Invoice' },
   { id: 'pembayaran', label: 'Pembayaran' }, { id: 'alokasi', label: 'Alokasi' }, { id: 'panduan', label: 'Panduan' },
 ];
 
-function CategorySelect({ optional = false }: { optional?: boolean }) {
-  return (
-    <select className="input" name="category" aria-label="Kategori" required={!optional} defaultValue="">
-      <option value="" disabled={!optional}>{optional ? 'Kategori belum jelas' : 'Pilih kategori'}</option>
-      {Object.entries(CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-    </select>
-  );
-}
 
 export default async function WildFinance({ searchParams }: PageProps<'/wild/finance'>) {
   const me = await requirePage('wild', 'finance');
@@ -35,17 +24,15 @@ export default async function WildFinance({ searchParams }: PageProps<'/wild/fin
   const view = async () => {
     const [fin, params] = await Promise.all([loadFinance(), loadParams()]);
     const po = await loadPo(params);
-    const reports = tab === 'invoice'
-      ? (await db().from('ws_reports').select('id, kind, period_from, period_to, version').eq('status', 'final').order('period_from', { ascending: false }).limit(200)).data ?? []
-      : [];
     const invLabel = new Map(fin.invoices.map((i) => [i.id, i.inv_no]));
     const status = fin.reconciled ? 'Rekonsiliasi lengkap' : 'Belum final';
 
     const head = (
       <>
         <PageHead title="Wild Series · Finance" bare
-          desc="Kewajiban (invoice) per kategori: Hak NAI, Produksi, Rebranding. Setiap pembayaran dicatat sekali dengan bukti, lalu dialokasikan ke invoice tanpa hitung ganda. Sisa kewajiban tidak final sebelum rekonsiliasi lengkap." />
+          desc="Invoice, pembayaran, alokasi, dan parameter dari spreadsheet Wild Series Control. Kewajiban per kategori: Hak NAI, Produksi, Rebranding. Sisa kewajiban tidak final sebelum rekonsiliasi lengkap." />
         <Tabs base="/wild/finance" tabs={TABS} active={tab} />
+        <SheetSources keys={['fin_param', 'fin_invoice', 'fin_payment', 'fin_alloc']} canEdit={canEdit} />
       </>
     );
 
@@ -58,12 +45,20 @@ export default async function WildFinance({ searchParams }: PageProps<'/wild/fin
           value: !r ? 'belum diisi' : r.value_text ? (FORMULA_LABEL[r.value_text as InvoiceFormula] ?? r.value_text) : k.endsWith('_pct') ? pct(r.value) : rp(r.value),
         };
       }));
+      const sheetParams = await loadSheetParams();
       const formulas = params.filter((r) => r.key === 'invoice_formula').map((r) => ({ since: r.effective_from, formula: FORMULA_LABEL[r.value_text as InvoiceFormula] ?? r.value_text, note: r.note }));
       return (
         <>
           {head}
           <section className="panel">
-            <div className="panel-head"><h2>Parameter keuangan yang berlaku hari ini</h2><p>Ubah lewat <Link href="/wild/target">Target & Kontrol PKS</Link> (selalu sebagai versi baru bertanggal berlaku).</p></div>
+            <div className="panel-head"><h2>Parameter Finance di spreadsheet</h2><p>Apa adanya dari tab Parameter (nilai, bukti, pengesah). Tidak mengubah rumus modul.</p></div>
+            <DataTable search={false} rows={sheetParams} empty="Belum ada parameter dari spreadsheet." cols={[
+              { key: 'label', label: 'Parameter' }, { key: 'value_text', label: 'Nilai' }, { key: 'ref', label: 'Referensi / bukti', fmt: 'clip' },
+              { key: 'approved_by', label: 'Disahkan oleh' }, { key: 'note', label: 'Keterangan', fmt: 'clip' },
+            ]} />
+          </section>
+          <section className="panel">
+            <div className="panel-head"><h2>Parameter rumus modul yang berlaku hari ini</h2><p>Ubah lewat <Link href="/wild/target">Target & Kontrol PKS</Link> (selalu sebagai versi baru bertanggal berlaku).</p></div>
             <DataTable search={false} rows={rows} cols={[
               { key: 'param', label: 'Parameter' }, { key: 'product', label: 'Produk' }, { key: 'value', label: 'Nilai' },
               { key: 'since', label: 'Berlaku sejak', fmt: 'date' }, { key: 'note', label: 'Dasar', fmt: 'clip' },
@@ -82,147 +77,56 @@ export default async function WildFinance({ searchParams }: PageProps<'/wild/fin
     }
 
     if (tab === 'invoice') {
-      const rows = fin.invoices.map((i) => ({ ...i, cat: CATEGORY_LABEL[i.category] ?? i.category, period: i.period_from ? `${i.period_from} – ${i.period_to ?? ''}` : '', evidence: i.evidence_url ? 'Ada' : 'Belum' }));
+      const rows = fin.invoices.map((i) => ({ ...i, cat: CATEGORY_LABEL[i.category] ?? i.category, evidence: i.evidence_name ?? (i.evidence_url ? 'Ada' : 'Belum') }));
       return (
         <>
           {head}
           <section className="panel">
             <div className="panel-head"><h2>Invoice / kewajiban</h2></div>
             <DataTable rows={rows} empty="Belum ada invoice." cols={[
-              { key: 'id', label: 'ID', fmt: 'int' }, { key: 'inv_no', label: 'No. invoice' }, { key: 'cat', label: 'Kategori' }, { key: 'issued_date', label: 'Tanggal', fmt: 'date' },
-              { key: 'period', label: 'Periode' }, { key: 'amount', label: 'Nilai', fmt: 'rp' }, { key: 'allocated', label: 'Terbayar (alokasi)', fmt: 'rp' },
-              { key: 'remaining', label: 'Sisa', fmt: 'rp' }, { key: 'status', label: 'Status', fmt: 'tag' }, { key: 'evidence', label: 'Bukti', link: 'evidence_url' }, { key: 'note', label: 'Catatan', fmt: 'clip' },
+              { key: 'inv_no', label: 'No. invoice' }, { key: 'issued_date', label: 'Tanggal', fmt: 'date' }, { key: 'recipient', label: 'Penerima' }, { key: 'cat', label: 'Kategori' },
+              { key: 'qty', label: 'Qty', fmt: 'int' }, { key: 'hpp_unit', label: 'HPP / unit', fmt: 'rp' }, { key: 'amount', label: 'Nilai', fmt: 'rp' }, { key: 'due_date', label: 'Jatuh tempo', fmt: 'date' },
+              { key: 'allocated', label: 'Terbayar (alokasi)', fmt: 'rp' }, { key: 'remaining', label: 'Sisa', fmt: 'rp' }, { key: 'verify_status', label: 'Verifikasi', fmt: 'tag' },
+              { key: 'status', label: 'Status', fmt: 'tag' }, { key: 'evidence', label: 'Bukti', fmt: 'clip' }, { key: 'pic', label: 'PIC' }, { key: 'note', label: 'Catatan', fmt: 'clip' },
             ]} />
           </section>
-          {canEdit ? (
-            <div className="grid grid-2">
-              <section className="panel stack">
-                <div className="panel-head"><h2>Catat invoice</h2><p>Untuk Hak NAI, tautkan ke laporan Final agar nilainya bisa ditelusuri.</p></div>
-                <ActionForm action={addInvoice} submit="Simpan invoice">
-                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                    <input className="input" name="inv_no" placeholder="No. invoice" required />
-                    <CategorySelect />
-                    <input className="input" type="date" name="issued_date" aria-label="Tanggal invoice" required />
-                    <input className="input" name="amount" inputMode="numeric" placeholder="Nilai (Rp)" required />
-                    <input className="input" type="date" name="period_from" aria-label="Periode dari" />
-                    <input className="input" type="date" name="period_to" aria-label="Periode sampai" />
-                    <select className="input" name="report_id" defaultValue="" aria-label="Laporan Final">
-                      <option value="">Tanpa laporan</option>
-                      {reports.map((r) => <option key={r.id} value={r.id}>{r.kind} {r.period_from}{r.period_from === r.period_to ? '' : ` – ${r.period_to}`} v{r.version}</option>)}
-                    </select>
-                    <input className="input" name="evidence_url" placeholder="Link bukti (https://…)" />
-                    <input className="input" name="note" placeholder="Catatan" />
-                  </div>
-                </ActionForm>
-              </section>
-              <section className="panel stack">
-                <div className="panel-head"><h2>Batalkan invoice</h2><p>Invoice tidak dihapus; status jadi batal dan alokasinya harus dibatalkan dulu.</p></div>
-                <ActionForm action={cancelInvoice} submit="Batalkan" danger confirmText="Batalkan invoice ini?">
-                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                    <select className="input" name="id" required defaultValue="" aria-label="Invoice">
-                      <option value="" disabled>Pilih invoice</option>
-                      {fin.invoices.filter((i) => i.status === 'terbit').map((i) => <option key={i.id} value={i.id}>{i.inv_no} · {rp(i.amount)}</option>)}
-                    </select>
-                    <input className="input" name="reason" placeholder="Alasan" required />
-                  </div>
-                </ActionForm>
-              </section>
-            </div>
-          ) : null}
         </>
       );
     }
 
     if (tab === 'pembayaran') {
-      const rows = fin.payments.map((p) => ({ ...p, cat: p.category ? CATEGORY_LABEL[p.category] : null, state: p.voided_at ? 'Dibatalkan' : !p.evidence_url || !p.category ? 'Perlu diperiksa' : p.unallocated > 0 ? 'Belum teralokasi penuh' : 'OK', evidence: p.evidence_url ? 'Ada' : 'Belum' }));
+      const rows = fin.payments.map((p) => ({ ...p, cat: p.category ? CATEGORY_LABEL[p.category] : null, state: p.voided_at ? 'Dibatalkan' : !(p.evidence_url || p.evidence_name) || !p.category ? 'Perlu diperiksa' : p.unallocated > 0 ? 'Belum teralokasi penuh' : 'OK', evidence: p.evidence_name ?? (p.evidence_url ? 'Ada' : 'Belum') }));
       return (
         <>
           {head}
           <section className="panel">
-            <div className="panel-head"><h2>Pembayaran</h2><p>Satu transfer = satu baris. Nomor referensi tidak boleh dobel.</p></div>
+            <div className="panel-head"><h2>Pembayaran</h2><p>Satu transfer = satu baris. Satu transfer ke beberapa invoice dirinci di Alokasi.</p></div>
             <DataTable rows={rows} empty="Belum ada pembayaran." cols={[
-              { key: 'id', label: 'ID', fmt: 'int' }, { key: 'pay_date', label: 'Tanggal', fmt: 'date' }, { key: 'amount', label: 'Nilai', fmt: 'rp' }, { key: 'cat', label: 'Kategori' },
-              { key: 'ref', label: 'Referensi' }, { key: 'allocated', label: 'Dialokasikan', fmt: 'rp' }, { key: 'unallocated', label: 'Belum dialokasikan', fmt: 'rp' },
-              { key: 'state', label: 'Status', fmt: 'tag' }, { key: 'evidence', label: 'Bukti', link: 'evidence_url' }, { key: 'note', label: 'Catatan', fmt: 'clip' },
+              { key: 'ref', label: 'Referensi' }, { key: 'pay_date', label: 'Tanggal', fmt: 'date' }, { key: 'recipient', label: 'Penerima' }, { key: 'cat', label: 'Kategori' },
+              { key: 'amount', label: 'Nilai', fmt: 'rp' }, { key: 'allocated', label: 'Dialokasikan', fmt: 'rp' }, { key: 'unallocated', label: 'Belum dialokasikan', fmt: 'rp' },
+              { key: 'verify_status', label: 'Verifikasi', fmt: 'tag' }, { key: 'state', label: 'Status', fmt: 'tag' }, { key: 'evidence', label: 'Bukti', fmt: 'clip' }, { key: 'pic', label: 'PIC' },
             ]} />
           </section>
-          {canEdit ? (
-            <div className="grid grid-2">
-              <section className="panel stack">
-                <div className="panel-head"><h2>Catat pembayaran</h2><p>Tanpa bukti atau kategori tetap bisa disimpan, tetapi masuk daftar periksa.</p></div>
-                <ActionForm action={addPayment} submit="Simpan pembayaran">
-                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                    <input className="input" type="date" name="pay_date" aria-label="Tanggal bayar" required />
-                    <input className="input" name="amount" inputMode="numeric" placeholder="Nilai (Rp)" required />
-                    <CategorySelect optional />
-                    <input className="input" name="ref" placeholder="No. referensi transfer" />
-                    <input className="input" name="evidence_url" placeholder="Link bukti (https://…)" />
-                    <input className="input" name="note" placeholder="Catatan" />
-                  </div>
-                </ActionForm>
-              </section>
-              <section className="panel stack">
-                <div className="panel-head"><h2>Batalkan pembayaran</h2><p>Untuk input salah/dobel. Alokasinya harus dibatalkan dulu.</p></div>
-                <ActionForm action={voidPayment} submit="Batalkan" danger confirmText="Batalkan pembayaran ini?">
-                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                    <select className="input" name="id" required defaultValue="" aria-label="Pembayaran">
-                      <option value="" disabled>Pilih pembayaran</option>
-                      {fin.payments.filter((p) => !p.voided_at).map((p) => <option key={p.id} value={p.id}>#{p.id} {p.pay_date} · {rp(p.amount)}{p.ref ? ` · ${p.ref}` : ''}</option>)}
-                    </select>
-                    <input className="input" name="reason" placeholder="Alasan" required />
-                  </div>
-                </ActionForm>
-              </section>
-            </div>
-          ) : null}
         </>
       );
     }
 
     if (tab === 'alokasi') {
-      const rows = fin.allocations.map((a) => ({ ...a, inv: invLabel.get(a.invoice_id) ?? a.invoice_id, state: a.voided_at ? 'Dibatalkan' : 'Aktif' }));
+      const payRef = new Map(fin.payments.map((p) => [p.id, p.ref ?? `#${p.id}`]));
+      const rows = fin.allocations.map((a) => ({
+        ...a, pay: payRef.get(a.payment_id) ?? a.payment_id, inv: a.invoice_id == null ? 'Uang muka (tanpa invoice)' : invLabel.get(a.invoice_id) ?? a.invoice_id,
+        reduce: a.reduce_balance == null ? null : a.reduce_balance ? 'Ya' : 'Tidak', state: a.voided_at ? 'Dibatalkan' : 'Aktif',
+      }));
       return (
         <>
           {head}
           <section className="panel">
-            <div className="panel-head"><h2>Alokasi pembayaran ke invoice</h2><p>Database menolak alokasi yang melebihi sisa pembayaran atau sisa invoice.</p></div>
+            <div className="panel-head"><h2>Alokasi pembayaran ke invoice</h2><p>Dicatat apa adanya dari sheet. Alokasi yang melebihi nilai invoice muncul di daftar periksa Ringkasan.</p></div>
             <DataTable rows={rows} empty="Belum ada alokasi." cols={[
-              { key: 'id', label: 'ID', fmt: 'int' }, { key: 'payment_id', label: 'Pembayaran #', fmt: 'int' }, { key: 'inv', label: 'Invoice' },
-              { key: 'amount', label: 'Nilai', fmt: 'rp' }, { key: 'state', label: 'Status', fmt: 'tag' }, { key: 'created_by', label: 'Oleh' }, { key: 'created_at', label: 'Dicatat', fmt: 'datetime' },
+              { key: 'alloc_ref', label: 'ID alokasi' }, { key: 'pay', label: 'Transfer' }, { key: 'inv', label: 'Invoice' }, { key: 'amount', label: 'Nilai', fmt: 'rp' },
+              { key: 'reduce', label: 'Kurangi saldo NAI' }, { key: 'verify_status', label: 'Verifikasi', fmt: 'tag' }, { key: 'state', label: 'Status', fmt: 'tag' }, { key: 'note', label: 'Dasar / bukti', fmt: 'clip' },
             ]} />
           </section>
-          {canEdit ? (
-            <div className="grid grid-2">
-              <section className="panel stack">
-                <div className="panel-head"><h2>Alokasikan</h2></div>
-                <ActionForm action={addAllocation} submit="Simpan alokasi">
-                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                    <select className="input" name="payment_id" required defaultValue="" aria-label="Pembayaran">
-                      <option value="" disabled>Pilih pembayaran</option>
-                      {fin.payments.filter((p) => !p.voided_at && p.unallocated > 0).map((p) => <option key={p.id} value={p.id}>#{p.id} {p.pay_date} · sisa {rp(p.unallocated)}</option>)}
-                    </select>
-                    <select className="input" name="invoice_id" required defaultValue="" aria-label="Invoice">
-                      <option value="" disabled>Pilih invoice</option>
-                      {fin.invoices.filter((i) => i.status === 'terbit' && i.remaining > 0).map((i) => <option key={i.id} value={i.id}>{i.inv_no} ({CATEGORY_LABEL[i.category]}) · sisa {rp(i.remaining)}</option>)}
-                    </select>
-                    <input className="input" name="amount" inputMode="numeric" placeholder="Nilai (Rp)" required />
-                  </div>
-                </ActionForm>
-              </section>
-              <section className="panel stack">
-                <div className="panel-head"><h2>Batalkan alokasi</h2></div>
-                <ActionForm action={voidAllocation} submit="Batalkan" danger confirmText="Batalkan alokasi ini?">
-                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                    <select className="input" name="id" required defaultValue="" aria-label="Alokasi">
-                      <option value="" disabled>Pilih alokasi</option>
-                      {fin.allocations.filter((a) => !a.voided_at).map((a) => <option key={a.id} value={a.id}>#{a.id} bayar #{a.payment_id} → {invLabel.get(a.invoice_id)} · {rp(a.amount)}</option>)}
-                    </select>
-                    <input className="input" name="reason" placeholder="Alasan" required />
-                  </div>
-                </ActionForm>
-              </section>
-            </div>
-          ) : null}
         </>
       );
     }
@@ -234,15 +138,16 @@ export default async function WildFinance({ searchParams }: PageProps<'/wild/fin
           <section className="panel stack">
             <h2>Alur pencatatan</h2>
             <ol className="small stack" style={{ paddingLeft: 18 }}>
+              <li>Semua pencatatan dilakukan di spreadsheet <b>Wild Series Control</b> (tab Invoice, Pembayaran, Alokasi, Parameter). Dashboard menarik datanya tiap 15 menit, atau saat tombol Sinkron spreadsheet ditekan.</li>
               <li>Catat <b>invoice</b> (kewajiban) per kategori: Hak NAI dari laporan Final, Produksi dari PO/penerimaan, Rebranding dari tagihan terkait.</li>
-              <li>Catat setiap <b>pembayaran</b> satu kali dengan link bukti transfer dan nomor referensi.</li>
-              <li><b>Alokasikan</b> pembayaran ke invoice. Satu pembayaran boleh dipecah ke beberapa invoice, tetapi totalnya tidak boleh melebihi nilai pembayaran.</li>
+              <li>Catat setiap <b>pembayaran</b> satu kali dengan bukti transfer dan nomor referensi unik.</li>
+              <li><b>Alokasikan</b> pembayaran ke invoice di tab Alokasi. Satu pembayaran boleh dipecah ke beberapa invoice, tetapi totalnya tidak boleh melebihi nilai pembayaran.</li>
               <li>Selesaikan daftar periksa di Ringkasan: pembayaran tanpa bukti, tanpa kategori, atau belum teralokasi.</li>
               <li>Sisa kewajiban baru dianggap final setelah daftar periksa kosong.</li>
             </ol>
             <h2>Aturan</h2>
             <ul className="small stack" style={{ paddingLeft: 18 }}>
-              <li>Data tidak dihapus. Koreksi dilakukan dengan membatalkan (dengan alasan) lalu mencatat ulang; semua tercatat di audit log.</li>
+              <li>Koreksi dilakukan di spreadsheet. Status verifikasi Ditolak/Batal di sheet membuat baris itu dianggap batal di dashboard.</li>
               <li>Hak NAI Jun–Jul = (Sales − Retur + Comp) × 65%; mulai Agustus = Sales × 65% dengan retur/comp dicatat terpisah. Berlaku sesuai tanggal di parameter.</li>
               <li>HPP tidak dipotong lagi dari hak NAI.</li>
               <li>Snapshot 10 Okt 2026 (belum final): barang diterima 58.294 pcs, belum diterima 14.206 pcs, pembayaran Rp2.645.435.000. Angka ini acuan pembanding saat input data historis, bukan saldo resmi.</li>
@@ -283,6 +188,8 @@ export default async function WildFinance({ searchParams }: PageProps<'/wild/fin
               ...chk.noCategory.map((p) => ({ issue: 'Pembayaran belum jelas kategorinya', ref: `#${p.id} ${p.ref ?? ''}`, date: p.pay_date, amount: p.amount })),
               ...chk.unallocated.map((p) => ({ issue: 'Pembayaran belum teralokasi penuh', ref: `#${p.id} ${p.ref ?? ''}`, date: p.pay_date, amount: p.unallocated })),
               ...chk.invoiceNoEvidence.map((i) => ({ issue: 'Invoice tanpa bukti', ref: i.inv_no, date: i.issued_date, amount: i.amount })),
+              ...chk.overAllocated.map((i) => ({ issue: 'Alokasi melebihi nilai invoice', ref: i.inv_no, date: i.issued_date, amount: i.over })),
+              ...chk.allocNoInvoice.map((a) => ({ issue: 'Alokasi tanpa invoice (uang muka)', ref: a.alloc_ref ?? `#${a.id}`, date: null, amount: a.amount })),
             ]}
             cols={[{ key: 'issue', label: 'Masalah', fmt: 'tag' }, { key: 'ref', label: 'Referensi' }, { key: 'date', label: 'Tanggal', fmt: 'date' }, { key: 'amount', label: 'Nilai', fmt: 'rp' }]} />
         </section>

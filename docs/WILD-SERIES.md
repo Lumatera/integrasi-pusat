@@ -34,6 +34,29 @@ sebagai versi parameter baru dengan tanggal berlaku.
 - `ws_reports`: snapshot Final (payload tidak bisa diubah, tidak bisa dihapus; revisi = versi baru, lama → `digantikan`).
 - `ws_audit`: semua perubahan dari halaman.
 
+## Sumber spreadsheet (migrasi `0075_wild_sheets.sql`)
+
+Stock, PO, Surat Jalan, Retur, Complimentary, Sales Lazada, dan Finance **hanya** diubah di Google Spreadsheet.
+Form input manualnya sudah dihapus dari halaman; dashboard membaca saja.
+
+| Sumber (`ws_sheet_sources.key`) | Spreadsheet · tab | Ke tabel | Aturan |
+|---|---|---|---|
+| `stock` | DATA PENJUALAN DAN PO · Master Stock | `ws_stock` | baris SKU Wild; ERP, WACOM, dialokasikan, fisik, selisih SO |
+| `po` | DATABASE PENJUALAN DAN PO · PO Q2 DOMINANT WILD SERIES 2026 | `ws_po`, `ws_po_lines` | hanya tab rekap (tab PART tidak dibaca); kolom DI TERIMA per tanggal → `receipts` |
+| `sj` | DATA PENJUALAN DAN PO · Tracking Surat Jalan | `ws_shipments` | baris SKU Wild, dijumlah per no. SJ × produk; diterima = tanggal SJ |
+| `retur` | Barang In dan Out · Database Return OUT | `ws_adjustments` (retur) | kategori **Penjualan** dan status **Layak** saja |
+| `comp` | Barang In dan Out · Database Barang Keluar Tanpa Pembelian | `ws_adjustments` (complimentary) | **semua** kategori (Free Gift, Sample, Aset Konten, Aset Live, Keperluan Pribadi) |
+| `lazada` | Lazada_Raw · semua tab `Lazada_YYYY_MM` | `ws_manual_orders` (lazada) | SKU DOMW/SIDEFW; item batal/gagal/retur tidak dihitung; **data pribadi pembeli tidak diambil** |
+| `fin_param`, `fin_invoice`, `fin_payment`, `fin_alloc` | Wild Series Control · Parameter, Invoice, Pembayaran, Alokasi | `ws_sheet_params`, `ws_invoices`, `ws_payments`, `ws_allocations` | status verifikasi Ditolak/Batal = batal; tanggal Invoice dibaca bulan/tanggal, Pembayaran & Alokasi tanggal/bulan |
+
+- Alur: pg_cron `wild-sheets` tiap 15 menit → `ws_sheets_trigger()` → Edge Function `/internal/wild-sheets` (service account,
+  scope `spreadsheets.readonly`) → `ws_sheet_rows` → `ws_sheets_apply(p_sources)`. Tombol **Sinkron spreadsheet** di halaman memicu hal yang sama.
+- Kredensial: secret Edge Function `GOOGLE_SERVICE_ACCOUNT_JSON` (isi file key JSON). Kelima spreadsheet di-share ke email service account sebagai **Viewer**.
+- Setiap sumber berdiri sendiri: format berubah (judul kolom tidak ditemukan) → sumber itu berstatus error, data terakhir yang berhasil tetap dipakai.
+- Baris dari sheet dicatat apa adanya; pengaman alokasi (`ws_allocation_guard`) hanya untuk input manual. Alokasi melebihi invoice
+  dan uang muka tanpa invoice muncul di daftar periksa Finance.
+- Rumus invoice di sheet (qty × HPP Rp122.100, kategori Rebranding) disimpan apa adanya; rumus modul (`invoice_formula`) tidak diubah.
+
 ## Aturan inti
 
 - SKU exact match; DOM ≠ DOMW, SIDE ≠ SIDEFW. Tidak cocok → pengecualian, tidak masuk total.

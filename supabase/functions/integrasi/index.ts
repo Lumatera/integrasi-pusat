@@ -5280,6 +5280,113 @@ async function pushDispatchRoute(req: Request, h: Record<string, string>): Promi
   return json({ notes: notes.length, sent, failed, removed: dead.length }, 200, h);
 }
 
+// ---------- Wild Series: sinkron Google Spreadsheet (baca saja) ----------
+// Dipanggil pg_cron tiap 15 menit dan tombol "Sinkron spreadsheet" (header x-cron-secret). Kredensial: env function
+// GOOGLE_SERVICE_ACCOUNT_JSON (isi file key JSON service account); spreadsheet di-share ke email service account itu
+// sebagai Viewer. Baris disaring ke SKU Wild (DOMW/SIDEFW) sebelum disimpan. Lazada: hanya 6 kolom non-pribadi.
+const WILD_SKU_RE = /DOMW|SIDEFW/i;
+const LAZADA_COLS = ['orderItemId', 'orderNumber', 'sellerSku', 'createTime', 'paidPrice', 'status'];
+
+function b64urlBytes(b: Uint8Array): string {
+  let s = ''; for (const x of b) s += String.fromCharCode(x);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function googleAccessToken(scope: string): Promise<string> {
+  const raw = Deno.env.get('GOOGLE_SERVICE_ACCOUNT_JSON');
+  if (!raw) throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON belum diset');
+  const sa = JSON.parse(raw) as { client_email: string; private_key: string; token_uri?: string };
+  const now = Math.floor(Date.now() / 1000);
+  const enc = (o: unknown) => b64urlBytes(new TextEncoder().encode(JSON.stringify(o)));
+  const aud = sa.token_uri || 'https://oauth2.googleapis.com/token';
+  const unsigned = `${enc({ alg: 'RS256', typ: 'JWT' })}.${enc({ iss: sa.client_email, scope, aud, iat: now, exp: now + 3600 })}`;
+  const der = Uint8Array.from(atob(sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '')), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned)));
+  const r = await fetch(aud, {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${b64urlBytes(sig)}` }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error(`Token Google gagal (${r.status}): ${j.error_description ?? j.error ?? ''}`);
+  return j.access_token as string;
+}
+
+async function sheetValues(token: string, spreadsheetId: string, range: string): Promise<unknown[][]> {
+  const u = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}`
+    + '?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER&majorDimension=ROWS';
+  const r = await fetch(u, { headers: { authorization: `Bearer ${token}` } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`Sheets ${r.status}: ${j?.error?.message ?? 'gagal membaca'}`);
+  return (j.values ?? []) as unknown[][];
+}
+
+async function sheetTitles(token: string, spreadsheetId: string): Promise<string[]> {
+  const r = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}?fields=sheets.properties.title`,
+    { headers: { authorization: `Bearer ${token}` } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`Sheets ${r.status}: ${j?.error?.message ?? 'gagal membaca daftar tab'}`);
+  return ((j.sheets ?? []) as { properties: { title: string } }[]).map((s) => s.properties.title);
+}
+
+const quoteTab = (t: string) => `'${t.replace(/'/g, "''")}'`;
+
+async function wildSheetsRoute(req: Request, h: Record<string, string>): Promise<Response> {
+  const expected = await readSecret('cron_secret');
+  const got = req.headers.get('x-cron-secret') ?? '';
+  if (!expected || !safeEqual(got, expected)) return json({ error: 'Tidak diizinkan' }, 401, h);
+  const { data: sources, error } = await db.from('ws_sheet_sources').select('*').eq('enabled', true).order('sort');
+  if (error) return json({ error: error.message }, 500, h);
+  let token: string;
+  try { token = await googleAccessToken('https://www.googleapis.com/auth/spreadsheets.readonly'); }
+  catch (e) {
+    const msg = (e as Error).message;
+    await db.from('ws_sheet_sources').update({ last_fetch_at: new Date().toISOString(), last_status: 'error', last_error: msg }).eq('enabled', true);
+    return json({ error: msg }, 200, h);
+  }
+  const ok: string[] = []; const result: Record<string, unknown> = {};
+  for (const s of sources ?? []) {
+    try {
+      let rows: { row_no: number; cells: unknown[] }[] = [];
+      if (s.key === 'lazada') {
+        const tabs = (await sheetTitles(token, s.spreadsheet_id)).filter((t) => new RegExp(`^${s.sheet}\\d{4}_\\d{2}$`).test(t)).sort();
+        let n = 0;
+        for (const tab of tabs) {
+          const v = await sheetValues(token, s.spreadsheet_id, `${quoteTab(tab)}!${s.cols}`);
+          if (!v.length) continue;
+          const head = (v[0] ?? []).map((x) => String(x ?? '').trim());
+          const idx = LAZADA_COLS.map((c) => head.indexOf(c));
+          if (idx.some((i) => i < 0)) throw new Error(`Tab ${tab}: kolom ${LAZADA_COLS.filter((_, k) => idx[k] < 0).join(', ')} tidak ditemukan`);
+          for (const row of v.slice(1)) {
+            if (!WILD_SKU_RE.test(String(row[idx[2]] ?? ''))) continue;
+            rows.push({ row_no: ++n, cells: [tab, ...idx.map((i) => row[i] ?? null)] });   // data pribadi tidak diambil
+          }
+        }
+      } else {
+        const v = await sheetValues(token, s.spreadsheet_id, `${quoteTab(s.sheet)}!${s.cols}`);
+        rows = v.map((cells, i) => ({ row_no: i + 1, cells }))
+          .filter((r) => s.sku_col == null || r.row_no <= s.header_rows || WILD_SKU_RE.test(String(r.cells[s.sku_col] ?? '')))
+          .filter((r) => r.cells.some((c) => c !== '' && c != null));
+      }
+      if (!rows.length) throw new Error('Sheet kosong atau tidak terbaca');
+      const del = await db.from('ws_sheet_rows').delete().eq('source', s.key);
+      if (del.error) throw new Error(del.error.message);
+      for (let i = 0; i < rows.length; i += 500) {
+        const ins = await db.from('ws_sheet_rows').insert(rows.slice(i, i + 500).map((r) => ({ source: s.key, row_no: r.row_no, cells: r.cells })));
+        if (ins.error) throw new Error(ins.error.message);
+      }
+      await db.from('ws_sheet_sources').update({ last_fetch_at: new Date().toISOString() }).eq('key', s.key);
+      ok.push(s.key); result[s.key] = rows.length;
+    } catch (e) {
+      const msg = (e as Error).message;
+      result[s.key] = `error: ${msg}`;
+      await db.from('ws_sheet_sources').update({ last_fetch_at: new Date().toISOString(), last_status: 'error', last_error: msg }).eq('key', s.key);
+    }
+  }
+  const { data: applied, error: aerr } = ok.length ? await db.rpc('ws_sheets_apply', { p_sources: ok }) : { data: null, error: null };
+  return json({ fetched: result, applied: aerr ? `error: ${aerr.message}` : applied }, 200, h);
+}
+
 // ---------- Shopee Affiliate: performa per affiliate (AMS) ----------
 const SHOPEE_AFF_EVERY_MS = 60 * 60 * 1000;
 
@@ -6628,6 +6735,7 @@ async function route(req: Request): Promise<Response> {
     if (req.method === 'POST' && p === '/internal/live-sync') return await liveSyncRoute(req, h);
     if (req.method === 'POST' && p === '/internal/promo-sync') return await promoSyncRoute(req, h);
     if (req.method === 'POST' && p === '/internal/push-dispatch') return await pushDispatchRoute(req, h);
+    if (req.method === 'POST' && p === '/internal/wild-sheets') return await wildSheetsRoute(req, h);
     if (req.method === 'POST' && p === '/auth/login') return await login(req, h);
     if (req.method === 'POST' && p === '/auth/logout') return await logout(req, h);
     if (p.startsWith('/admin/')) return await admin(req, p, h);
