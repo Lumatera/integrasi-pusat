@@ -1,0 +1,164 @@
+// Hanya untuk server: db() menolak dipanggil di browser.
+import { db, rpc } from '@/lib/db';
+import { PRODUCT_CODES, buildReport, type AdjRow, type AggRow, type InvoiceFormula, type ProductCode, type ReportPayload } from './rules';
+
+export interface ParamRow {
+  id: number; key: string; product: string | null; value: number | null; value_text: string | null;
+  effective_from: string; note: string | null; created_by: string; created_at: string;
+}
+
+// Parameter yang bisa diubah dari dashboard (setiap perubahan = versi baru dengan tanggal berlaku).
+export const PARAM_KEYS: Record<string, { label: string; perProduct: boolean; text?: boolean; unit?: string }> = {
+  target_qty: { label: 'Target bulanan (pcs)', perProduct: true, unit: 'pcs' },
+  hpp: { label: 'HPP per pcs', perProduct: true, unit: 'Rp' },
+  harga_dasar: { label: 'Harga dasar invoice per pcs', perProduct: true, unit: 'Rp' },
+  nai_pct: { label: 'Hak NAI', perProduct: false, unit: 'desimal, mis. 0,65' },
+  akn_pct: { label: 'Porsi AKN', perProduct: false, unit: 'desimal, mis. 0,35' },
+  invoice_formula: { label: 'Formula invoice', perProduct: false, text: true },
+  launch_date: { label: 'Tanggal launching', perProduct: false, text: true },
+  first_report_days: { label: 'Laporan pertama (hari)', perProduct: false },
+  report_every_days: { label: 'Interval laporan (hari)', perProduct: false },
+  po_total_ref: { label: 'Total PO acuan (pcs)', perProduct: false },
+  po_min_shipment: { label: 'Minimum per pengiriman (pcs)', perProduct: false },
+  po_lead_days: { label: 'Lead time produksi (hari)', perProduct: false },
+};
+
+export async function loadParams(): Promise<ParamRow[]> {
+  const { data, error } = await db().from('ws_params').select('*').order('key').order('product').order('effective_from', { ascending: false }).order('id', { ascending: false });
+  if (error) throw new Error(`ws_params: ${error.message}`);
+  return (data ?? []) as ParamRow[];
+}
+
+// Nilai parameter yang berlaku pada tanggal tertentu (baris effective_from <= tanggal yang paling akhir).
+export function paramAt(rows: ParamRow[], key: string, product: string | null, date: string): ParamRow | null {
+  return rows.filter((r) => r.key === key && (r.product ?? null) === product && r.effective_from <= date)
+    .sort((a, b) => (a.effective_from === b.effective_from ? b.id - a.id : a.effective_from < b.effective_from ? 1 : -1))[0] ?? null;
+}
+export const num = (r: ParamRow | null) => (r?.value == null ? null : Number(r.value));
+
+export function targetsAt(rows: ParamRow[], date: string): Record<ProductCode, number | null> {
+  return Object.fromEntries(PRODUCT_CODES.map((c) => [c, num(paramAt(rows, 'target_qty', c, date))])) as Record<ProductCode, number | null>;
+}
+
+export async function loadAgg(from: string, to: string): Promise<AggRow[]> {
+  const rows = await rpc<AggRow[]>('ws_agg', { p_from: from, p_to: to });
+  return (rows ?? []).map((r) => ({ ...r, qty: Number(r.qty), orders: Number(r.orders), value: r.value == null ? null : Number(r.value) }));
+}
+
+export async function loadAdj(from: string, to: string): Promise<AdjRow[]> {
+  const rows = await rpc<AdjRow[]>('ws_adj_agg', { p_from: from, p_to: to });
+  return (rows ?? []).map((r) => ({ ...r, qty: Number(r.qty) }));
+}
+
+// Isi laporan dihitung di server dari data terbaru + parameter yang berlaku.
+export async function computeReport(kind: ReportPayload['kind'], from: string, to: string): Promise<ReportPayload> {
+  const [agg, adj, params] = await Promise.all([loadAgg(from, to), loadAdj(from, to), loadParams()]);
+  const formula = (paramAt(params, 'invoice_formula', null, from)?.value_text ?? null) as InvoiceFormula | null;
+  const formulaAtEnd = (paramAt(params, 'invoice_formula', null, to)?.value_text ?? null) as InvoiceFormula | null;
+  const hargaDasar = Object.fromEntries(PRODUCT_CODES.map((c) => [c, num(paramAt(params, 'harga_dasar', c, from))]));
+  return buildReport(kind, from, to, agg, adj, { formula, formulaAtEnd, naiPct: num(paramAt(params, 'nai_pct', null, from)), hargaDasar });
+}
+
+export async function lastRefresh(): Promise<{ started_at: string; finished_at: string | null; status: string; error: string | null; details: Record<string, unknown> | null } | null> {
+  const { data } = await db().from('ops_sync_runs').select('started_at, finished_at, status, error, details').eq('module', 'wild').order('id', { ascending: false }).limit(1);
+  return (data?.[0] as never) ?? null;
+}
+
+// ------------------------------------------------------------------ Stok & PO
+export interface PoLine { po_no: string; product: string; qty: number; hpp_unit: number | null }
+export interface Shipment {
+  id: number; po_no: string; ship_no: string; product: string; qty_sent: number; sent_date: string | null;
+  qty_received: number | null; received_date: string | null; pic: string | null; evidence_url: string | null; note: string | null; created_at: string;
+}
+export interface PoSummary {
+  pos: { po_no: string; po_date: string; supplier: string | null; note: string | null }[];
+  lines: PoLine[]; shipments: Shipment[];
+  byProduct: { product: string; po: number; sent: number; received: number; inTransit: number; notReceived: number; hppReceived: number | null }[];
+  totals: { po: number; sent: number; received: number; inTransit: number; notReceived: number; hppReceived: number | null };
+  discrepancies: Shipment[];
+}
+
+export async function loadPo(params?: ParamRow[]): Promise<PoSummary> {
+  const sb = db();
+  const [{ data: pos }, { data: lines }, { data: ships }, p] = await Promise.all([
+    sb.from('ws_po').select('po_no, po_date, supplier, note').order('po_date', { ascending: false }),
+    sb.from('ws_po_lines').select('po_no, product, qty, hpp_unit'),
+    sb.from('ws_shipments').select('*').order('created_at', { ascending: false }),
+    params ? Promise.resolve(params) : loadParams(),
+  ]);
+  const L = (lines ?? []) as PoLine[]; const S = (ships ?? []) as Shipment[];
+  // HPP barang diterima = qty diterima × HPP baris PO (atau parameter HPP pada tanggal terima)
+  const hppOf = (s: Shipment) => {
+    const line = L.find((l) => l.po_no === s.po_no && l.product === s.product);
+    if (line?.hpp_unit != null) return Number(line.hpp_unit);
+    return num(paramAt(p, 'hpp', s.product, s.received_date ?? s.sent_date ?? '9999-12-31'));
+  };
+  const byProduct = PRODUCT_CODES.map((c) => {
+    const po = L.filter((l) => l.product === c).reduce((t, l) => t + Number(l.qty), 0);
+    const ss = S.filter((s) => s.product === c);
+    const sent = ss.reduce((t, s) => t + Number(s.qty_sent), 0);
+    const received = ss.reduce((t, s) => t + Number(s.qty_received ?? 0), 0);
+    const inTransit = ss.filter((s) => s.qty_received == null).reduce((t, s) => t + Number(s.qty_sent), 0);
+    const recvd = ss.filter((s) => s.qty_received != null);
+    const hpps = recvd.map((s) => { const h = hppOf(s); return h == null ? null : h * Number(s.qty_received); });
+    return { product: c, po, sent, received, inTransit, notReceived: po - received, hppReceived: hpps.some((h) => h == null) ? null : hpps.reduce<number>((t, h) => t + (h ?? 0), 0) };
+  });
+  const sum = (k: 'po' | 'sent' | 'received' | 'inTransit' | 'notReceived') => byProduct.reduce((t, r) => t + r[k], 0);
+  return {
+    pos: (pos ?? []) as PoSummary['pos'], lines: L, shipments: S, byProduct,
+    totals: { po: sum('po'), sent: sum('sent'), received: sum('received'), inTransit: sum('inTransit'), notReceived: sum('notReceived'),
+      hppReceived: byProduct.some((r) => r.hppReceived == null) ? null : byProduct.reduce((t, r) => t + (r.hppReceived ?? 0), 0) },
+    discrepancies: S.filter((s) => s.qty_received != null && Number(s.qty_received) !== Number(s.qty_sent)),
+  };
+}
+
+// ------------------------------------------------------------------ Finance
+export interface Invoice { id: number; inv_no: string; category: string; issued_date: string; period_from: string | null; period_to: string | null; amount: number; report_id: number | null; evidence_url: string | null; status: string; note: string | null; created_by: string }
+export interface Payment { id: number; pay_date: string; amount: number; category: string | null; ref: string | null; evidence_url: string | null; note: string | null; created_by: string; voided_at: string | null; void_reason: string | null }
+export interface Allocation { id: number; payment_id: number; invoice_id: number; amount: number; created_by: string; created_at: string; voided_at: string | null }
+
+export const CATEGORY_LABEL: Record<string, string> = { nai: 'Hak NAI (penjualan)', produksi: 'Produksi / pengadaan', rebranding: 'Rebranding' };
+
+export async function loadFinance() {
+  const sb = db();
+  const [{ data: inv }, { data: pay }, { data: alloc }] = await Promise.all([
+    sb.from('ws_invoices').select('*').order('issued_date', { ascending: false }),
+    sb.from('ws_payments').select('*').order('pay_date', { ascending: false }),
+    sb.from('ws_allocations').select('*').order('created_at', { ascending: false }),
+  ]);
+  const invoices = ((inv ?? []) as Invoice[]).map((i) => ({ ...i, amount: Number(i.amount) }));
+  const payments = ((pay ?? []) as Payment[]).map((p) => ({ ...p, amount: Number(p.amount) }));
+  const allocations = ((alloc ?? []) as Allocation[]).map((a) => ({ ...a, amount: Number(a.amount) }));
+  const liveAlloc = allocations.filter((a) => !a.voided_at);
+  const livePay = payments.filter((p) => !p.voided_at);
+  const liveInv = invoices.filter((i) => i.status === 'terbit');
+  const allocOfInv = (id: number) => liveAlloc.filter((a) => a.invoice_id === id).reduce((t, a) => t + a.amount, 0);
+  const allocOfPay = (id: number) => liveAlloc.filter((a) => a.payment_id === id).reduce((t, a) => t + a.amount, 0);
+  const byCategory = ['nai', 'produksi', 'rebranding'].map((c) => {
+    const ci = liveInv.filter((i) => i.category === c);
+    const obligation = ci.reduce((t, i) => t + i.amount, 0);
+    const allocated = ci.reduce((t, i) => t + allocOfInv(i.id), 0);
+    const paid = livePay.filter((p) => p.category === c).reduce((t, p) => t + p.amount, 0);
+    return { category: c, label: CATEGORY_LABEL[c], obligation, paid, allocated, remaining: obligation - allocated };
+  });
+  const totalPaid = livePay.reduce((t, p) => t + p.amount, 0);
+  const totalAlloc = liveAlloc.reduce((t, a) => t + a.amount, 0);
+  const checks = {
+    unallocated: livePay.filter((p) => allocOfPay(p.id) < p.amount).map((p) => ({ ...p, unallocated: p.amount - allocOfPay(p.id) })),
+    noEvidence: livePay.filter((p) => !p.evidence_url),
+    noCategory: livePay.filter((p) => !p.category),
+    invoiceNoEvidence: liveInv.filter((i) => !i.evidence_url),
+  };
+  return {
+    invoices: invoices.map((i) => ({ ...i, allocated: allocOfInv(i.id), remaining: i.status === 'terbit' ? i.amount - allocOfInv(i.id) : 0 })),
+    payments: payments.map((p) => ({ ...p, allocated: allocOfPay(p.id), unallocated: p.voided_at ? 0 : p.amount - allocOfPay(p.id) })),
+    allocations, byCategory,
+    totals: {
+      obligation: liveInv.reduce((t, i) => t + i.amount, 0), paid: totalPaid, allocated: totalAlloc,
+      unallocated: totalPaid - totalAlloc, remaining: liveInv.reduce((t, i) => t + i.amount - allocOfInv(i.id), 0),
+    },
+    checks,
+    // Status rekonsiliasi: hanya "Selesai" bila tidak ada pembayaran tanpa bukti, belum teralokasi, atau tanpa kategori.
+    reconciled: !checks.unallocated.length && !checks.noEvidence.length && !checks.noCategory.length,
+  };
+}

@@ -1,0 +1,195 @@
+import Link from 'next/link';
+import { canEditModule, requirePage } from '@/lib/access';
+import { ActionForm } from '@/components/action-form';
+import { DataTable } from '@/components/data-table';
+import { ErrorPanel, PageHead } from '@/components/page-head';
+import { db } from '@/lib/db';
+import { addDays, todayWib } from '@/lib/filters';
+import { dateOnly, dateTime, int, pct, rp } from '@/lib/format';
+import { computeReport } from '@/lib/wild/data';
+import { CHANNEL_LABEL, FORMULA_LABEL, monthRange, type ReportPayload } from '@/lib/wild/rules';
+import { finalizeReport } from '../actions';
+import { Tabs } from '../_ui';
+import { PrintButton } from './print-button';
+import './print.css';
+
+const KINDS = [{ id: 'daily', label: 'Daily' }, { id: 'weekly', label: 'Weekly' }, { id: 'monthly', label: 'Monthly' }, { id: 'riwayat', label: 'Report History' }];
+const KIND_LABEL: Record<string, string> = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
+// Periode arsip historis (laporan yang dulu dikirim ke NAI).
+const ARCHIVE = [['2026-06-15', '2026-06-24'], ['2026-06-25', '2026-07-07'], ['2026-07-08', '2026-07-19'], ['2026-07-20', '2026-07-31']];
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+function ReportView({ p, meta }: { p: ReportPayload; meta?: { version: number; status: string; created_by: string; created_at: string; note: string | null } }) {
+  const monthly = p.kind === 'monthly';
+  const showAdj = monthly || p.products.some((x) => x.retur || x.comp);
+  return (
+    <section className="panel stack">
+      <div className="panel-head">
+        <h2>Laporan {KIND_LABEL[p.kind]} Wild Series · {dateOnly(p.from)}{p.from === p.to ? '' : ` – ${dateOnly(p.to)}`}</h2>
+        <p>
+          {meta ? <><span className={`tag${meta.status === 'final' ? ' ok' : ''}`}>{meta.status === 'final' ? 'Final' : 'Digantikan'} · v{meta.version}</span> diterbitkan {meta.created_by} {dateTime(meta.created_at)}{meta.note ? ` · ${meta.note}` : ''}</>
+            : <span className="tag">Pratinjau (belum Final)</span>}
+        </p>
+      </div>
+      <div className="table-wrap">
+        <table className="t">
+          <thead><tr>
+            <th>Produk</th>{p.channels.map((c) => <th key={c} className="num">{CHANNEL_LABEL[c] ?? c}</th>)}<th className="num">Sales</th>
+            {showAdj ? <><th className="num">Retur</th><th className="num">Complimentary</th></> : null}
+            {monthly ? <th className="num">Qty bulanan</th> : null}
+            <th className="num">Dasar invoice</th><th className="num">Harga dasar</th><th className="num">Nilai hak NAI</th>
+          </tr></thead>
+          <tbody>
+            {p.products.map((x) => (
+              <tr key={x.code}>
+                <td>{x.name}</td>{p.channels.map((c) => <td key={c} className="num">{int(x.byChannel[c] ?? 0)}</td>)}<td className="num">{int(x.sales)}</td>
+                {showAdj ? <><td className="num">{int(x.retur)}</td><td className="num">{int(x.comp)}</td></> : null}
+                {monthly ? <td className="num">{int(x.final)}</td> : null}
+                <td className="num">{x.basis == null ? '–' : int(x.basis)}</td><td className="num">{x.hargaDasar == null ? '–' : rp(x.hargaDasar)}</td><td className="num">{x.invoice == null ? '–' : rp(x.invoice)}</td>
+              </tr>
+            ))}
+            <tr>
+              <td><b>Total</b></td>{p.channels.map((c) => <td key={c} className="num"><b>{int(p.products.reduce((t, x) => t + (x.byChannel[c] ?? 0), 0))}</b></td>)}<td className="num"><b>{int(p.totals.sales)}</b></td>
+              {showAdj ? <><td className="num"><b>{int(p.totals.retur)}</b></td><td className="num"><b>{int(p.totals.comp)}</b></td></> : null}
+              {monthly ? <td className="num"><b>{int(p.totals.final)}</b></td> : null}
+              <td className="num"><b>{p.totals.basis == null ? '–' : int(p.totals.basis)}</b></td><td /><td className="num"><b>{p.totals.invoice == null ? '–' : rp(p.totals.invoice)}</b></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="small muted">
+        {monthly ? 'Monthly = Sales − Retur + Complimentary. ' : 'Daily/Weekly hanya menghitung sales. '}
+        Formula invoice: {p.formula ? FORMULA_LABEL[p.formula] : 'belum ada'} · hak NAI {p.naiPct == null ? '–' : pct(p.naiPct)}. Dihitung {dateTime(p.generatedAt)} (WIB).
+      </p>
+      {p.issues.length ? (
+        <div className="notice"><b>Perlu verifikasi</b><ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{p.issues.map((i) => <li key={i} className="small">{i}</li>)}</ul></div>
+      ) : null}
+      {p.kind !== 'daily' ? (
+        <div className="table-wrap">
+          <table className="t">
+            <thead><tr><th>Tanggal</th><th className="num">Pcs</th></tr></thead>
+            <tbody>{p.daily.map((d) => <tr key={d.d}><td>{dateOnly(d.d)}</td><td className="num">{int(d.qty)}</td></tr>)}</tbody>
+          </table>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+export default async function WildReport({ searchParams }: PageProps<'/wild/report'>) {
+  const me = await requirePage('wild', 'report');
+  const canEdit = canEditModule(me, 'wild');
+  const sp = await searchParams;
+  const s = (k: string) => (typeof sp[k] === 'string' ? (sp[k] as string) : '');
+  const today = todayWib();
+  const yesterday = addDays(today, -1);
+  const tab = KINDS.some((k) => k.id === s('tab')) ? s('tab') : 'daily';
+  const sb = db();
+  const view = async () => {
+    // Tampilan satu laporan tersimpan (untuk dicetak/PDF)
+    if (s('id')) {
+      const { data, error } = await sb.from('ws_reports').select('*').eq('id', Number(s('id'))).single();
+      if (error) throw error;
+      return (
+        <>
+          <div className="row no-print" style={{ gap: 8 }}>
+            <Link className="btn ghost" href="/wild/report?tab=riwayat">← Report History</Link>
+            <PrintButton />
+          </div>
+          <ReportView p={data.payload as ReportPayload} meta={data} />
+        </>
+      );
+    }
+
+    const head = (
+      <>
+        <PageHead title="Wild Series · Report NAI" bare
+          desc="Pratinjau dihitung dari data terkini. Terbitkan Final untuk menyimpan snapshot yang tidak bisa diubah; koreksi menerbitkan versi revisi baru dan versi lama tetap tersimpan." />
+        <Tabs base="/wild/report" tabs={KINDS} active={tab} />
+      </>
+    );
+
+    if (tab === 'riwayat') {
+      const { data, error } = await sb.from('ws_reports')
+        .select('id, kind, period_from, period_to, version, status, note, created_by, created_at, totals:payload->totals')
+        .order('period_from', { ascending: false }).order('version', { ascending: false }).limit(1000);
+      if (error) throw error;
+      const rows = (data ?? []).map((r) => {
+        const t = (r.totals ?? {}) as { sales?: number; final?: number; invoice?: number | null };
+        return { ...r, kind: KIND_LABEL[r.kind] ?? r.kind, status: r.status === 'final' ? 'Final' : 'Digantikan', sales: t.sales ?? null, final: t.final ?? null, invoice: t.invoice ?? null, href: `/wild/report?id=${r.id}` };
+      });
+      return (
+        <>
+          {head}
+          <section className="panel">
+            <div className="panel-head"><h2>Report History</h2><p>Klik periode untuk melihat & mencetak. Arsip historis: {ARCHIVE.map(([a, b]) => `${dateOnly(a)}–${dateOnly(b)}`).join(', ')} (terbitkan lewat tab Weekly dengan periode tersebut).</p></div>
+            <DataTable rows={rows} empty="Belum ada laporan Final." cols={[
+              { key: 'period_from', label: 'Dari', fmt: 'date', link: 'href' }, { key: 'period_to', label: 'Sampai', fmt: 'date' }, { key: 'kind', label: 'Jenis' },
+              { key: 'version', label: 'Versi', fmt: 'int' }, { key: 'status', label: 'Status', fmt: 'tag' }, { key: 'sales', label: 'Sales', fmt: 'int' },
+              { key: 'final', label: 'Qty laporan', fmt: 'int' }, { key: 'invoice', label: 'Hak NAI', fmt: 'rp' }, { key: 'note', label: 'Catatan revisi', fmt: 'clip' },
+              { key: 'created_by', label: 'Oleh' }, { key: 'created_at', label: 'Diterbitkan', fmt: 'datetime' },
+            ]} />
+          </section>
+        </>
+      );
+    }
+
+    // Periode pratinjau
+    let from: string; let to: string; let month = '';
+    if (tab === 'daily') { from = ISO.test(s('dari')) ? s('dari') : yesterday; to = from; }
+    else if (tab === 'weekly') {
+      to = ISO.test(s('sampai')) ? s('sampai') : yesterday;
+      from = ISO.test(s('dari')) ? s('dari') : addDays(to, -6);
+      if (from > to) [from, to] = [to, from];
+    } else {
+      month = /^\d{4}-\d{2}$/.test(s('bulan')) ? s('bulan') : addDays(today.slice(0, 7) + '-01', -1).slice(0, 7);
+      ({ from, to } = monthRange(month));
+    }
+    const [payload, { data: existing }] = await Promise.all([
+      computeReport(tab as ReportPayload['kind'], from, to),
+      sb.from('ws_reports').select('id, version, status, created_at').eq('kind', tab).eq('period_from', from).eq('period_to', to).order('version', { ascending: false }),
+    ]);
+    const finalRow = existing?.find((r) => r.status === 'final');
+    const finished = to < today;
+
+    return (
+      <>
+        {head}
+        <section className="panel stack no-print">
+          <form className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }} method="get">
+            <input type="hidden" name="tab" value={tab} />
+            {tab === 'daily' ? <input className="input" type="date" name="dari" defaultValue={from} aria-label="Tanggal" /> : null}
+            {tab === 'weekly' ? <><input className="input" type="date" name="dari" defaultValue={from} aria-label="Dari" /><input className="input" type="date" name="sampai" defaultValue={to} aria-label="Sampai" /></> : null}
+            {tab === 'monthly' ? <input className="input" type="month" name="bulan" defaultValue={month} aria-label="Bulan" /> : null}
+            <button className="btn ghost" type="submit">Tampilkan</button>
+            {tab === 'weekly' ? ARCHIVE.map(([a, b]) => <Link key={a} className="chip" href={`/wild/report?tab=weekly&dari=${a}&sampai=${b}`}>Arsip {dateOnly(a)}–{dateOnly(b)}</Link>) : null}
+          </form>
+          {finalRow ? <p className="small">Periode ini sudah punya laporan Final v{finalRow.version} ({dateTime(finalRow.created_at)}). <Link href={`/wild/report?id=${finalRow.id}`}>Lihat</Link></p> : null}
+        </section>
+
+        <ReportView p={payload} />
+
+        {canEdit ? (
+          <section className="panel stack no-print">
+            <div className="panel-head"><h2>{finalRow ? 'Terbitkan revisi' : 'Terbitkan Final'}</h2><p>Isi dihitung ulang di server saat diterbitkan.</p></div>
+            {finished ? (
+              <ActionForm action={finalizeReport} submit={finalRow ? `Terbitkan revisi v${finalRow.version + 1}` : 'Terbitkan Final'}
+                confirmText={`Terbitkan laporan ${KIND_LABEL[tab]} ${from}${from === to ? '' : ` – ${to}`}? Snapshot Final tidak bisa diubah.`}>
+                <input type="hidden" name="kind" value={tab} />
+                <input type="hidden" name="from" value={from} />
+                <input type="hidden" name="to" value={to} />
+                {month ? <input type="hidden" name="month" value={month} /> : null}
+                <input className="input" name="note" placeholder={finalRow ? 'Alasan revisi (wajib)' : 'Catatan (opsional)'} required={!!finalRow} />
+              </ActionForm>
+            ) : <p className="small muted">Periode belum selesai. Laporan Final hanya untuk periode yang sudah lewat.</p>}
+          </section>
+        ) : null}
+      </>
+    );
+  };
+  try {
+    return await view();
+  } catch (e) {
+    return <><PageHead title="Wild Series · Report NAI" bare /><ErrorPanel error={e} /></>;
+  }
+}
