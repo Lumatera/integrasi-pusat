@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 
@@ -9,6 +9,9 @@ export const metadata: Metadata = {
   description: 'Dashboard kontrol marketplace: Shop, Live, Video, KOL & Affiliate, Ads, SKU & Bundling.',
   robots: { index: false, follow: false },
 };
+
+// viewport-fit=cover supaya tab bawah portal host bisa memakai area aman (safe area) di iPhone
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#14201c' };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (

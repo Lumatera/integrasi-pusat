@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { Nav } from '@/components/nav';
 import { NotifBell } from '@/components/notif-bell';
 import { PushToggle } from '@/components/push-toggle';
+import { HostTabs } from '@/components/host-tabs';
+import { HostAccount } from '@/components/host-account';
 import { NumberInputs } from '@/components/number-inputs';
 import { FilterBar } from '@/components/filter-bar';
 import { getMe, visibleTree } from '@/lib/access';
@@ -32,6 +34,25 @@ async function Shell({ children }: { children: React.ReactNode }) {
   if (!me) redirect('/login');
   // Leader: jumlah pengajuan belum dibaca di menu Pengajuan Host. Host: angka ada di lonceng notifikasi.
   const groups = visibleTree(me).map((g) => ({ ...g, subs: g.subs.map((s) => (s.href === '/live/pengajuan' && me.unread ? { ...s, label: `${s.label} (${me.unread})` } : s)) }));
+  // Portal host: tampilan ponsel. Header tetap di atas, menu berupa tab di bawah (tanpa menu samping).
+  if (me.hostCode) {
+    return (
+      <div className="host-shell">
+        <NumberInputs />
+        <header className="host-header">
+          <h1 className="host-title">Live Commerce - My Performance</h1>
+          <div className="row" style={{ gap: 8 }}>
+            <NotifBell unread={me.unread ?? 0}><PushToggle vapidKey={process.env.VAPID_PUBLIC_KEY ?? null} /></NotifBell>
+            <HostAccount code={me.hostCode} logout={logoutAction} />
+          </div>
+        </header>
+        <main className="host-content">
+          <Suspense fallback={<div className="empty">Memuat data…</div>}>{children}</Suspense>
+        </main>
+        <HostTabs />
+      </div>
+    );
+  }
   const shops = shopOptions(me.shops);
   return (
     <div className="shell">
@@ -48,15 +69,9 @@ async function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </nav>
       <div className="main">
-        {me.hostCode ? (
-          <header className="topbar topbar-host">
-            <NotifBell unread={me.unread ?? 0}><PushToggle vapidKey={process.env.VAPID_PUBLIC_KEY ?? null} /></NotifBell>
-          </header>
-        ) : (
-          <header className="topbar">
-            <Suspense fallback={null}><FilterBar shops={shops} /></Suspense>
-          </header>
-        )}
+        <header className="topbar">
+          <Suspense fallback={null}><FilterBar shops={shops} /></Suspense>
+        </header>
         <main className="content">
           <Suspense fallback={<div className="empty">Memuat data…</div>}>{children}</Suspense>
         </main>
