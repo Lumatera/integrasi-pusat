@@ -9,7 +9,7 @@ export interface Series { key: string; label: string; color: string; dash?: stri
 type VF = 'rp' | 'int' | 'pct';
 
 const COLORS = {
-  ink: 'var(--ink)', accent: 'var(--accent)', shopee: 'var(--shopee)', tiktok: 'var(--tiktok)', pos: 'var(--pos)', neg: 'var(--neg)', muted: 'var(--muted)',
+  s1: 'var(--s1)', s2: 'var(--s2)', s3: 'var(--s3)', s4: 'var(--s4)', s5: 'var(--s5)', other: 'var(--s-other)', shopee: 'var(--shopee)', tiktok: 'var(--tiktok)',
 };
 export const C = COLORS;
 
@@ -20,10 +20,17 @@ const fmtX = (v: unknown) => {
   return s;
 };
 
-function Legend({ series }: { series: Series[] }) {
+function Legend({ series, kind }: { series: Series[]; kind: 'line' | 'bar' | 'area' }) {
+  const line = kind !== 'bar';
   return (
-    <div className="legend">
-      {series.map((s) => <span key={s.key}><i style={s.dash ? { background: `repeating-linear-gradient(90deg, ${s.color} 0 4px, transparent 4px 7px)` } : { background: s.color }} />{s.label}</span>)}
+    <div className="legend" role="list" aria-label="Legenda">
+      {series.map((s) => (
+        <span key={s.key} role="listitem">
+          <i className={line ? 'line' : undefined} aria-hidden="true"
+            style={s.dash ? { background: `repeating-linear-gradient(90deg, ${s.color} 0 4px, transparent 4px 7px)` } : { background: s.color }} />
+          {s.label}
+        </span>
+      ))}
     </div>
   );
 }
@@ -47,41 +54,61 @@ function Tip({ active, label, payload, series, format, hint }: TipProps & { seri
   );
 }
 
+// Spesifikasi tanda (skill dataviz): batang maks 24px dengan ujung data membulat 4px dan pangkal persegi,
+// garis 2px, titik aktif >= 8px dengan cincin 2px warna permukaan, area 10%, grid garis rambut solid,
+// celah 2px warna permukaan antar segmen tumpuk. Legenda selalu ada untuk >= 2 seri.
 export function TrendChart({ data, series, x = 'date', kind = 'line', format = 'rp', height = 260, stacked = false, hint, xInterval }: {
   data: Record<string, unknown>[]; series: Series[]; x?: string; kind?: 'line' | 'bar' | 'area'; format?: VF; height?: number; stacked?: boolean;
   hint?: Hint; xInterval?: number;
 }) {
   if (!data.length) return <div className="empty">Belum ada data pada rentang ini.</div>;
-  const common = {
-    data, margin: { top: 8, right: 8, bottom: 0, left: 0 },
-  };
+  const common = { data, margin: { top: 10, right: 12, bottom: 0, left: 0 } };
+  const tick = { fontSize: 11.5, fill: 'var(--muted)' };
+  const cursor = kind === 'bar'
+    ? { fill: 'color-mix(in srgb, var(--accent) 7%, transparent)', radius: 6 }
+    : { stroke: 'var(--line-strong)', strokeWidth: 1 };
   // Recharts 2 hanya membaca anak langsung (bukan Fragment): sumbu, grid, dan tooltip dikirim sebagai array.
   const axes = [
-    <CartesianGrid key="grid" stroke="var(--line)" vertical={false} />,
-    <XAxis key="x" dataKey={x} tickFormatter={fmtX} tick={{ fontSize: 11, fill: 'var(--muted)' }} axisLine={{ stroke: 'var(--line)' }} tickLine={false}
+    <CartesianGrid key="grid" stroke="var(--chart-grid)" strokeWidth={1} vertical={false} />,
+    <XAxis key="x" dataKey={x} tickFormatter={fmtX} tick={tick} axisLine={{ stroke: 'var(--line)' }} tickLine={false} tickMargin={8}
       minTickGap={16} interval={xInterval ?? 'preserveStartEnd'} />,
-    <YAxis key="y" tickFormatter={(v) => fmtV(Number(v), format)} tick={{ fontSize: 11, fill: 'var(--muted)' }} axisLine={false} tickLine={false} width={72} />,
-    <Tooltip key="tip" cursor={{ fill: 'var(--line)', opacity: 0.4 }} content={(p) => <Tip {...(p as unknown as TipProps)} series={series} format={format} hint={hint} />} />,
+    <YAxis key="y" tickFormatter={(v) => fmtV(Number(v), format)} tick={tick} axisLine={false} tickLine={false} width={72} tickCount={5} tickMargin={4} />,
+    <Tooltip key="tip" cursor={cursor} animationDuration={120} content={(p) => <Tip {...(p as unknown as TipProps)} series={series} format={format} hint={hint} />} />,
   ];
+  const activeDot = (color: string) => ({ r: 5, fill: color, stroke: 'var(--surface)', strokeWidth: 2 });
+  const lastIdx = series.length - 1;
   return (
-    <div className="stack">
-      {series.length > 1 ? <Legend series={series} /> : null}
+    <div className="stack chart">
+      {series.length > 1 ? <Legend series={series} kind={kind} /> : null}
       <div style={{ width: '100%', height }}>
         <ResponsiveContainer>
           {kind === 'bar' ? (
-            <BarChart {...common}>
+            <BarChart {...common} barGap={4} barCategoryGap="22%">
               {axes}
-              {series.map((s) => <Bar key={s.key} dataKey={s.key} fill={s.color} stackId={stacked ? 'a' : undefined} radius={stacked ? 0 : [3, 3, 0, 0]} />)}
+              {series.map((s, i) => (
+                <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} maxBarSize={24} animationDuration={450}
+                  stackId={stacked ? 'a' : undefined}
+                  radius={stacked ? (i === lastIdx ? [4, 4, 0, 0] : 0) : [4, 4, 0, 0]}
+                  stroke={stacked ? 'var(--surface)' : undefined} strokeWidth={stacked ? 2 : 0}
+                  activeBar={{ fillOpacity: 0.85 }} />
+              ))}
             </BarChart>
           ) : kind === 'area' ? (
             <AreaChart {...common}>
               {axes}
-              {series.map((s) => <Area key={s.key} dataKey={s.key} stroke={s.color} fill={s.color} fillOpacity={0.15} strokeWidth={2} stackId={stacked ? 'a' : undefined} type="monotone" />)}
+              {series.map((s) => (
+                <Area key={s.key} dataKey={s.key} name={s.label} stroke={s.color} fill={s.color} fillOpacity={0.1} strokeWidth={2}
+                  strokeLinecap="round" strokeLinejoin="round" stackId={stacked ? 'a' : undefined} type="monotone" dot={false}
+                  activeDot={activeDot(s.color)} animationDuration={450} />
+              ))}
             </AreaChart>
           ) : (
             <LineChart {...common}>
               {axes}
-              {series.map((s) => <Line key={s.key} dataKey={s.key} stroke={s.color} strokeWidth={2} strokeDasharray={s.dash} dot={false} type="monotone" />)}
+              {series.map((s) => (
+                <Line key={s.key} dataKey={s.key} name={s.label} stroke={s.color} strokeWidth={2} strokeDasharray={s.dash} strokeLinecap="round"
+                  strokeLinejoin="round" dot={false} activeDot={s.dash ? false : activeDot(s.color)} type="monotone" connectNulls={false} animationDuration={450} />
+              ))}
             </LineChart>
           )}
         </ResponsiveContainer>

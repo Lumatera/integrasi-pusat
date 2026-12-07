@@ -51,7 +51,7 @@ export default async function FinancePage({ searchParams }: PageProps<'/finance'
         <section className="panel">
           <div className="panel-head"><h2>Settlement per hari</h2></div>
           <TrendChart data={d.daily} kind="bar" series={[
-            { key: 'settlement', label: 'Settlement', color: 'var(--accent)' },
+            { key: 'settlement', label: 'Settlement', color: 'var(--s1)' },
           ]} />
         </section>
         <section className="panel stack">

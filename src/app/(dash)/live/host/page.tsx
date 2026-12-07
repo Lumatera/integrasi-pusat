@@ -128,9 +128,9 @@ export default async function LiveHostPage({ searchParams }: PageProps<'/live/ho
         ) : null}
         {projection != null ? (
           <TrendChart data={forecast} kind="line" height={280} series={[
-            { key: 'aktual', label: 'Omzet aktual (kumulatif)', color: 'var(--accent)' },
-            ...(monthDone ? [] : [{ key: 'forecast', label: 'Forecast', color: 'var(--accent)', dash: '6 4' }]),
-            ...(hasDiv ? [{ key: 'target', label: 'Laju target', color: 'var(--muted)', dash: '2 4' }] : []),
+            { key: 'aktual', label: 'Omzet aktual (kumulatif)', color: 'var(--s1)' },
+            ...(monthDone ? [] : [{ key: 'forecast', label: 'Forecast', color: 'var(--s1)', dash: '6 4' }]),
+            ...(hasDiv ? [{ key: 'target', label: 'Laju target', color: 'var(--s-other)', dash: '2 4' }] : []),
           ]} />
         ) : <div className="empty">Bulan ini belum berjalan.</div>}
       </section>

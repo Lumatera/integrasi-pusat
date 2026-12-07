@@ -581,3 +581,13 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-s); paddin
   .fb-shop { max-width: 150px; }
   .fb-range input { width: 102px; }
 }
+
+/* ===== Warna seri grafik (divalidasi skill dataviz: lightness, chroma, CVD, kontras) =====
+   Urutan tetap, tidak diputar: 1 biru · 2 amber · 3 teal · 4 oranye · 5 magenta. Seri ke-6 dilipat ke "Lainnya" (abu).
+   Amber terang di bawah 3:1 terhadap putih: selalu disertai legenda + tooltip. Platform tetap --tiktok / --shopee. */
+:root { --s1: #1a4be0; --s2: #d4a017; --s3: #0f9aa0; --s4: #ee4d2d; --s5: #c2187a; --s-other: #9aa1ad; --chart-grid: #eceef2; }
+@media (prefers-color-scheme: dark) {
+  :root { --s1: #6e8fff; --s2: #c9921a; --s3: #0f9aa0; --s4: #ee4d2d; --s5: #c94b9a; --s-other: #5d6573; --chart-grid: #1f242d; }
+}
+.legend span { display: inline-flex; align-items: center; color: var(--ink-2); }
+.legend i.line { width: 14px; height: 2px; border-radius: 2px; }

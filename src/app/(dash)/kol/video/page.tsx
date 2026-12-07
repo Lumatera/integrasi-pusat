@@ -42,7 +42,7 @@ export default async function KolVideoPage({ searchParams }: PageProps<'/kol/vid
       </section>
       <section className="panel">
         <div className="panel-head"><h2>GMV video per hari</h2></div>
-        <TrendChart data={d.daily} kind="bar" stacked series={[{ key: 'brand', label: 'Brand', color: 'var(--accent)' }, { key: 'affiliate', label: 'Affiliate', color: 'var(--tiktok)' }]} />
+        <TrendChart data={d.daily} kind="bar" stacked series={[{ key: 'brand', label: 'Brand', color: 'var(--s1)' }, { key: 'affiliate', label: 'Affiliate', color: 'var(--s3)' }]} />
       </section>
       <section className="panel">
         <div className="panel-head"><h2>Video brand</h2><p>200 teratas menurut GMV</p></div>

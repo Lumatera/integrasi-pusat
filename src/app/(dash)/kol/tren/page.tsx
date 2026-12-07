@@ -9,7 +9,8 @@ import { safeDiv } from '@/lib/format';
 
 type Row = Record<string, unknown>;
 interface Trend { sources: Row[]; sources_by_platform: Row[]; daily: Row[]; rising: Row[] }
-const COLORS: Record<string, string> = { Video: 'var(--accent)', Live: 'var(--shopee)', 'Link share': 'var(--tiktok)', Showcase: '#8b5cf6', 'Media sosial': '#3b82f6', Lainnya: 'var(--muted)' };
+// Urutan seri tetap (lihat --s1..--s5 di globals.css); Lainnya selalu abu
+const COLORS: Record<string, string> = { Video: 'var(--s1)', Showcase: 'var(--s2)', 'Link share': 'var(--s3)', Live: 'var(--s4)', 'Media sosial': 'var(--s5)', Lainnya: 'var(--s-other)' };
 
 export default async function KolTrendPage({ searchParams }: PageProps<'/kol/tren'>) {
   await requirePage('kol', 'tren');

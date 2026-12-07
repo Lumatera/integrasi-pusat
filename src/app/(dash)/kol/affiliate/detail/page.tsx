@@ -43,10 +43,10 @@ export default async function AffiliateDetailPage({ searchParams }: PageProps<'/
       </section>
       <div className="grid grid-2">
         <section className="panel"><div className="panel-head"><h2>Tren harian</h2></div>
-          <TrendChart data={d.daily} kind="bar" series={[{ key: 'gmv', label: 'GMV', color: 'var(--accent)' }]} hint={{ key: 'orders', label: 'Order', format: 'int' }} />
+          <TrendChart data={d.daily} kind="bar" series={[{ key: 'gmv', label: 'GMV', color: 'var(--s1)' }]} hint={{ key: 'orders', label: 'Order', format: 'int' }} />
         </section>
         <section className="panel"><div className="panel-head"><h2>Tren bulanan</h2><p>12 bulan terakhir</p></div>
-          <TrendChart data={d.monthly} x="month" kind="bar" xInterval={0} series={[{ key: 'gmv', label: 'GMV', color: 'var(--ink)' }]} hint={{ key: 'orders', label: 'Order', format: 'int' }} />
+          <TrendChart data={d.monthly} x="month" kind="bar" xInterval={0} series={[{ key: 'gmv', label: 'GMV', color: 'var(--s1)' }]} hint={{ key: 'orders', label: 'Order', format: 'int' }} />
         </section>
       </div>
       <div className="grid grid-2">

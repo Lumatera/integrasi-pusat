@@ -62,9 +62,9 @@ export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
       <section className="panel">
         <div className="panel-head"><h2>Penjualan harian</h2><p>GMV gross, net revenue, cancel, dan refund</p></div>
         <TrendChart data={d.daily} kind="bar" series={[
-          { key: 'net_revenue', label: 'Net revenue', color: 'var(--ink)' },
-          { key: 'cancel_amount', label: 'Cancel', color: 'var(--neg)' },
-          { key: 'refund_amount', label: 'Refund', color: 'var(--warn)' },
+          { key: 'net_revenue', label: 'Net revenue', color: 'var(--s1)' },
+          { key: 'cancel_amount', label: 'Cancel', color: 'var(--s4)' },
+          { key: 'refund_amount', label: 'Refund', color: 'var(--s3)' },
         ]} stacked />
       </section>
 

@@ -182,8 +182,8 @@ export default async function AdsPage({ searchParams }: PageProps<'/ads'>) {
         <section className="panel">
           <div className="panel-head"><h2>Spend vs omzet per hari</h2></div>
           <TrendChart data={daily} kind="bar" series={[
-            { key: 'spend', label: 'Spend', color: 'var(--neg)' },
-            { key: 'revenue', label: 'Omzet', color: 'var(--ink)' },
+            { key: 'revenue', label: 'Omzet', color: 'var(--s1)' },
+            { key: 'spend', label: 'Spend', color: 'var(--s4)' },
           ]} />
         </section>
         <section className="panel">

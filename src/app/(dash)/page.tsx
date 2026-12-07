@@ -70,10 +70,10 @@ export default async function OverviewPage({ searchParams }: PageProps<'/'>) {
             <p>GMV toko vs GMV yang datang dari live, affiliate, dan omzet atribusi iklan</p>
           </div>
           <TrendChart data={d.daily} series={[
-            { key: 'gmv', label: 'GMV toko', color: 'var(--ink)' },
-            { key: 'live_gmv', label: 'GMV live', color: 'var(--accent)' },
-            { key: 'affiliate_gmv', label: 'GMV affiliate', color: 'var(--tiktok)' },
-            { key: 'ads_revenue', label: 'Omzet iklan', color: 'var(--shopee)' },
+            { key: 'gmv', label: 'GMV toko', color: 'var(--s1)' },
+            { key: 'live_gmv', label: 'GMV live', color: 'var(--s2)' },
+            { key: 'affiliate_gmv', label: 'GMV affiliate', color: 'var(--s3)' },
+            { key: 'ads_revenue', label: 'Omzet iklan', color: 'var(--s4)' },
           ]} />
         </section>
         <section className="panel">

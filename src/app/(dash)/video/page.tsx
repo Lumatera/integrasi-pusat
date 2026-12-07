@@ -35,7 +35,7 @@ export default async function VideoPage({ searchParams }: PageProps<'/video'>) {
       <div className="grid grid-main">
         <section className="panel">
           <div className="panel-head"><h2>Views dan GMV per hari</h2></div>
-          <TrendChart data={d.daily} series={[{ key: 'gmv', label: 'GMV', color: 'var(--accent)' }]} />
+          <TrendChart data={d.daily} series={[{ key: 'gmv', label: 'GMV', color: 'var(--s1)' }]} />
           <TrendChart data={d.daily} format="int" height={160} series={[{ key: 'views', label: 'Views', color: 'var(--tiktok)' }]} />
         </section>
         <section className="panel">

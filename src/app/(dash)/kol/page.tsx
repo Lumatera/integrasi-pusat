@@ -64,8 +64,8 @@ export default async function KolPage({ searchParams }: PageProps<'/kol'>) {
         <section className="panel">
           <div className="panel-head"><h2>GMV dan komisi per hari</h2></div>
           <TrendChart data={d.daily} series={[
-            { key: 'gmv', label: 'GMV', color: 'var(--ink)' },
-            { key: 'commission', label: 'Komisi', color: 'var(--accent)' },
+            { key: 'gmv', label: 'GMV', color: 'var(--s1)' },
+            { key: 'commission', label: 'Komisi', color: 'var(--s2)' },
           ]} />
         </section>
         <section className="panel stack">
