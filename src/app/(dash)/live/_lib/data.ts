@@ -1,4 +1,4 @@
-import { rpc } from '@/lib/db';
+import { db, rpc } from '@/lib/db';
 import { todayWib } from '@/lib/filters';
 import type { Attendance, MonthData, Params, TargetRow } from '@/lib/live-commission';
 
@@ -14,6 +14,15 @@ export interface LiveMonth {
 
 export async function loadLiveMonth(month: string): Promise<LiveMonth> {
   return rpc<LiveMonth>('dash_live_hosts', { p_month: `${month}-01` });
+}
+
+// Target divisi (baris live_targets dengan host_code kosong) untuk satu bulan; null bila belum diisi
+export async function divisionTargets(month: string): Promise<{ tiktok: number | null; shopee: number | null; total: number | null }> {
+  const { data, error } = await db().from('live_targets').select('platform, target').eq('month', `${month}-01`).eq('host_code', '');
+  if (error) throw new Error(error.message);
+  const get = (pf: string) => { const r = (data ?? []).find((x) => x.platform === pf); return r ? Number(r.target) : null; };
+  const tiktok = get('tiktok'); const shopee = get('shopee');
+  return { tiktok, shopee, total: tiktok == null && shopee == null ? null : (tiktok ?? 0) + (shopee ?? 0) };
 }
 
 export function monthLabel(m: string): string {
