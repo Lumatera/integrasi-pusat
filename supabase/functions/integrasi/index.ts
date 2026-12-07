@@ -5254,10 +5254,14 @@ async function pushDispatchRoute(req: Request, h: Record<string, string>): Promi
     .eq('audience', 'host').is('pushed_at', null).gte('created_at', since).order('id').limit(200);
   if (!notes?.length) return json({ sent: 0 }, 200, h);
   const hosts = [...new Set(notes.map((n) => n.host_code).filter(Boolean))];
-  const { data: subs } = await db.from('push_subscriptions').select('id, host_code, endpoint, p256dh, auth').in('host_code', hosts);
+  const { data: rawSubs } = await db.from('push_subscriptions').select('id, admin_id, host_code, endpoint, p256dh, auth').in('host_code', hosts);
+  // Hanya subscription yang akunnya masih terikat ke host itu (kode host akun bisa berubah / akun dihapus)
+  const { data: owners } = await db.from('admin_users').select('id, host_code').in('id', [...new Set((rawSubs ?? []).map((x) => x.admin_id))]);
+  const ownerHost = new Map((owners ?? []).map((o) => [o.id, o.host_code]));
+  const subs = (rawSubs ?? []).filter((x) => ownerHost.get(x.admin_id) === x.host_code);
   let sent = 0; let failed = 0; const dead: number[] = []; const ok: number[] = [];
   for (const n of notes) {
-    for (const s of (subs ?? []).filter((x) => x.host_code === n.host_code)) {
+    for (const s of subs.filter((x) => x.host_code === n.host_code)) {
       if (dead.includes(s.id)) continue;
       if (!isPushEndpoint(s.endpoint)) { dead.push(s.id); continue; }
       try {
