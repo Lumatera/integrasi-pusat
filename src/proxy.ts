@@ -13,5 +13,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/', '/shop/:path*', '/live/:path*', '/video/:path*', '/kol/:path*', '/ads/:path*', '/sku/:path*', '/finance/:path*', '/akses', '/akun', '/health/:path*', '/decisions/:path*', '/settings/:path*', '/saya/:path*'],
+  matcher: ['/', '/shop/:path*', '/live/:path*', '/video/:path*', '/kol/:path*', '/ads/:path*', '/sku/:path*', '/finance/:path*', '/akses', '/akun', '/health/:path*', '/decisions/:path*', '/settings/:path*', '/saya/:path*', '/wild/:path*'],
 };
