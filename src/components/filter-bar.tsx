@@ -42,34 +42,31 @@ export function FilterBar({ shops }: { shops: ShopOption[] }) {
           </button>
         ))}
       </div>
-      <label className="field">
-        Dari
-        <input type="date" value={f.from} max={f.to} onChange={(e) => e.target.value && update({ preset: 'custom', from: e.target.value, to: f.to })} />
-      </label>
-      <label className="field">
-        sampai
-        <input type="date" value={f.to} min={f.from} onChange={(e) => e.target.value && update({ preset: 'custom', from: f.from, to: e.target.value })} />
-      </label>
-      <label className="field">
-        Platform
-        <select value={f.platform} onChange={(e) => update({ platform: e.target.value === 'all' ? null : e.target.value, shop: null })}>
-          <option value="all">Semua</option>
-          <option value="shopee">Shopee</option>
-          <option value="tiktok_shop">TikTok Shop</option>
-          <option value="whatsapp">WhatsApp</option>
-        </select>
-      </label>
-      <label className="field">
-        Toko
-        <select value={f.shop ?? ''} onChange={(e) => update({ shop: e.target.value || null })}>
-          <option value="">Semua toko</option>
-          {shops.filter((s) => f.platform === 'all' || s.platform === f.platform).map((s) => (
-            <option key={s.id} value={s.id}>{s.label}</option>
-          ))}
-        </select>
-      </label>
-      <span className="muted small">WIB</span>
-      {pending ? <span className="muted small">Memuat…</span> : null}
+      <select className="fb-select fb-preset" aria-label="Rentang tanggal" value={PRESETS.some((p) => p.id === f.preset) ? f.preset : 'custom'}
+        onChange={(e) => e.target.value !== 'custom' && update({ preset: e.target.value, from: null, to: null })}>
+        {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+        <option value="custom" disabled>Kustom</option>
+      </select>
+      <div className="fb-range" role="group" aria-label="Rentang tanggal kustom (WIB)" title="Tanggal dalam WIB">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /></svg>
+        <input type="date" aria-label="Dari tanggal" value={f.from} max={f.to} onChange={(e) => e.target.value && update({ preset: 'custom', from: e.target.value, to: f.to })} />
+        <span aria-hidden="true">–</span>
+        <input type="date" aria-label="Sampai tanggal" value={f.to} min={f.from} onChange={(e) => e.target.value && update({ preset: 'custom', from: f.from, to: e.target.value })} />
+        <span className="fb-tz" aria-hidden="true">WIB</span>
+      </div>
+      <select className="fb-select" aria-label="Platform" value={f.platform} onChange={(e) => update({ platform: e.target.value === 'all' ? null : e.target.value, shop: null })}>
+        <option value="all">Semua platform</option>
+        <option value="shopee">Shopee</option>
+        <option value="tiktok_shop">TikTok Shop</option>
+        <option value="whatsapp">WhatsApp</option>
+      </select>
+      <select className="fb-select fb-shop" aria-label="Toko" value={f.shop ?? ''} onChange={(e) => update({ shop: e.target.value || null })}>
+        <option value="">Semua toko</option>
+        {shops.filter((s) => f.platform === 'all' || s.platform === f.platform).map((s) => (
+          <option key={s.id} value={s.id}>{s.label}</option>
+        ))}
+      </select>
+      {pending ? <span className="fb-pending" role="status">Memuat…</span> : null}
     </div>
   );
 }
