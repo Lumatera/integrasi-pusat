@@ -28,6 +28,7 @@ export const FORMULA_LABEL: Record<InvoiceFormula, string> = {
 
 export interface AggRow { d: string; channel: string; product: string; qty: number; orders: number; value: number | null }
 export interface AdjRow { kind: 'retur' | 'complimentary'; product: string; qty: number }
+export interface AdjDetail { kind: 'retur' | 'complimentary'; date: string; product: string; qty: number; note: string | null }
 
 export type ByProduct = Record<ProductCode, number>;
 export const zeroByProduct = (): ByProduct => ({ DOMW50: 0, SIDEFW50: 0, DOMW100: 0, SIDEFW100: 0 });
@@ -103,6 +104,9 @@ export interface ReportPayload {
     returInfo?: number; compInfo?: number; returValue?: number | null; compValue?: number | null; gross?: number | null; hppTotal?: number | null;
   };
   daily: { d: string; qty: number }[];
+  dailyBy?: ({ d: string; total: number } & Record<ProductCode, number>)[];   // penyerapan harian per SKU
+  adjRows?: AdjDetail[];                                                         // rincian retur & comp periode (diisi saat dihitung)
+  sources?: { label: string; at: string | null }[];                              // cutoff sinkron tiap sumber
   formula: InvoiceFormula | null; naiPct: number | null;
   issues: string[];                         // hal yang perlu verifikasi; laporan tetap bisa dibaca
   generatedAt: string;
@@ -162,6 +166,7 @@ export function buildReport(kind: ReportPayload['kind'], from: string, to: strin
       hppTotal: products.every((x) => x.hppTotal != null) ? products.reduce((t, x) => t + (x.hppTotal ?? 0), 0) : null,
     },
     daily: daysBetween(from, to).map((d) => ({ d, qty: byDay.get(d) ?? 0 })),
+    dailyBy: daysBetween(from, to).map((d) => { const b = sumByProduct(rows.filter((r) => r.d === d)); return { d, ...b, total: total(b) }; }),
     formula: p.formula, naiPct: p.naiPct, issues, generatedAt: now.toISOString(),
   };
 }

@@ -74,7 +74,19 @@ export async function computeReport(kind: ReportPayload['kind'], from: string, t
   const [agg, adj, params] = await Promise.all([loadAgg(from, to), loadAdj(from, to), loadParams()]);
   const formula = (paramAt(params, 'invoice_formula', null, from)?.value_text ?? null) as InvoiceFormula | null;
   const formulaAtEnd = (paramAt(params, 'invoice_formula', null, to)?.value_text ?? null) as InvoiceFormula | null;
-  return buildReport(kind, from, to, agg, adj, { formula, formulaAtEnd, naiPct: num(paramAt(params, 'nai_pct', null, from)), hargaDasar: tariffAt(params, from), hpp: hppAt(params, from) });
+  const sb = db();
+  const [{ data: det }, { data: run }, { data: srcs }] = await Promise.all([
+    sb.from('ws_adjustments').select('kind, adj_date, product, qty, note').is('voided_at', null).gte('adj_date', from).lte('adj_date', to).order('adj_date').order('id').limit(1000),
+    sb.from('ops_sync_runs').select('finished_at').eq('module', 'wild').eq('job', 'ws_refresh').eq('status', 'ok').order('id', { ascending: false }).limit(1),
+    sb.from('ws_sheet_sources').select('key, label, last_apply_at').in('key', ['lazada', 'retur', 'comp']).order('sort'),
+  ]);
+  const p = buildReport(kind, from, to, agg, adj, { formula, formulaAtEnd, naiPct: num(paramAt(params, 'nai_pct', null, from)), hargaDasar: tariffAt(params, from), hpp: hppAt(params, from) });
+  p.adjRows = (det ?? []).map((r) => ({ kind: r.kind, date: r.adj_date, product: r.product, qty: Number(r.qty), note: r.note }));
+  p.sources = [
+    { label: 'Shopee, TikTok Shop, WhatsApp Commerce (API)', at: run?.[0]?.finished_at ?? null },
+    ...(srcs ?? []).map((x) => ({ label: x.key === 'lazada' ? 'Lazada (spreadsheet)' : `${x.label} (Barang In dan Out)`, at: x.last_apply_at })),
+  ];
+  return p;
 }
 
 export async function lastRefresh(): Promise<{ started_at: string; finished_at: string | null; status: string; error: string | null; details: Record<string, unknown> | null } | null> {

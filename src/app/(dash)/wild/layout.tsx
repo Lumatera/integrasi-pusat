@@ -21,7 +21,7 @@ export default async function WildLayout({ children }: LayoutProps<'/wild'>) {
   const canEdit = canEditModule(me, 'wild');
   return (
     <>
-      <section className="panel" style={{ padding: '10px 16px' }}>
+      <section className="panel no-print" style={{ padding: '10px 16px' }}>
         <div className="row" style={{ gap: 14, flexWrap: 'wrap', alignItems: 'center', fontSize: 13 }}>
           <span>Report sales sampai <b>{last?.[0]?.order_date ? dateOnly(last[0].order_date) : '–'}</b></span>
           <span className="muted">·</span>

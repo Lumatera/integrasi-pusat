@@ -114,6 +114,7 @@ export default async function WildReport({ searchParams }: PageProps<'/wild/repo
         <>
           <div className="row no-print" style={{ gap: 8 }}>
             <Link className="btn ghost" href="/wild/report?tab=riwayat">← Report History</Link>
+            <Link className="btn" href={`/wild/report/cetak?id=${data.id}`}>Unduh PDF (format CV NAI)</Link>
             <PrintButton />
           </div>
           <ReportView p={data.payload as ReportPayload} meta={data} />
@@ -220,6 +221,11 @@ export default async function WildReport({ searchParams }: PageProps<'/wild/repo
             <button className="btn ghost" type="submit">Tampilkan</button>
             {tab === 'weekly' ? ARCHIVE.map(([a, b]) => <Link key={a} className="chip" href={`/wild/report?tab=weekly&dari=${a}&sampai=${b}`}>Arsip {dateOnly(a)}–{dateOnly(b)}</Link>) : null}
           </form>
+          <p className="small">
+            <Link className="btn" href={finalRow ? `/wild/report/cetak?id=${finalRow.id}` : `/wild/report/cetak?kind=${tab}&dari=${from}&sampai=${to}${month ? `&bulan=${month}` : ''}`}>
+              Unduh PDF {finalRow ? `Final v${finalRow.version}` : '(pratinjau)'}
+            </Link>
+          </p>
           {finalRow ? <p className="small">Periode ini sudah punya laporan Final v{finalRow.version} ({dateTime(finalRow.created_at)}). <Link href={`/wild/report?id=${finalRow.id}`}>Lihat</Link></p> : null}
         </section>
 
