@@ -1,18 +1,19 @@
-/* Pusat Integrasi: sistem visual v2.
-   Palet dari taste-skill (white-link-blue: kertas putih, tinta hitam, aksen biru), huruf Geist.
+/* Pusat Integrasi: sistem visual v2.1.
+   Palet aksen dari taste-skill (white-link-blue), huruf Geist. Nuansa dari docs/design-md/stripe:
+   tinta navy, garis biru-abu dingin, bayangan bernada biru, judul tipis bertracking rapat, tombol pil.
    Satu titik tegas per layar: kartu KPI utama berwarna aksen penuh. Angka selalu tabular supaya kolom rata.
    Warna platform (TikTok, Shopee, WhatsApp) tetap; ungu tidak dipakai. */
 :root {
   color-scheme: light dark;
-  --canvas: #f4f5f7;
+  --canvas: #f6f9fc;
   --surface: #ffffff;
-  --surface-2: #f7f8fa;
-  --surface-3: #eef0f4;
-  --ink: #111111;
-  --ink-2: #3a3f47;
-  --muted: #646b77;
-  --line: #e3e6eb;
-  --line-strong: #cdd2da;
+  --surface-2: #f8fafc;
+  --surface-3: #eef2f7;
+  --ink: #0d253d;
+  --ink-2: #273951;
+  --muted: #5d6d85;
+  --line: #e3e8ee;
+  --line-strong: #c9d4e0;
   --accent: #1a4be0;
   --accent-ink: #ffffff;
   --accent-soft: #e9effd;
@@ -28,14 +29,14 @@
   --whatsapp: #1fa855;
   --manual: #1a4be0;
   --nav: #ffffff;
-  --nav-ink: #3a3f47;
+  --nav-ink: #273951;
   --nav-active: #e9effd;
-  --radius-s: 8px;
+  --radius-s: 6px;
   --radius-m: 12px;
   --radius-l: 16px;
-  --shadow-1: 0 1px 2px rgba(17, 24, 39, 0.05);
-  --shadow-2: 0 1px 2px rgba(17, 24, 39, 0.06), 0 6px 16px rgba(17, 24, 39, 0.06);
-  --shadow-pop: 0 18px 44px rgba(17, 24, 39, 0.18);
+  --shadow-1: 0 1px 3px rgba(0, 55, 112, 0.08);
+  --shadow-2: 0 2px 6px rgba(0, 55, 112, 0.04), 0 8px 24px rgba(0, 55, 112, 0.08);
+  --shadow-pop: 0 18px 44px rgba(0, 37, 82, 0.2);
   --font: var(--font-geist), system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: var(--font-geist-mono), ui-monospace, 'SF Mono', Menlo, monospace;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -43,18 +44,18 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --canvas: #0b0d11;
-    --surface: #12151b;
-    --surface-2: #171b22;
-    --surface-3: #1d222b;
-    --ink: #eceef2;
-    --ink-2: #c4c9d2;
-    --muted: #8f97a5;
-    --line: #232833;
-    --line-strong: #323946;
+    --canvas: #0a1322;
+    --surface: #0f1a2e;
+    --surface-2: #132038;
+    --surface-3: #182741;
+    --ink: #eef2f8;
+    --ink-2: #c3cede;
+    --muted: #8b9ab3;
+    --line: #1d2b45;
+    --line-strong: #2a3b5a;
     --accent: #6e8fff;
-    --accent-ink: #0b0d11;
-    --accent-soft: #18213d;
+    --accent-ink: #0a1322;
+    --accent-soft: #16244a;
     --accent-line: #2c3c70;
     --pos: #4cc285;
     --pos-soft: #12291d;
@@ -63,9 +64,9 @@
     --warn: #f0b04f;
     --warn-soft: #2f230d;
     --manual: #6e8fff;
-    --nav: #0f1217;
-    --nav-ink: #c4c9d2;
-    --nav-active: #18213d;
+    --nav: #0c1628;
+    --nav-ink: #c3cede;
+    --nav-active: #16244a;
     --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 20px rgba(0, 0, 0, 0.35);
     --shadow-pop: 0 18px 44px rgba(0, 0, 0, 0.55);
@@ -96,7 +97,7 @@ a, button, select, summary, [role='button'] { touch-action: manipulation; -webki
 main:focus { outline: none; }
 ::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 h1, h2, h3 { margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
-h1 { font-size: 26px; font-weight: 600; line-height: 1.2; }
+h1 { font-size: 26px; font-weight: 400; line-height: 1.2; letter-spacing: -0.03em; }
 h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 h3 { font-size: 13px; font-weight: 600; }
 p { margin: 0; }
@@ -190,7 +191,15 @@ code, .mono { font-family: var(--mono); font-size: 0.92em; }
 .grid-main { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 
 /* ===== Kartu KPI ===== */
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+/* Baris KPI seimbang: jumlah kartu per baris (--k) dipilih dari jumlah kartu, supaya baris terakhir tidak menyisakan
+   satu kartu yatim (9 kartu = 3 x 3, 6 = 3 x 2, 8 = 4 x 2). Kalau layar sempit, kartu turun baris (min 170px) dan
+   kartu di baris terakhir melebar mengisi sisa ruang, jadi tidak pernah ada lubang di ujung baris. */
+.kpis { --k: 4; display: flex; flex-wrap: wrap; gap: 12px; }
+.kpis > * { flex: 1 1 max(170px, calc((100% - (var(--k) - 1) * 12px) / var(--k) - 1px)); min-width: 0; }
+.kpis:has(> :nth-child(1):last-child) { --k: 1; }
+.kpis:has(> :nth-child(2):last-child) { --k: 2; }
+.kpis:has(> :nth-child(3):last-child), .kpis:has(> :nth-child(6):last-child), .kpis:has(> :nth-child(9):last-child) { --k: 3; }
+.kpis:has(> :nth-child(5):last-child), .kpis:has(> :nth-child(10):last-child) { --k: 5; }
 .kpi {
   position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); padding: 14px 16px 15px;
   display: flex; flex-direction: column; gap: 6px; min-width: 0; box-shadow: var(--shadow-1); overflow: hidden;
@@ -198,7 +207,7 @@ code, .mono { font-family: var(--mono); font-size: 0.92em; }
 }
 .kpi:hover { border-color: var(--line-strong); box-shadow: var(--shadow-2); transform: translateY(-1px); }
 .kpi .label { font-size: 12.5px; font-weight: 500; color: var(--muted); }
-.kpi .value { font-size: 25px; font-weight: 600; letter-spacing: -0.035em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi .value { font-size: 25px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi .sub { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: auto; }
 .kpi.lead { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 28%, transparent); }
 .kpi.lead::after { content: ''; position: absolute; right: -40px; top: -40px; width: 130px; height: 130px; border-radius: 999px; background: radial-gradient(circle, rgba(255, 255, 255, 0.22), transparent 70%); pointer-events: none; }
@@ -253,7 +262,7 @@ table.t td .clip { display: block; max-width: 360px; overflow: hidden; text-over
 .empty { padding: 32px; text-align: center; color: var(--muted); font-size: 13px; border: 1px dashed var(--line-strong); border-radius: var(--radius-m); background: var(--surface-2); }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink);
-  border-radius: var(--radius-s); padding: 7px 14px; font-size: 13px; cursor: pointer; font-weight: 600; text-decoration: none;
+  border-radius: 999px; padding: 7px 16px; font-size: 13px; cursor: pointer; font-weight: 500; text-decoration: none;
   transition: background-color 0.15s, border-color 0.15s, transform 0.1s, box-shadow 0.15s;
 }
 .btn:hover { background: color-mix(in srgb, var(--accent) 88%, #000); box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent); }
@@ -515,7 +524,8 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-s); paddin
 
 /* Isi halaman portal di layar sempit */
 .host-content .page-head h1 { font-size: 22px; }
-.host-content .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.host-content .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.host-content .kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .host-content .kpi .value { font-size: 18px; }
 .host-content .grid-2 { grid-template-columns: 1fr; }
 .host-content .panel { padding: 14px; }
@@ -585,9 +595,9 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-s); paddin
 /* ===== Warna seri grafik (divalidasi skill dataviz: lightness, chroma, CVD, kontras) =====
    Urutan tetap, tidak diputar: 1 biru · 2 amber · 3 teal · 4 oranye · 5 magenta. Seri ke-6 dilipat ke "Lainnya" (abu).
    Amber terang di bawah 3:1 terhadap putih: selalu disertai legenda + tooltip. Platform tetap --tiktok / --shopee. */
-:root { --s1: #1a4be0; --s2: #d4a017; --s3: #0f9aa0; --s4: #ee4d2d; --s5: #c2187a; --s-other: #9aa1ad; --chart-grid: #eceef2; }
+:root { --s1: #1a4be0; --s2: #d4a017; --s3: #0f9aa0; --s4: #ee4d2d; --s5: #c2187a; --s-other: #9aa1ad; --chart-grid: #edf1f6; }
 @media (prefers-color-scheme: dark) {
-  :root { --s1: #6e8fff; --s2: #c9921a; --s3: #0f9aa0; --s4: #ee4d2d; --s5: #c94b9a; --s-other: #5d6573; --chart-grid: #1f242d; }
+  :root { --s1: #6e8fff; --s2: #c9921a; --s3: #0f9aa0; --s4: #ee4d2d; --s5: #c94b9a; --s-other: #5d6573; --chart-grid: #1a2740; }
 }
 .legend span { display: inline-flex; align-items: center; color: var(--ink-2); }
 .legend i.line { width: 14px; height: 2px; border-radius: 2px; }

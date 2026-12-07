@@ -35,6 +35,20 @@ function Legend({ series, kind }: { series: Series[]; kind: 'line' | 'bar' | 'ar
   );
 }
 
+// Segmen tumpuk: ujung atas membulat pada segmen teratas yang BERNILAI di batang itu (bukan selalu seri terakhir),
+// jadi kalau seri paling atas bernilai 0 pada suatu tanggal, segmen di bawahnya yang mendapat ujung bulat.
+interface BarShapeProps { x?: number; y?: number; width?: number; height?: number; fill?: string; stroke?: string; strokeWidth?: number; payload?: Record<string, unknown> }
+function stackShape(keys: string[], idx: number) {
+  const StackSeg = ({ x = 0, y = 0, width = 0, height = 0, fill, stroke, strokeWidth, payload = {} }: BarShapeProps) => {
+    if (height <= 0 || width <= 0) return <g />;
+    const top = keys.slice(idx + 1).every((k) => !Number(payload[k]));
+    const r = top ? Math.min(4, width / 2, height) : 0;
+    const d = `M${x},${y + height}V${y + r}Q${x},${y} ${x + r},${y}H${x + width - r}Q${x + width},${y} ${x + width},${y + r}V${y + height}Z`;
+    return <path d={d} fill={fill} stroke={stroke} strokeWidth={strokeWidth} />;
+  };
+  return StackSeg;
+}
+
 export interface Hint { key: string; label: string; format: VF }
 interface TipProps { active?: boolean; label?: unknown; payload?: { dataKey?: unknown; value?: unknown; payload?: Record<string, unknown> }[] }
 
@@ -76,7 +90,7 @@ export function TrendChart({ data, series, x = 'date', kind = 'line', format = '
     <Tooltip key="tip" cursor={cursor} animationDuration={120} content={(p) => <Tip {...(p as unknown as TipProps)} series={series} format={format} hint={hint} />} />,
   ];
   const activeDot = (color: string) => ({ r: 5, fill: color, stroke: 'var(--surface)', strokeWidth: 2 });
-  const lastIdx = series.length - 1;
+  const keys = series.map((s) => s.key);
   return (
     <div className="stack chart">
       {series.length > 1 ? <Legend series={series} kind={kind} /> : null}
@@ -88,9 +102,9 @@ export function TrendChart({ data, series, x = 'date', kind = 'line', format = '
               {series.map((s, i) => (
                 <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} maxBarSize={24} animationDuration={450}
                   stackId={stacked ? 'a' : undefined}
-                  radius={stacked ? (i === lastIdx ? [4, 4, 0, 0] : 0) : [4, 4, 0, 0]}
+                  radius={stacked ? undefined : [4, 4, 0, 0]} shape={stacked ? stackShape(keys, i) : undefined}
                   stroke={stacked ? 'var(--surface)' : undefined} strokeWidth={stacked ? 2 : 0}
-                  activeBar={{ fillOpacity: 0.85 }} />
+                  activeBar={stacked ? stackShape(keys, i) : { fillOpacity: 0.85 }} />
               ))}
             </BarChart>
           ) : kind === 'area' ? (
