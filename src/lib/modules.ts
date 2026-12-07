@@ -31,6 +31,7 @@ export const MODULES: Module[] = [
       { key: 'kalender', label: 'Kalender', href: '/live/kalender' },
       { key: 'kehadiran', label: 'Kehadiran Host', href: '/live/kehadiran' },
       { key: 'pengajuan', label: 'Pengajuan Host', href: '/live/pengajuan', leaderOnly: true },
+      { key: 'misi', label: 'Misi Host', href: '/live/misi', leaderOnly: true },
       { key: 'pengaturan', label: 'Pengaturan Live', href: '/live/pengaturan', leaderOnly: true },
     ],
   },

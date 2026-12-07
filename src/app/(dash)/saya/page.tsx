@@ -4,6 +4,7 @@ import { ErrorPanel } from '@/components/page-head';
 import { todayWib } from '@/lib/filters';
 import { hariTanggal, loadMyMonth, monthParam, platformName, shiftMonth } from './_lib';
 import { PerformaSection } from './performa-section';
+import { MisiSection } from './misi-section';
 import { PreviewBanner } from './preview';
 import { ActionForm } from '@/components/action-form';
 import { clockInCandidate, isLate, jamWib, openEntry, CLOCK_IN_EARLY_MIN } from '@/lib/live-time';
@@ -16,10 +17,10 @@ export default async function SayaBeranda({ searchParams }: PageProps<'/saya'>) 
   const q = preview ? `?sebagai=${host}` : '';
   const pMonth = monthParam(sp);
   const pHref = (m: string) => `/saya?${new URLSearchParams({ ...(preview ? { sebagai: host } : {}), bulan: m })}#performa`;
-  let cur, next, open, cand, performa;
+  let cur, next, open, cand, performa, misi;
   try {
-    [cur, next, open, cand, performa] = await Promise.all([loadMyMonth(host, month), loadMyMonth(host, shiftMonth(month, 1)), openEntry(host), clockInCandidate(host),
-      PerformaSection({ host, month: pMonth, href: pHref })]);
+    [cur, next, open, cand, performa, misi] = await Promise.all([loadMyMonth(host, month), loadMyMonth(host, shiftMonth(month, 1)), openEntry(host), clockInCandidate(host),
+      PerformaSection({ host, month: pMonth, href: pHref }), MisiSection({ host })]);
   } catch (e) { return <ErrorPanel error={e} />; }
   const now = Date.now();
   const all = [...cur.shifts, ...next.shifts];
@@ -90,6 +91,7 @@ export default async function SayaBeranda({ searchParams }: PageProps<'/saya'>) 
             </ul>
           ) : <p className="small muted">Tidak ada shift mendatang.</p>}
         </section>
+        {misi}
       </div>
     </>
   );

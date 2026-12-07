@@ -366,3 +366,22 @@ details.panel > summary { cursor: pointer; list-style: none; display: flex; gap:
 details.panel > summary::-webkit-details-marker { display: none; }
 details.panel > summary::before { content: '▸'; color: var(--muted); }
 details.panel[open] > summary::before { content: '▾'; }
+
+/* Misi Host: form, status, dan bar progres kriteria */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.form-grid label, form > label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--ink-2); }
+fieldset { border: 1px solid var(--line); border-radius: var(--radius-s); padding: 10px 12px; margin: 0; }
+.tag.pos { color: var(--pos); border-color: color-mix(in srgb, var(--pos) 45%, transparent); }
+.tag.accent { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.tag.muted { color: var(--muted); }
+.mission-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mission-bars.compact { gap: 5px; }
+.mission-bar-label { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.mission-bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.mission-bars.compact .mission-bar { height: 6px; }
+.mission-bar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.mission-bar i.done { background: var(--pos); }
+.mission-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.mission-card:last-child { border-bottom: 0; }
+.mission-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.mission-reward { font-size: 18px; font-weight: 700; }
