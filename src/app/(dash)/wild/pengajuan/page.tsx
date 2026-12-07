@@ -139,7 +139,7 @@ export default async function WildPengajuan({ searchParams }: PageProps<'/wild/p
         <details className="panel">
           <summary><b>Atur peran tim</b></summary>
           <div className="stack" style={{ marginTop: 12 }}>
-            <p className="small muted">Akun akses penuh otomatis berperan Pemilik. Akun lain perlu peran di sini dan divisinya diberi akses modul Wild Series di halaman Akses.</p>
+            <p className="small muted">Akun akses penuh otomatis berperan Pemilik. Modul Wild Series khusus akun akses penuh, jadi peran di bawah hanya berlaku untuk akun akses penuh lain yang ingin dicatat sebagai BD/Marketplace/Finance.</p>
             <DataTable search={false} rows={(roles ?? []).map((r) => ({ ...r, role: ROLE_LABEL[r.role as Role] ?? r.role }))} empty="Belum ada peran tim." cols={[
               { key: 'username', label: 'Akun' }, { key: 'role', label: 'Peran' }, { key: 'updated_by', label: 'Diatur oleh' }, { key: 'updated_at', label: 'Waktu', fmt: 'datetime' },
             ]} />

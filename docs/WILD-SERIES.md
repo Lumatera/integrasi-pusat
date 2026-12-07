@@ -1,6 +1,6 @@
 # Wild Series Control
 
-Modul `wild` (menu **Wild Series**: akun akses penuh, dan divisi yang diberi akses modul di halaman Akses). Pengganti situs lama di GPT Sites,
+Modul `wild` (menu **Wild Series**, hanya akun akses penuh: developer/superadmin; perhitungan & kontrol tanggung jawab pemilik). Pengganti situs lama di GPT Sites,
 dibangun dari dokumen "Spesifikasi Fungsional & Aturan Bisnis — Wild Series Control v1.0 (baseline v107)".
 
 Tampilan boleh berubah. Aturan bisnis dan rumus di bawah tidak boleh berubah tanpa adendum PKS, dan perubahan dicatat
@@ -62,7 +62,7 @@ Form input manualnya sudah dihapus dari halaman; dashboard membaca saja.
 
 ## Tarif acuan & nilai Rupiah (migrasi `0076_wild_tarif.sql`)
 
-- `harga_dasar` = tarif acuan operasional pemilik: 50 ml Rp250.000, 100 ml Rp350.000 (berlaku 15 Jun 2026). Rekap hak NAI = qty × tarif × `nai_pct` (65%)
+- `harga_dasar` = tarif acuan operasional pemilik: 50 ml Rp250.000, 100 ml Rp350.000 (berlaku 15 Jun 2026; dikonfirmasi pemilik 7 Des 2026 tidak pernah berubah). Rekap hak NAI = qty × tarif × `nai_pct` (65%)
   → Rp162.500 / Rp227.500 per pcs. Acuan operasional, bukan Gross/Net Revenue terverifikasi. Teruji sama dengan situs lama
   (report 22–30 Nov = Rp245.765.000; kewajiban 72.206 pcs diterima = Rp12.505.870.000).
 - `nai_target_rp` per SKU (325/325/175/175 jt) dan `nai_commitment` Rp1 M/bulan (setelah bulan evaluasi pertama).

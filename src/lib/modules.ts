@@ -1,6 +1,6 @@
 // Daftar pusat modul > sub-modul. Menu samping, judul, dan pengecekan akses membaca daftar ini.
 //   leaderOnly : sub-modul hanya untuk leader divisi (dan akun akses penuh)
-//   fullOnly   : modul hanya untuk akun akses penuh (developer/superadmin), mis. Sistem
+//   fullOnly   : modul hanya untuk akun akses penuh (developer/superadmin), mis. Sistem dan Wild Series
 export interface SubModule { key: string; label: string; href: string; leaderOnly?: boolean }
 //   hostOnly   : modul khusus akun host (portal "Saya"); akun host hanya bisa membuka modul ini
 export interface Module { key: string; label: string; subs: SubModule[]; fullOnly?: boolean; hostOnly?: boolean }
@@ -53,8 +53,8 @@ export const MODULES: Module[] = [
   },
   { key: 'gudang', label: 'Gudang', subs: [{ key: 'sku', label: 'SKU & Bundling', href: '/sku' }] },
   {
-    // Bisa diberikan ke divisi lewat halaman Akses (tim BD/Marketplace/Finance untuk Pengajuan Harga). Default: hanya akses penuh.
-    key: 'wild', label: 'Wild Series', subs: [
+    // Khusus akun akses penuh: perhitungan & kontrol Wild Series tanggung jawab pemilik (keputusan 7 Des 2026).
+    key: 'wild', label: 'Wild Series', fullOnly: true, subs: [
       { key: 'ringkasan', label: 'Ringkasan', href: '/wild' },
       { key: 'penjualan', label: 'Penjualan', href: '/wild/penjualan' },
       { key: 'target', label: 'Target PKS', href: '/wild/target' },

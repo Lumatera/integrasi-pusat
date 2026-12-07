@@ -195,7 +195,7 @@ export async function setTeamRole(_: State, f: FormData): Promise<State> {
     const { error } = await sb.from('ws_team_roles').upsert({ username, role: r, updated_by: me.username, updated_at: new Date().toISOString() });
     if (error) return { error: error.message };
     await audit(me.username, 'team_role_set', 'ws_team_roles', username, null, { role: r });
-    return done(['/wild/pengajuan'], `Peran ${username} disimpan. Pastikan divisinya punya akses modul Wild Series di halaman Akses.`);
+    return done(['/wild/pengajuan'], `Peran ${username} disimpan.`);
   });
 }
 

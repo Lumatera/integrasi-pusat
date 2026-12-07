@@ -111,7 +111,7 @@ export default async function WildKontrol() {
         <details className="panel">
           <summary><b>Akses & kerahasiaan</b></summary>
           <ul className="small stack" style={{ paddingLeft: 18, marginTop: 12 }}>
-            <li>Modul Wild Series hanya untuk akun yang diberi akses (akses penuh, atau divisi yang ditambahkan di halaman Akses).</li>
+            <li>Modul Wild Series hanya untuk akun akses penuh; perhitungan dan kontrol menjadi tanggung jawab pemilik.</li>
             <li>Bukti invoice, transfer, dan rekening hanya dibuka oleh pihak yang berwenang; dashboard menyimpan nama file bukti, bukan dokumennya.</li>
             <li>Data pribadi pembeli marketplace tidak disimpan di modul ini.</li>
           </ul>
