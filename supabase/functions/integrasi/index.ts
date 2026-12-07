@@ -5230,6 +5230,43 @@ async function promoSyncRoute(req: Request, h: Record<string, string>): Promise<
   return json(out, 200, h);
 }
 
+// ---------- Web Push: notifikasi portal host ke perangkat (ponsel/desktop) ----------
+// Dipanggil pg_cron tiap menit (header x-cron-secret). Mengirim notifikasi host yang belum di-push (≤ 30 menit)
+// ke semua subscription host itu. Kunci VAPID dari env function (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT).
+async function pushDispatchRoute(req: Request, h: Record<string, string>): Promise<Response> {
+  const expected = await readSecret('cron_secret');
+  const got = req.headers.get('x-cron-secret') ?? '';
+  if (!expected || !safeEqual(got, expected)) return json({ error: 'Tidak diizinkan' }, 401, h);
+  const pub = Deno.env.get('VAPID_PUBLIC_KEY'); const priv = Deno.env.get('VAPID_PRIVATE_KEY');
+  if (!pub || !priv) return json({ skipped: 'VAPID belum diset' }, 200, h);
+  const webpush = (await import('npm:web-push@3.6.7')).default;
+  webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') || 'https://integrasi-pusat.vercel.app', pub, priv);
+  const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  const { data: notes } = await db.from('app_notifications').select('id, host_code, kind, title, body, link')
+    .eq('audience', 'host').is('pushed_at', null).gte('created_at', since).order('id').limit(200);
+  if (!notes?.length) return json({ sent: 0 }, 200, h);
+  const hosts = [...new Set(notes.map((n) => n.host_code).filter(Boolean))];
+  const { data: subs } = await db.from('push_subscriptions').select('id, host_code, endpoint, p256dh, auth').in('host_code', hosts);
+  let sent = 0; let failed = 0; const dead: number[] = []; const ok: number[] = [];
+  for (const n of notes) {
+    for (const s of (subs ?? []).filter((x) => x.host_code === n.host_code)) {
+      if (dead.includes(s.id)) continue;
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          JSON.stringify({ title: n.title, body: n.body ?? '', url: n.link || '/saya', tag: `n${n.id}` }), { TTL: 3600 });
+        sent++; ok.push(s.id);
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) dead.push(s.id); else failed++;
+      }
+    }
+  }
+  await db.from('app_notifications').update({ pushed_at: new Date().toISOString() }).in('id', notes.map((n) => n.id));
+  if (dead.length) await db.from('push_subscriptions').delete().in('id', dead);
+  if (ok.length) await db.from('push_subscriptions').update({ last_ok_at: new Date().toISOString(), fail_count: 0 }).in('id', [...new Set(ok)]);
+  return json({ notes: notes.length, sent, failed, removed: dead.length }, 200, h);
+}
+
 // ---------- Shopee Affiliate: performa per affiliate (AMS) ----------
 const SHOPEE_AFF_EVERY_MS = 60 * 60 * 1000;
 
@@ -6558,6 +6595,7 @@ async function route(req: Request): Promise<Response> {
     if (req.method === 'POST' && p === '/internal/probe') return await internalProbe(req, h);
     if (req.method === 'POST' && p === '/internal/live-sync') return await liveSyncRoute(req, h);
     if (req.method === 'POST' && p === '/internal/promo-sync') return await promoSyncRoute(req, h);
+    if (req.method === 'POST' && p === '/internal/push-dispatch') return await pushDispatchRoute(req, h);
     if (req.method === 'POST' && p === '/auth/login') return await login(req, h);
     if (req.method === 'POST' && p === '/auth/logout') return await logout(req, h);
     if (p.startsWith('/admin/')) return await admin(req, p, h);

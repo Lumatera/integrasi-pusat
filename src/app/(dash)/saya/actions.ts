@@ -195,3 +195,19 @@ export async function markNoticesReadAction(ids: number[]): Promise<void> {
   if (own.length) await db().from('app_notification_reads').upsert(own.map((id) => ({ notification_id: id, admin_id: me.id })), { onConflict: 'notification_id,admin_id', ignoreDuplicates: true });
   revalidatePath('/saya', 'layout');
 }
+
+// Web Push: simpan/hapus subscription perangkat milik akun host ini
+export async function subscribePushAction(sub: { endpoint: string; keys?: { p256dh?: string; auth?: string } }, ua: string): Promise<{ ok?: true; error?: string }> {
+  const me = await getMe();
+  if (!me?.hostCode) return { error: 'Notifikasi ponsel hanya untuk akun host.' };
+  const endpoint = String(sub?.endpoint ?? ''); const p256dh = String(sub?.keys?.p256dh ?? ''); const auth = String(sub?.keys?.auth ?? '');
+  if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || !p256dh || !auth || p256dh.length > 200 || auth.length > 100) return { error: 'Data perangkat tidak valid.' };
+  const { error } = await db().from('push_subscriptions').upsert({ admin_id: me.id, host_code: me.hostCode, endpoint, p256dh, auth, user_agent: ua.slice(0, 300), fail_count: 0 }, { onConflict: 'endpoint' });
+  return error ? { error: error.message } : { ok: true };
+}
+
+export async function unsubscribePushAction(endpoint: string): Promise<void> {
+  const me = await getMe();
+  if (!me?.hostCode || !endpoint) return;
+  await db().from('push_subscriptions').delete().eq('endpoint', endpoint).eq('admin_id', me.id);
+}

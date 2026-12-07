@@ -385,3 +385,5 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-s); paddin
 .mission-card:last-child { border-bottom: 0; }
 .mission-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .mission-reward { font-size: 18px; font-weight: 700; }
+.push-toggle { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.push-toggle .btn { align-self: flex-start; }

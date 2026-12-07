@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { Nav } from '@/components/nav';
 import { NotifBell } from '@/components/notif-bell';
+import { PushToggle } from '@/components/push-toggle';
 import { NumberInputs } from '@/components/number-inputs';
 import { FilterBar } from '@/components/filter-bar';
 import { getMe, visibleTree } from '@/lib/access';
@@ -49,7 +50,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
       <div className="main">
         {me.hostCode ? (
           <header className="topbar topbar-host">
-            <NotifBell unread={me.unread ?? 0} />
+            <NotifBell unread={me.unread ?? 0}><PushToggle vapidKey={process.env.VAPID_PUBLIC_KEY ?? null} /></NotifBell>
           </header>
         ) : (
           <header className="topbar">
