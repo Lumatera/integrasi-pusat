@@ -133,10 +133,14 @@ export default async function ReportCetak({ searchParams }: { searchParams: Prom
                 <td className="num">{grossTotal == null ? '–' : rp(grossTotal)}</td><td className="num">{t.invoice == null ? '–' : rp(t.invoice)}</td></tr>
             </tbody>
           </table>
-          <h2 className="doc-h2">Total Retur &amp; Complimentary - {p.formula === 'sales_minus_return_plus_comp' || p.kind === 'monthly' ? 'masuk basis periode ini' : 'terpisah dari tagihan sales'}</h2>
-          <p className="doc-p">Retur: {int(ret.q)} pcs | Nilai acuan 100% {ret.v == null ? '–' : rp(ret.v)} | Total nilai acuan {naiTxt} {ret.v == null ? '–' : rp(Math.round(ret.v * nai))}</p>
-          <p className="doc-p">Complimentary: {int(comp.q)} pcs | Nilai acuan 100% {comp.v == null ? '–' : rp(comp.v)} | Total nilai acuan {naiTxt} {comp.v == null ? '–' : rp(Math.round(comp.v * nai))}</p>
-          <p className="doc-p">REKAP OPERASIONAL - BELUM DIREKONSILIASI PKS. Juni-Juli: basis = sales - retur + complimentary. Mulai Agustus: basis = sales saja; retur dan complimentary terpisah. Tarif acuan pemilik: 50 ml {rp(tarif.DOMW50)}; 100 ml {rp(tarif.DOMW100)}.</p>
+          <h2 className="doc-h2">Total Retur &amp; Complimentary - {p.formula === 'sales_minus_return_plus_comp' ? 'masuk basis periode ini (metode Juni-Juli)' : 'terpisah dari tagihan sales'}</h2>
+          <p className="doc-p">Retur: {int(ret.q)} pcs | Nilai acuan 100% {ret.v == null ? '–' : rp(ret.v)} | Total nilai acuan {naiTxt} {ret.v == null ? '–' : rp(Math.round(ret.v * nai))}{p.formula === 'sales_only' ? ' | bukan kewajiban (barang kembali dari customer)' : ''}</p>
+          <p className="doc-p">Complimentary: {int(comp.q)} pcs | Nilai acuan 100% {comp.v == null ? '–' : rp(comp.v)} | Total nilai acuan {naiTxt} {comp.v == null ? '–' : rp(Math.round(comp.v * nai))}{p.formula === 'sales_only' ? (t.compDue !== undefined ? ' | kewajiban ke NAI, ditagihkan bulan ini' : ' | ditagihkan di report bulanan') : ''}</p>
+          {t.compDue !== undefined ? (
+            <div className="doc-hero"><div><div className="doc-hero-label">TOTAL KEWAJIBAN BULAN INI</div><div className="doc-hero-value">{t.totalDue == null ? '–' : rp(t.totalDue)}</div></div>
+              <div className="doc-hero-side"><b>Rekap sales {t.invoice == null ? '–' : rp(t.invoice)}</b><span>+ complimentary {t.compDue == null ? '–' : rp(t.compDue)}</span></div></div>
+          ) : null}
+          <p className="doc-p">REKAP OPERASIONAL - BELUM DIREKONSILIASI PKS. Juni-Juli: basis = sales - retur + complimentary. Mulai Agustus: basis = sales saja (mingguan dan bulanan); retur dilampirkan dan bukan kewajiban; complimentary menjadi kewajiban ke NAI sebesar nilai acuan {naiTxt} dan ditagihkan di report bulanan. Tarif acuan pemilik: 50 ml {rp(tarif.DOMW50)}; 100 ml {rp(tarif.DOMW100)}.</p>
           <p className="doc-p">Alokasi {Math.round((1 - nai) * 100)}% acuan: {alloc35 == null ? '–' : rp(alloc35)}. PKS: Gross Revenue penerimaan customer - biaya penjualan aktual = Net Revenue hak NAI; tidak dikalikan {naiTxt} lagi. HPP sudah termasuk hak NAI. Alokasi biaya AKN bukan laba otomatis.</p>
           <p className="doc-p">Gross Revenue, biaya penjualan aktual, progres kewajiban, dan pembayaran terverifikasi: menunggu rekonsiliasi Finance.</p>
           <h2 className="doc-h2">HPP Produksi sales - 50 ml {rp(prods.find((x) => x.code === 'DOMW50')?.hpp)} / 100 ml {rp(prods.find((x) => x.code === 'DOMW100')?.hpp)}</h2>
@@ -153,11 +157,11 @@ export default async function ReportCetak({ searchParams }: { searchParams: Prom
           <h2 className="doc-h2">Catatan data</h2>
           <p className="doc-p">Rekap operasional belum direkonsiliasi PKS. Nilai tarif bukan Gross Revenue terverifikasi; rekap {naiTxt} bukan Net Revenue aktual atau pembayaran.</p>
           <p className="doc-p">Retur dan complimentary mengikuti tanggal pencatatan sumber. Retur tersedia dilaporkan periodik sesuai Pasal 12 ayat 8. Akumulasi bulanan tidak dibagi ke hari lain; ketiadaan catatan tidak membuktikan nihil koreksi.</p>
-          <p className="doc-p">Juni-Juli 2026: (sales - retur + complimentary) × {naiTxt}. Mulai Agustus 2026: sales saja × {naiTxt}; retur dan complimentary terpisah, tidak mengubah tagihan sales.</p>
+          <p className="doc-p">Juni-Juli 2026: (sales - retur + complimentary) × {naiTxt}. Mulai Agustus 2026: sales saja × {naiTxt} untuk report mingguan dan bulanan. Retur bukan kewajiban pembayaran ke NAI (barang kembali dari customer). Complimentary adalah barang keluar gratis yang menjadi tanggung jawab AKN; dibayar ke NAI sebesar nilai acuan {naiTxt} dan dilampirkan pada report bulanan.</p>
           <p className="doc-p">HPP termasuk hak NAI, tidak ditagihkan kembali.</p>
           <p className="doc-p">Retur = Database Return OUT kategori Penjualan berstatus Layak; complimentary = seluruh barang Wild keluar tanpa pembelian (spreadsheet Barang In dan Out).</p>
           <h2 className="doc-h2">Rincian Retur &amp; Complimentary</h2>
-          <p className="doc-p">Retur dan complimentary ditampilkan terpisah dari sales.{p.formula === 'sales_only' && p.kind !== 'monthly' ? ' Mulai Agustus, total nilai berikut tidak mengurangi atau menambah tagihan sales.' : ''}</p>
+          <p className="doc-p">Retur dan complimentary ditampilkan terpisah dari sales.{p.formula === 'sales_only' ? ' Retur tidak mengurangi tagihan sales; complimentary ditagihkan pada report bulanan.' : ''}</p>
           <h3 className="doc-h3">Retur periode</h3>
           <p className="doc-p"><b>TOTAL RETUR: {int(ret.q)} pcs | Nilai acuan 100% {ret.v == null ? '–' : rp(ret.v)} | Total nilai acuan {naiTxt} {ret.v == null ? '–' : rp(Math.round(ret.v * nai))}</b></p>
           {ret.rows.length ? ret.rows.map((r, i) => <p key={`r${i}`} className="doc-line-item">{adjLine(r)}</p>) : <p className="doc-p">Tidak ada catatan retur pada periode ini.</p>}

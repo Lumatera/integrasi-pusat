@@ -38,9 +38,13 @@ function ReportView({ p, meta }: { p: ReportPayload; meta?: { version: number; s
           <span className="value">{t.invoice == null ? '–' : rp(t.invoice)}</span>
           <span className="sub">{int(t.sales)} pcs{hasGross ? ` · nilai acuan 100% ${rp(t.gross)}` : ''}</span></div>
         <div className="kpi"><span className="label">Total nilai retur · acuan</span><span className="value">{t.returValue == null ? '–' : rp(t.returValue)}</span>
-          <span className="sub">{int(t.returInfo ?? 0)} pcs · {p.formula === 'sales_minus_return_plus_comp' || monthly ? 'mengurangi dasar invoice' : 'informasi, terpisah dari tagihan sales'}</span></div>
+          <span className="sub">{int(t.returInfo ?? 0)} pcs · {p.formula === 'sales_minus_return_plus_comp' ? 'mengurangi dasar invoice (metode Juni–Juli)' : 'dilampirkan; bukan kewajiban (barang kembali dari customer)'}</span></div>
         <div className="kpi"><span className="label">Total nilai complimentary · acuan</span><span className="value">{t.compValue == null ? '–' : rp(t.compValue)}</span>
-          <span className="sub">{int(t.compInfo ?? 0)} pcs · {p.formula === 'sales_minus_return_plus_comp' || monthly ? 'menambah dasar invoice' : 'informasi, terpisah dari tagihan sales'}</span></div>
+          <span className="sub">{int(t.compInfo ?? 0)} pcs · {p.formula === 'sales_minus_return_plus_comp' ? 'menambah dasar invoice (metode Juni–Juli)' : t.compDue !== undefined ? 'kewajiban ke NAI, ditagihkan bulan ini' : 'informasi; ditagihkan di report bulanan'}</span></div>
+        {t.compDue !== undefined ? (
+          <div className="kpi"><span className="label">Total kewajiban bulan ini</span><span className="value">{t.totalDue == null ? '–' : rp(t.totalDue)}</span>
+            <span className="sub">Rekap sales {t.invoice == null ? '–' : rp(t.invoice)} + complimentary {t.compDue == null ? '–' : rp(t.compDue)}</span></div>
+        ) : null}
       </div>
       <div className="table-wrap">
         <table className="t">
@@ -77,7 +81,7 @@ function ReportView({ p, meta }: { p: ReportPayload; meta?: { version: number; s
         </table>
       </div>
       <p className="small muted">
-        {monthly ? 'Monthly = Sales − Retur + Complimentary. ' : 'Daily/Weekly hanya menghitung sales. '}
+        {p.formula === 'sales_minus_return_plus_comp' ? 'Metode Juni–Juli: (Sales − Retur + Complimentary) × hak NAI. ' : monthly ? 'Monthly = sales × hak NAI seperti weekly, ditambah kewajiban complimentary; retur dilampirkan dan bukan kewajiban. ' : 'Daily/Weekly hanya menghitung sales; complimentary ditagihkan di report bulanan. '}
         Formula invoice: {p.formula ? FORMULA_LABEL[p.formula] : 'belum ada'} · hak NAI {p.naiPct == null ? '–' : pct(p.naiPct)}. Dihitung {dateTime(p.generatedAt)} (WIB).
         {' '}Rekap memakai tarif acuan pemilik (bukan Gross/Net Revenue terverifikasi). HPP sudah termasuk hak NAI, tidak ditagihkan kembali.
       </p>

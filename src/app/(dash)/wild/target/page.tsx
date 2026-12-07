@@ -29,7 +29,9 @@ export default async function WildTarget({ searchParams }: PageProps<'/wild/targ
       const c = adjByMonth[i].filter((a) => a.kind === 'complimentary').reduce((t, a) => t + a.qty, 0);
       const t = total(targetsAt(params, m.from) as Record<string, number>);
       const a = achievement(s, t);
-      return { month: m.month, period: `${dateOnly(m.from)} – ${dateOnly(m.to)}`, target: t, sales: s, retur: r, comp: c, monthly: monthlyQty(s, r, c), ratio: a.ratio, remaining: a.remaining, href: `/wild/target?bulan=${m.month}` };
+      // Qty bulanan: metode lama Juni–Juli = Sales − Retur + Comp; mulai Agustus = sales (retur & comp dilampirkan terpisah)
+      const f = paramAt(params, 'invoice_formula', null, m.from)?.value_text;
+      return { month: m.month, period: `${dateOnly(m.from)} – ${dateOnly(m.to)}`, target: t, sales: s, retur: r, comp: c, monthly: f === 'sales_minus_return_plus_comp' ? monthlyQty(s, r, c) : s, ratio: a.ratio, remaining: a.remaining, href: `/wild/target?bulan=${m.month}` };
     });
 
     const selBy = sel ? sumByProduct(agg.filter((r) => r.d >= sel.from && r.d <= sel.to)) : null;
@@ -149,7 +151,7 @@ export default async function WildTarget({ searchParams }: PageProps<'/wild/targ
         ) : null}
 
         <section className="panel">
-          <div className="panel-head"><h2>Riwayat per bulan evaluasi</h2><p>Qty bulanan = Sales − Retur + Complimentary. Capaian target memakai sales.</p></div>
+          <div className="panel-head"><h2>Riwayat per bulan evaluasi</h2><p>Qty bulanan: Juni–Juli = Sales − Retur + Complimentary (metode lama); mulai Agustus = sales. Capaian target memakai sales.</p></div>
           <DataTable search={false} rows={monthRows} initialSort={{ key: 'month' }} cols={[
             { key: 'month', label: 'Bulan', link: 'href' }, { key: 'period', label: 'Periode' }, { key: 'target', label: 'Target', fmt: 'int' },
             { key: 'sales', label: 'Sales', fmt: 'int' }, { key: 'ratio', label: 'Capaian', fmt: 'pct' }, { key: 'remaining', label: 'Sisa', fmt: 'int' },

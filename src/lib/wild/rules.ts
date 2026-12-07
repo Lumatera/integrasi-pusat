@@ -102,6 +102,8 @@ export interface ReportPayload {
   totals: {
     sales: number; retur: number; comp: number; final: number; basis: number | null; invoice: number | null;
     returInfo?: number; compInfo?: number; returValue?: number | null; compValue?: number | null; gross?: number | null; hppTotal?: number | null;
+    // Monthly mulai Agustus: complimentary = kewajiban ke NAI (qty × tarif × hak NAI); retur bukan kewajiban (barang kembali).
+    compDue?: number | null; totalDue?: number | null;
   };
   daily: { d: string; qty: number }[];
   dailyBy?: ({ d: string; total: number } & Record<ProductCode, number>)[];   // penyerapan harian per SKU
@@ -143,12 +145,15 @@ export function buildReport(kind: ReportPayload['kind'], from: string, to: strin
     const hpp = p.hpp?.[pr.code] ?? null;
     return {
       code: pr.code, name: pr.name, sales: s, retur: r, comp: c,
-      final: kind === 'monthly' ? monthlyQty(s, r, c) : s, byChannel, basis, hargaDasar: price, invoice,
+      // Qty bulanan: Juni–Juli = Sales − Retur + Comp (metode lama); mulai Agustus sama dengan sales (retur & comp dilampirkan terpisah)
+      final: kind === 'monthly' && p.formula === 'sales_minus_return_plus_comp' ? monthlyQty(s, r, c) : s, byChannel, basis, hargaDasar: price, invoice,
       returInfo: allRetur[pr.code], compInfo: allComp[pr.code], gross: price == null ? null : s * price,
       hpp, hppTotal: hpp == null ? null : s * hpp,
     };
   });
   const sum = (k: 'sales' | 'retur' | 'comp' | 'final') => products.reduce((t, x) => t + x[k], 0);
+  // Complimentary ditagihkan di report bulanan (mulai Agustus). Weekly: hanya informasi. Juni–Juli: sudah masuk basis.
+  const compDue = kind === 'monthly' && p.formula === 'sales_only' ? null as number | null : undefined;
   // Nilai acuan hak NAI dari qty per produk (qty × tarif × hak NAI); null bila tarif/hak NAI belum lengkap
   const valueOf = (b: ByProduct) => (p.naiPct == null || PRODUCT_CODES.some((c) => b[c] && p.hargaDasar[c] == null) ? null
     : Math.round(PRODUCT_CODES.reduce((t, c) => t + b[c] * (p.hargaDasar[c] ?? 0) * p.naiPct!, 0)));
@@ -164,6 +169,7 @@ export function buildReport(kind: ReportPayload['kind'], from: string, to: strin
       returValue: valueOf(allRetur), compValue: valueOf(allComp),
       gross: products.every((x) => x.gross != null) ? products.reduce((t, x) => t + (x.gross ?? 0), 0) : null,
       hppTotal: products.every((x) => x.hppTotal != null) ? products.reduce((t, x) => t + (x.hppTotal ?? 0), 0) : null,
+      compDue: compDue === undefined ? undefined : valueOf(allComp), totalDue: invTotal == null ? null : compDue === undefined ? invTotal : (() => { const cv = valueOf(allComp); return cv == null ? null : invTotal + cv; })(),
     },
     daily: daysBetween(from, to).map((d) => ({ d, qty: byDay.get(d) ?? 0 })),
     dailyBy: daysBetween(from, to).map((d) => { const b = sumByProduct(rows.filter((r) => r.d === d)); return { d, ...b, total: total(b) }; }),

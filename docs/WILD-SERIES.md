@@ -66,7 +66,9 @@ Form input manualnya sudah dihapus dari halaman; dashboard membaca saja.
   → Rp162.500 / Rp227.500 per pcs. Acuan operasional, bukan Gross/Net Revenue terverifikasi. Teruji sama dengan situs lama
   (report 22–30 Nov = Rp245.765.000; kewajiban 72.206 pcs diterima = Rp12.505.870.000).
 - `nai_target_rp` per SKU (325/325/175/175 jt) dan `nai_commitment` Rp1 M/bulan (setelah bulan evaluasi pertama).
-- Report: retur & complimentary selalu ditampilkan sebagai informasi (nilai acuan); hanya masuk dasar invoice bila formula Juni–Juli.
+- Report (keputusan pemilik 7 Des 2026): Juni–Juli tetap metode lama (Sales − Retur + Comp) × 65%. Mulai Agustus weekly & monthly =
+  sales × tarif × 65%. Retur dilampirkan, **bukan kewajiban** (barang kembali dari customer). Complimentary = barang keluar gratis yang
+  ditanggung AKN: **kewajiban ke NAI** sebesar qty × tarif × 65%, ditagihkan di report **bulanan** (total kewajiban bulan = rekap sales + comp).
 - Report historis = invoice Hak NAI di Finance; periode = sehari setelah invoice sebelumnya s.d. tanggal invoice (nama file bukti
   INV0017–INV0020 salah tempel, jadi tidak dipakai). Dibandingkan dengan hitungan dashboard per periode.
 - `loadAgg` membaca `ws_agg` per potongan 31 hari (batas 1.000 baris PostgREST; sebelum perbaikan, data setelah ±Okt terpotong).

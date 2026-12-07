@@ -34,16 +34,29 @@ describe('laporan', () => {
     expect(r.totals.sales).toBe(17);
     expect(d.byChannel).toEqual({ shopee: 10, whatsapp: 2 });
   });
-  it('monthly = sales − retur + complimentary', () => {
+  it('monthly Agustus dst.: sama dengan weekly + kewajiban complimentary 65%, retur bukan kewajiban', () => {
     expect(monthlyQty(100, 7, 3)).toBe(96);
     const r = buildReport('monthly', '2026-08-01', '2026-08-31', agg,
       [{ kind: 'retur', product: 'DOMW50', qty: 3 }, { kind: 'complimentary', product: 'DOMW50', qty: 1 }], params());
     const d = r.products.find((p) => p.code === 'DOMW50')!;
     expect(d.sales).toBe(111);
-    expect(d.final).toBe(109);
-    // Agustus dst.: invoice = Sales × 65% (retur & comp tidak masuk formula)
+    expect(d.final).toBe(111);
     expect(d.basis).toBe(111);
     expect(d.invoice).toBe(Math.round(111 * 100 * 0.65));
+    expect(r.totals.returValue).toBe(Math.round(3 * 100 * 0.65));   // dilampirkan, bukan kewajiban
+    expect(r.totals.compDue).toBe(Math.round(1 * 100 * 0.65));
+    expect(r.totals.totalDue).toBe((r.totals.invoice ?? 0) + 65);
+  });
+  it('weekly Agustus dst.: complimentary tidak ditagihkan (masuk report bulanan)', () => {
+    const r = buildReport('weekly', '2026-08-01', '2026-08-07', agg, [{ kind: 'complimentary', product: 'DOMW50', qty: 2 }], params());
+    expect(r.totals.compDue).toBeUndefined();
+    expect(r.totals.totalDue).toBe(r.totals.invoice);
+  });
+  it('monthly Juni–Juli: metode lama sales − retur + complimentary', () => {
+    const r = buildReport('monthly', '2026-07-01', '2026-07-31', agg,
+      [{ kind: 'retur', product: 'DOMW50', qty: 3 }, { kind: 'complimentary', product: 'DOMW50', qty: 1 }], params('sales_minus_return_plus_comp'));
+    expect(r.products.find((p) => p.code === 'DOMW50')!.final).toBe(r.products.find((p) => p.code === 'DOMW50')!.sales - 2);
+    expect(r.totals.compDue).toBeUndefined();
   });
   it('formula Juni–Juli memakai sales − retur + complimentary', () => {
     const r = buildReport('weekly', '2026-08-01', '2026-08-07', agg, [{ kind: 'retur', product: 'DOMW50', qty: 2 }], params('sales_minus_return_plus_comp'));
