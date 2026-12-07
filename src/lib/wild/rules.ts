@@ -85,17 +85,23 @@ export interface ReportParams {
   formula: InvoiceFormula | null;           // formula pada period_from
   formulaAtEnd: InvoiceFormula | null;      // formula pada period_to (harus sama)
   naiPct: number | null;
-  hargaDasar: Partial<Record<ProductCode, number | null>>;
+  hargaDasar: Partial<Record<ProductCode, number | null>>;   // tarif acuan per pcs
+  hpp?: Partial<Record<ProductCode, number | null>>;          // HPP produksi per pcs (informasi, tidak mengurangi hak NAI)
 }
 
 export interface ReportProduct {
   code: ProductCode; name: string; sales: number; retur: number; comp: number; final: number;
   byChannel: Record<string, number>; basis: number | null; hargaDasar: number | null; invoice: number | null;
+  // Informasi (tidak mengubah tagihan bila formula sales saja): qty retur/comp pada periode, nilai acuan 100%, HPP produksi
+  returInfo?: number; compInfo?: number; gross?: number | null; hpp?: number | null; hppTotal?: number | null;
 }
 export interface ReportPayload {
   kind: 'daily' | 'weekly' | 'monthly'; from: string; to: string;
   products: ReportProduct[]; channels: string[];
-  totals: { sales: number; retur: number; comp: number; final: number; basis: number | null; invoice: number | null };
+  totals: {
+    sales: number; retur: number; comp: number; final: number; basis: number | null; invoice: number | null;
+    returInfo?: number; compInfo?: number; returValue?: number | null; compValue?: number | null; gross?: number | null; hppTotal?: number | null;
+  };
   daily: { d: string; qty: number }[];
   formula: InvoiceFormula | null; naiPct: number | null;
   issues: string[];                         // hal yang perlu verifikasi; laporan tetap bisa dibaca
@@ -111,13 +117,16 @@ export function buildReport(kind: ReportPayload['kind'], from: string, to: strin
   const useAdj = kind === 'monthly' || p.formula === 'sales_minus_return_plus_comp';
   const retur = useAdj ? sumByProduct(adj.filter((a) => a.kind === 'retur')) : zeroByProduct();
   const comp = useAdj ? sumByProduct(adj.filter((a) => a.kind === 'complimentary')) : zeroByProduct();
+  // Retur & complimentary selalu dihitung sebagai informasi (ditampilkan terpisah dari tagihan sales)
+  const allRetur = sumByProduct(adj.filter((a) => a.kind === 'retur'));
+  const allComp = sumByProduct(adj.filter((a) => a.kind === 'complimentary'));
   const channels = [...new Set(rows.map((r) => r.channel))].sort((a, b) => CHANNELS.indexOf(a as never) - CHANNELS.indexOf(b as never));
 
   if (!p.formula) issues.push('Formula invoice untuk periode ini belum ada di parameter.');
   if (p.formula && p.formulaAtEnd && p.formula !== p.formulaAtEnd) issues.push('Periode melewati perubahan formula invoice. Pisahkan laporan di tanggal perubahan formula.');
   if (p.naiPct == null) issues.push('Persentase hak NAI belum diisi di parameter.');
   const missingPrice = PRODUCT_CODES.filter((c) => p.hargaDasar[c] == null);
-  if (missingPrice.length) issues.push(`Harga dasar invoice belum diisi untuk ${missingPrice.map(productName).join(', ')}. Nilai invoice tidak dihitung sampai parameter diverifikasi.`);
+  if (missingPrice.length) issues.push(`Tarif acuan belum diisi untuk ${missingPrice.map(productName).join(', ')}. Nilai invoice tidak dihitung sampai parameter diverifikasi.`);
 
   const formulaOk = !!p.formula && (!p.formulaAtEnd || p.formula === p.formulaAtEnd);
   const products: ReportProduct[] = PRODUCTS.map((pr) => {
@@ -127,19 +136,31 @@ export function buildReport(kind: ReportPayload['kind'], from: string, to: strin
     const basis = formulaOk ? invoiceBasis(p.formula!, s, r, c) : null;
     const price = p.hargaDasar[pr.code] ?? null;
     const invoice = basis != null && price != null && p.naiPct != null ? Math.round(basis * price * p.naiPct) : null;
+    const hpp = p.hpp?.[pr.code] ?? null;
     return {
       code: pr.code, name: pr.name, sales: s, retur: r, comp: c,
       final: kind === 'monthly' ? monthlyQty(s, r, c) : s, byChannel, basis, hargaDasar: price, invoice,
+      returInfo: allRetur[pr.code], compInfo: allComp[pr.code], gross: price == null ? null : s * price,
+      hpp, hppTotal: hpp == null ? null : s * hpp,
     };
   });
   const sum = (k: 'sales' | 'retur' | 'comp' | 'final') => products.reduce((t, x) => t + x[k], 0);
+  // Nilai acuan hak NAI dari qty per produk (qty × tarif × hak NAI); null bila tarif/hak NAI belum lengkap
+  const valueOf = (b: ByProduct) => (p.naiPct == null || PRODUCT_CODES.some((c) => b[c] && p.hargaDasar[c] == null) ? null
+    : Math.round(PRODUCT_CODES.reduce((t, c) => t + b[c] * (p.hargaDasar[c] ?? 0) * p.naiPct!, 0)));
   const basisTotal = products.every((x) => x.basis != null) ? products.reduce((t, x) => t + (x.basis ?? 0), 0) : null;
   const invTotal = products.every((x) => x.invoice != null) ? products.reduce((t, x) => t + (x.invoice ?? 0), 0) : null;
   const byDay = new Map<string, number>();
   for (const r of rows) byDay.set(r.d, (byDay.get(r.d) ?? 0) + Number(r.qty));
   return {
     kind, from, to, products, channels,
-    totals: { sales: sum('sales'), retur: sum('retur'), comp: sum('comp'), final: sum('final'), basis: basisTotal, invoice: invTotal },
+    totals: {
+      sales: sum('sales'), retur: sum('retur'), comp: sum('comp'), final: sum('final'), basis: basisTotal, invoice: invTotal,
+      returInfo: total(allRetur), compInfo: total(allComp),
+      returValue: valueOf(allRetur), compValue: valueOf(allComp),
+      gross: products.every((x) => x.gross != null) ? products.reduce((t, x) => t + (x.gross ?? 0), 0) : null,
+      hppTotal: products.every((x) => x.hppTotal != null) ? products.reduce((t, x) => t + (x.hppTotal ?? 0), 0) : null,
+    },
     daily: daysBetween(from, to).map((d) => ({ d, qty: byDay.get(d) ?? 0 })),
     formula: p.formula, naiPct: p.naiPct, issues, generatedAt: now.toISOString(),
   };
@@ -162,4 +183,27 @@ export function poStatus(poQty: number, shipments: ShipmentRow[]) {
   const received = shipments.reduce((t, s) => t + (Number(s.qty_received) || 0), 0);
   const inTransit = shipments.filter((s) => s.qty_received == null).reduce((t, s) => t + (Number(s.qty_sent) || 0), 0);
   return { po: poQty, sent, received, inTransit, notReceived: poQty - received };
+}
+
+// Rekap hak NAI acuan: qty × tarif acuan × hak NAI (mis. 65%). Bukan Gross/Net Revenue terverifikasi.
+export function rekapValue(qty: ByProduct | Partial<Record<string, number>>, tarif: Partial<Record<string, number | null>>, naiPct: number | null): number | null {
+  if (naiPct == null) return null;
+  let t = 0;
+  for (const c of PRODUCT_CODES) {
+    const q = Number((qty as Record<string, number>)[c] ?? 0);
+    if (!q) continue;
+    const price = tarif[c];
+    if (price == null) return null;
+    t += q * price * naiPct;
+  }
+  return Math.round(t);
+}
+
+// Minggu kalender dalam bulan seperti situs lama: 1–7, 8–14, 15–21, 22–akhir bulan.
+export function calendarWeeks(month: string): { label: string; from: string; to: string }[] {
+  const { to: end } = monthRange(month);
+  const last = Number(end.slice(8, 10));
+  return [[1, 7], [8, 14], [15, 21], [22, last]].map(([a, b], i) => ({
+    label: `Week ${i + 1} · ${a}–${b}`, from: `${month}-${String(a).padStart(2, '0')}`, to: `${month}-${String(b).padStart(2, '0')}`,
+  }));
 }

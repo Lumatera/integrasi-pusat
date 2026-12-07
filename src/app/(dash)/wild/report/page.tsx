@@ -7,7 +7,7 @@ import { db } from '@/lib/db';
 import { addDays, todayWib } from '@/lib/filters';
 import { dateOnly, dateTime, int, pct, rp } from '@/lib/format';
 import { computeReport } from '@/lib/wild/data';
-import { CHANNEL_LABEL, FORMULA_LABEL, monthRange, type ReportPayload } from '@/lib/wild/rules';
+import { CHANNEL_LABEL, FORMULA_LABEL, calendarWeeks, monthRange, type ReportPayload } from '@/lib/wild/rules';
 import { finalizeReport } from '../actions';
 import { Tabs } from '../_ui';
 import { PrintButton } from './print-button';
@@ -22,6 +22,8 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 function ReportView({ p, meta }: { p: ReportPayload; meta?: { version: number; status: string; created_by: string; created_at: string; note: string | null } }) {
   const monthly = p.kind === 'monthly';
   const showAdj = monthly || p.products.some((x) => x.retur || x.comp);
+  const t = p.totals;
+  const hasGross = t.gross != null;
   return (
     <section className="panel stack">
       <div className="panel-head">
@@ -31,13 +33,24 @@ function ReportView({ p, meta }: { p: ReportPayload; meta?: { version: number; s
             : <span className="tag">Pratinjau (belum Final)</span>}
         </p>
       </div>
+      <div className="kpis">
+        <div className="kpi lead"><span className="label">Total nilai sales · acuan {p.naiPct == null ? 'hak NAI' : pct(p.naiPct)}</span>
+          <span className="value">{t.invoice == null ? '–' : rp(t.invoice)}</span>
+          <span className="sub">{int(t.sales)} pcs{hasGross ? ` · nilai acuan 100% ${rp(t.gross)}` : ''}</span></div>
+        <div className="kpi"><span className="label">Total nilai retur · acuan</span><span className="value">{t.returValue == null ? '–' : rp(t.returValue)}</span>
+          <span className="sub">{int(t.returInfo ?? 0)} pcs · {p.formula === 'sales_minus_return_plus_comp' || monthly ? 'mengurangi dasar invoice' : 'informasi, terpisah dari tagihan sales'}</span></div>
+        <div className="kpi"><span className="label">Total nilai complimentary · acuan</span><span className="value">{t.compValue == null ? '–' : rp(t.compValue)}</span>
+          <span className="sub">{int(t.compInfo ?? 0)} pcs · {p.formula === 'sales_minus_return_plus_comp' || monthly ? 'menambah dasar invoice' : 'informasi, terpisah dari tagihan sales'}</span></div>
+      </div>
       <div className="table-wrap">
         <table className="t">
           <thead><tr>
             <th>Produk</th>{p.channels.map((c) => <th key={c} className="num">{CHANNEL_LABEL[c] ?? c}</th>)}<th className="num">Sales</th>
             {showAdj ? <><th className="num">Retur</th><th className="num">Complimentary</th></> : null}
             {monthly ? <th className="num">Qty bulanan</th> : null}
-            <th className="num">Dasar invoice</th><th className="num">Harga dasar</th><th className="num">Nilai hak NAI</th>
+            {!showAdj ? <><th className="num">Retur (info)</th><th className="num">Comp (info)</th></> : null}
+            <th className="num">Dasar invoice</th><th className="num">Tarif acuan</th>{hasGross ? <th className="num">Basis acuan</th> : null}
+            <th className="num">Rekap hak NAI</th><th className="num">HPP produksi sales</th>
           </tr></thead>
           <tbody>
             {p.products.map((x) => (
@@ -45,14 +58,20 @@ function ReportView({ p, meta }: { p: ReportPayload; meta?: { version: number; s
                 <td>{x.name}</td>{p.channels.map((c) => <td key={c} className="num">{int(x.byChannel[c] ?? 0)}</td>)}<td className="num">{int(x.sales)}</td>
                 {showAdj ? <><td className="num">{int(x.retur)}</td><td className="num">{int(x.comp)}</td></> : null}
                 {monthly ? <td className="num">{int(x.final)}</td> : null}
-                <td className="num">{x.basis == null ? '–' : int(x.basis)}</td><td className="num">{x.hargaDasar == null ? '–' : rp(x.hargaDasar)}</td><td className="num">{x.invoice == null ? '–' : rp(x.invoice)}</td>
+                {!showAdj ? <><td className="num">{int(x.returInfo ?? 0)}</td><td className="num">{int(x.compInfo ?? 0)}</td></> : null}
+                <td className="num">{x.basis == null ? '–' : int(x.basis)}</td><td className="num">{x.hargaDasar == null ? '–' : rp(x.hargaDasar)}</td>
+                {hasGross ? <td className="num">{x.basis == null || x.hargaDasar == null ? '–' : rp(x.basis * x.hargaDasar)}</td> : null}
+                <td className="num">{x.invoice == null ? '–' : rp(x.invoice)}</td><td className="num">{x.hppTotal == null ? '–' : rp(x.hppTotal)}</td>
               </tr>
             ))}
             <tr>
               <td><b>Total</b></td>{p.channels.map((c) => <td key={c} className="num"><b>{int(p.products.reduce((t, x) => t + (x.byChannel[c] ?? 0), 0))}</b></td>)}<td className="num"><b>{int(p.totals.sales)}</b></td>
               {showAdj ? <><td className="num"><b>{int(p.totals.retur)}</b></td><td className="num"><b>{int(p.totals.comp)}</b></td></> : null}
               {monthly ? <td className="num"><b>{int(p.totals.final)}</b></td> : null}
-              <td className="num"><b>{p.totals.basis == null ? '–' : int(p.totals.basis)}</b></td><td /><td className="num"><b>{p.totals.invoice == null ? '–' : rp(p.totals.invoice)}</b></td>
+              {!showAdj ? <><td className="num"><b>{int(t.returInfo ?? 0)}</b></td><td className="num"><b>{int(t.compInfo ?? 0)}</b></td></> : null}
+              <td className="num"><b>{p.totals.basis == null ? '–' : int(p.totals.basis)}</b></td><td />
+              {hasGross ? <td className="num"><b>{p.products.every((x) => x.basis != null && x.hargaDasar != null) ? rp(p.products.reduce((s2, x) => s2 + (x.basis ?? 0) * (x.hargaDasar ?? 0), 0)) : '–'}</b></td> : null}
+              <td className="num"><b>{p.totals.invoice == null ? '–' : rp(p.totals.invoice)}</b></td><td className="num"><b>{t.hppTotal == null ? '–' : rp(t.hppTotal)}</b></td>
             </tr>
           </tbody>
         </table>
@@ -60,6 +79,7 @@ function ReportView({ p, meta }: { p: ReportPayload; meta?: { version: number; s
       <p className="small muted">
         {monthly ? 'Monthly = Sales − Retur + Complimentary. ' : 'Daily/Weekly hanya menghitung sales. '}
         Formula invoice: {p.formula ? FORMULA_LABEL[p.formula] : 'belum ada'} · hak NAI {p.naiPct == null ? '–' : pct(p.naiPct)}. Dihitung {dateTime(p.generatedAt)} (WIB).
+        {' '}Rekap memakai tarif acuan pemilik (bukan Gross/Net Revenue terverifikasi). HPP sudah termasuk hak NAI, tidak ditagihkan kembali.
       </p>
       {p.issues.length ? (
         <div className="notice"><b>Perlu verifikasi</b><ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{p.issues.map((i) => <li key={i} className="small">{i}</li>)}</ul></div>
@@ -160,6 +180,7 @@ export default async function WildReport({ searchParams }: PageProps<'/wild/repo
             <input type="hidden" name="tab" value={tab} />
             {tab === 'daily' ? <input className="input" type="date" name="dari" defaultValue={from} aria-label="Tanggal" /> : null}
             {tab === 'weekly' ? <><input className="input" type="date" name="dari" defaultValue={from} aria-label="Dari" /><input className="input" type="date" name="sampai" defaultValue={to} aria-label="Sampai" /></> : null}
+            {tab === 'weekly' ? calendarWeeks(to.slice(0, 7)).map((w) => <Link key={w.from} className={`chip${w.from === from && w.to === to ? ' live' : ''}`} href={`/wild/report?tab=weekly&dari=${w.from}&sampai=${w.to}`}>{w.label}</Link>) : null}
             {tab === 'monthly' ? <input className="input" type="month" name="bulan" defaultValue={month} aria-label="Bulan" /> : null}
             <button className="btn ghost" type="submit">Tampilkan</button>
             {tab === 'weekly' ? ARCHIVE.map(([a, b]) => <Link key={a} className="chip" href={`/wild/report?tab=weekly&dari=${a}&sampai=${b}`}>Arsip {dateOnly(a)}–{dateOnly(b)}</Link>) : null}

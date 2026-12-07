@@ -11,7 +11,9 @@ export interface ParamRow {
 export const PARAM_KEYS: Record<string, { label: string; perProduct: boolean; text?: boolean; unit?: string }> = {
   target_qty: { label: 'Target bulanan (pcs)', perProduct: true, unit: 'pcs' },
   hpp: { label: 'HPP per pcs', perProduct: true, unit: 'Rp' },
-  harga_dasar: { label: 'Harga dasar invoice per pcs', perProduct: true, unit: 'Rp' },
+  harga_dasar: { label: 'Tarif acuan per pcs', perProduct: true, unit: 'Rp' },
+  nai_target_rp: { label: 'Alokasi target hak NAI per bulan', perProduct: true, unit: 'Rp' },
+  nai_commitment: { label: 'Komitmen hak NAI per bulan', perProduct: false, unit: 'Rp' },
   nai_pct: { label: 'Hak NAI', perProduct: false, unit: 'desimal, mis. 0,65' },
   akn_pct: { label: 'Porsi AKN', perProduct: false, unit: 'desimal, mis. 0,35' },
   invoice_formula: { label: 'Formula invoice', perProduct: false, text: true },
@@ -40,6 +42,12 @@ export function targetsAt(rows: ParamRow[], date: string): Record<ProductCode, n
   return Object.fromEntries(PRODUCT_CODES.map((c) => [c, num(paramAt(rows, 'target_qty', c, date))])) as Record<ProductCode, number | null>;
 }
 
+export const byProductParam = (rows: ParamRow[], key: string, date: string) =>
+  Object.fromEntries(PRODUCT_CODES.map((c) => [c, num(paramAt(rows, key, c, date))])) as Record<ProductCode, number | null>;
+export const tariffAt = (rows: ParamRow[], date: string) => byProductParam(rows, 'harga_dasar', date);
+export const hppAt = (rows: ParamRow[], date: string) => byProductParam(rows, 'hpp', date);
+export const naiTargetsAt = (rows: ParamRow[], date: string) => byProductParam(rows, 'nai_target_rp', date);
+
 export async function loadAgg(from: string, to: string): Promise<AggRow[]> {
   const rows = await rpc<AggRow[]>('ws_agg', { p_from: from, p_to: to });
   return (rows ?? []).map((r) => ({ ...r, qty: Number(r.qty), orders: Number(r.orders), value: r.value == null ? null : Number(r.value) }));
@@ -55,8 +63,7 @@ export async function computeReport(kind: ReportPayload['kind'], from: string, t
   const [agg, adj, params] = await Promise.all([loadAgg(from, to), loadAdj(from, to), loadParams()]);
   const formula = (paramAt(params, 'invoice_formula', null, from)?.value_text ?? null) as InvoiceFormula | null;
   const formulaAtEnd = (paramAt(params, 'invoice_formula', null, to)?.value_text ?? null) as InvoiceFormula | null;
-  const hargaDasar = Object.fromEntries(PRODUCT_CODES.map((c) => [c, num(paramAt(params, 'harga_dasar', c, from))]));
-  return buildReport(kind, from, to, agg, adj, { formula, formulaAtEnd, naiPct: num(paramAt(params, 'nai_pct', null, from)), hargaDasar });
+  return buildReport(kind, from, to, agg, adj, { formula, formulaAtEnd, naiPct: num(paramAt(params, 'nai_pct', null, from)), hargaDasar: tariffAt(params, from), hpp: hppAt(params, from) });
 }
 
 export async function lastRefresh(): Promise<{ started_at: string; finished_at: string | null; status: string; error: string | null; details: Record<string, unknown> | null } | null> {

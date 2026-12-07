@@ -5,9 +5,9 @@ import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { parseFilters } from '@/lib/filters';
-import { int } from '@/lib/format';
-import { lastRefresh, loadAgg } from '@/lib/wild/data';
-import { CHANNEL_LABEL, DATE_BASIS_LABEL, PRODUCTS, PRODUCT_CODES, daysBetween, productName, sumByProduct, total } from '@/lib/wild/rules';
+import { int, rp } from '@/lib/format';
+import { hppAt, lastRefresh, loadAgg, loadParams, num, paramAt, tariffAt } from '@/lib/wild/data';
+import { CHANNEL_LABEL, DATE_BASIS_LABEL, PRODUCTS, PRODUCT_CODES, daysBetween, productName, sumByProduct, total, type ProductCode } from '@/lib/wild/rules';
 import { SyncBar } from '../_ui';
 
 const LIMIT = 3000;
@@ -25,7 +25,7 @@ export default async function WildSales({ searchParams }: PageProps<'/wild/penju
   };
   const view = async () => {
     const okProduct = (c: string) => (!produk || c === produk) && (!ukuran || PRODUCTS.find((p) => p.code === c)?.size === ukuran);
-    const [aggAll, run] = await Promise.all([loadAgg(f.from, f.to), lastRefresh()]);
+    const [aggAll, run, params] = await Promise.all([loadAgg(f.from, f.to), lastRefresh(), loadParams()]);
     const agg = aggAll.filter((r) => (f.platform === 'all' || r.channel === f.platform) && okProduct(r.product));
     let q = db().from('ws_sales_lines')
       .select('order_date, channel, order_id, product, qty, parent_sku, parent_type, parent_qty, comp_qty, line_value, status, date_basis, cod')
@@ -46,6 +46,21 @@ export default async function WildSales({ searchParams }: PageProps<'/wild/penju
       return { channel: CHANNEL_LABEL[c] ?? c, ...b, total: total(b) };
     });
     const tot = sumByProduct(agg);
+    // Rekap nilai per tanggal × SKU (tarif & HPP mengikuti parameter yang berlaku pada tanggal itu)
+    const valueRows = [...new Set(agg.map((r) => `${r.d}|${r.product}`))].map((k) => {
+      const [d, code] = k.split('|') as [string, ProductCode];
+      const rs = agg.filter((r) => r.d === d && r.product === code);
+      const qty = rs.reduce((t, r) => t + r.qty, 0);
+      const tarif = tariffAt(params, d)[code];
+      const nai = num(paramAt(params, 'nai_pct', null, d));
+      const hpp = hppAt(params, d)[code];
+      return {
+        date: d, product: productName(code), qty, tarif,
+        rekap: tarif == null || nai == null ? null : Math.round(qty * tarif * nai), hpp, hppTotal: hpp == null ? null : qty * hpp,
+        sources: [...new Set(rs.map((r) => CHANNEL_LABEL[r.channel] ?? r.channel))].join(', '),
+      };
+    }).sort((a, b) => (a.date === b.date ? a.product.localeCompare(b.product) : a.date < b.date ? 1 : -1));
+    const rekapTot = valueRows.every((r) => r.rekap != null) ? valueRows.reduce((t, r) => t + (r.rekap ?? 0), 0) : null;
     const rows = (lines ?? []).map((l) => ({
       ...l, product: productName(l.product), channel: CHANNEL_LABEL[l.channel] ?? l.channel,
       parent: l.parent_type === 'bundle' ? `${l.parent_sku} (bundle ${l.parent_qty} × ${l.comp_qty})` : l.parent_sku,
@@ -82,11 +97,20 @@ export default async function WildSales({ searchParams }: PageProps<'/wild/penju
           ]} />
         </section>
         <section className="panel">
+          <div className="panel-head"><h2>Rekap nilai per tanggal × SKU</h2>
+            <p>{int(valueRows.length)} baris · rekap acuan {rekapTot == null ? '–' : rp(rekapTot)}. Rekap = qty × tarif acuan × hak NAI; HPP sudah termasuk hak NAI.</p></div>
+          <DataTable rows={valueRows} csv={`wild-rekap-nilai-${f.from}-${f.to}`} cols={[
+            { key: 'date', label: 'Tanggal', fmt: 'date' }, { key: 'product', label: 'Produk' }, { key: 'qty', label: 'Qty', fmt: 'int' },
+            { key: 'tarif', label: 'Tarif acuan', fmt: 'rp' }, { key: 'rekap', label: 'Rekap hak NAI', fmt: 'rp' }, { key: 'hpp', label: 'HPP produksi / unit', fmt: 'rp' },
+            { key: 'hppTotal', label: 'HPP produksi', fmt: 'rp' }, { key: 'sources', label: 'Sumber' },
+          ]} />
+        </section>
+        <section className="panel">
           <div className="panel-head">
             <h2>Rincian transaksi (bukti)</h2>
             <p>{rows.length >= LIMIT ? `${int(LIMIT)} baris terbaru; persempit rentang untuk melihat semua.` : `${int(rows.length)} baris komponen produk.`} Nilai hanya untuk SKU tunggal; nilai bundle mencakup produk lain sehingga tidak dibagi.</p>
           </div>
-          <DataTable rows={rows} initialSort={{ key: 'order_date' }} cols={[
+          <DataTable rows={rows} initialSort={{ key: 'order_date' }} csv={`wild-transaksi-${f.from}-${f.to}`} cols={[
             { key: 'order_date', label: 'Tanggal', fmt: 'date' }, { key: 'channel', label: 'Kanal' }, { key: 'order_id', label: 'Order ID' },
             { key: 'product', label: 'Produk' }, { key: 'qty', label: 'Pcs', fmt: 'int' }, { key: 'parent', label: 'SKU asal', fmt: 'clip' },
             { key: 'value', label: 'Nilai', fmt: 'rp' }, { key: 'status', label: 'Status', fmt: 'tag' }, { key: 'basis', label: 'Dasar tanggal' },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { achievement, buildReport, evaluationMonths, monthlyQty, poStatus, weeklyVsDaily, type AggRow, type ReportParams } from './rules';
+import { achievement, buildReport, calendarWeeks, evaluationMonths, monthlyQty, poStatus, rekapValue, weeklyVsDaily, type AggRow, type ReportParams } from './rules';
 
 const agg: AggRow[] = [
   { d: '2026-08-01', channel: 'shopee', product: 'DOMW50', qty: 10, orders: 9, value: 1000 },
@@ -74,5 +74,38 @@ describe('PO', () => {
       { product: 'DOMW50', qty_sent: 20000, qty_received: null },
     ]);
     expect(s).toEqual({ po: 72500, sent: 40000, received: 19990, inTransit: 20000, notReceived: 52510 });
+  });
+});
+
+describe('tarif acuan & rekap 65% (cocok dengan situs lama Wild Series Control)', () => {
+  const tarif = { DOMW50: 250000, SIDEFW50: 250000, DOMW100: 350000, SIDEFW100: 350000 };
+  it('report mingguan 22–30 Nov 2026: 1.254 pcs → Rp245.765.000', () => {
+    expect(rekapValue({ DOMW50: 169, DOMW100: 272, SIDEFW50: 439, SIDEFW100: 374 }, tarif, 0.65)).toBe(245765000);
+  });
+  it('kewajiban HPP sejak awal: 72.206 pcs diterima → Rp12.505.870.000', () => {
+    expect(rekapValue({ DOMW50: 35323, SIDEFW50: 25000, DOMW100: 8971, SIDEFW100: 2912 }, tarif, 0.65)).toBe(12505870000);
+  });
+  it('tarif kosong → null (tidak ditebak)', () => {
+    expect(rekapValue({ DOMW50: 1 }, { DOMW50: null }, 0.65)).toBeNull();
+    expect(rekapValue({ DOMW50: 1 }, tarif, null)).toBeNull();
+  });
+  it('buildReport weekly sales saja: tagihan dari sales, retur/comp hanya informasi', () => {
+    const agg = [
+      { d: '2026-11-22', channel: 'shopee', product: 'DOMW50', qty: 169, orders: 100, value: null },
+      { d: '2026-11-22', channel: 'shopee', product: 'DOMW100', qty: 272, orders: 100, value: null },
+      { d: '2026-11-22', channel: 'shopee', product: 'SIDEFW50', qty: 439, orders: 100, value: null },
+      { d: '2026-11-22', channel: 'shopee', product: 'SIDEFW100', qty: 374, orders: 100, value: null },
+    ];
+    const adj = [{ kind: 'retur' as const, product: 'DOMW50', qty: 12 }, { kind: 'complimentary' as const, product: 'DOMW50', qty: 3 }];
+    const r = buildReport('weekly', '2026-11-22', '2026-11-30', agg, adj, { formula: 'sales_only', formulaAtEnd: 'sales_only', naiPct: 0.65, hargaDasar: tarif, hpp: { DOMW50: 49100, SIDEFW50: 49100, DOMW100: 73000, SIDEFW100: 73000 } });
+    expect(r.totals.invoice).toBe(245765000);
+    expect(r.totals.gross).toBe(378100000);
+    expect(r.totals.retur).toBe(0);
+    expect(r.totals.returInfo).toBe(12);
+    expect(r.totals.returValue).toBe(1950000);
+    expect(r.products.find((p) => p.code === 'DOMW50')?.hppTotal).toBe(169 * 49100);
+  });
+  it('minggu kalender November: 22–30', () => {
+    expect(calendarWeeks('2026-11').map((w) => [w.from, w.to])).toEqual([['2026-11-01', '2026-11-07'], ['2026-11-08', '2026-11-14'], ['2026-11-15', '2026-11-21'], ['2026-11-22', '2026-11-30']]);
   });
 });

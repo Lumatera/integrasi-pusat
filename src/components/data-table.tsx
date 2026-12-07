@@ -28,8 +28,16 @@ function render(v: unknown, f: ColFmt = 'text') {
 }
 const isNum = (f?: ColFmt) => f === 'rp' || f === 'int' || f === 'pct' || f === 'ratio';
 
-export function DataTable({ rows, cols, search = true, empty = 'Belum ada data pada rentang ini.', initialSort }: {
+// Nilai mentah untuk CSV: angka tanpa format (bisa dihitung di spreadsheet), teks di-escape.
+const csvCell = (v: unknown) => {
+  if (v == null) return '';
+  const s = String(v);
+  return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+export function DataTable({ rows, cols, search = true, empty = 'Belum ada data pada rentang ini.', initialSort, csv }: {
   rows: Record<string, unknown>[]; cols: Col[]; search?: boolean; empty?: string; initialSort?: { key: string; desc?: boolean };
+  csv?: string;   // nama file: tampilkan tombol Ekspor CSV (baris yang sedang tampil, urutan & filter ikut)
 }) {
   const [sorting, setSorting] = useState<SortingState>(initialSort ? [{ id: initialSort.key, desc: initialSort.desc ?? true }] : []);
   const [q, setQ] = useState('');
@@ -54,12 +62,22 @@ export function DataTable({ rows, cols, search = true, empty = 'Belum ada data p
     globalFilterFn: 'includesString',
   });
   const shown = table.getRowModel().rows;
+  const exportCsv = () => {
+    const lines = [cols.map((c) => csvCell(c.label)).join(','), ...shown.map((r) => cols.map((c) => csvCell(r.original[c.key])).join(','))];
+    const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = `${csv}.csv`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const showSearch = search && rows.length > 8;
   return (
     <div className="stack">
-      {search && rows.length > 8 ? (
-        <div className="row">
-          <input className="input" placeholder="Cari di tabel…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari di tabel" />
-          <span className="muted small">{int(shown.length)} dari {int(rows.length)} baris</span>
+      {showSearch || csv ? (
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {showSearch ? <>
+            <input className="input" placeholder="Cari di tabel…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari di tabel" />
+            <span className="muted small">{int(shown.length)} dari {int(rows.length)} baris</span>
+          </> : null}
+          {csv ? <button type="button" className="btn ghost" style={{ marginLeft: 'auto' }} onClick={exportCsv} disabled={!shown.length}>Ekspor CSV</button> : null}
         </div>
       ) : null}
       <div className="table-wrap">
