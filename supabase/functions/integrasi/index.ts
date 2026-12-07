@@ -5233,6 +5233,14 @@ async function promoSyncRoute(req: Request, h: Record<string, string>): Promise<
 // ---------- Web Push: notifikasi portal host ke perangkat (ponsel/desktop) ----------
 // Dipanggil pg_cron tiap menit (header x-cron-secret). Mengirim notifikasi host yang belum di-push (≤ 30 menit)
 // ke semua subscription host itu. Kunci VAPID dari env function (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT).
+function isPushEndpoint(endpoint: string): boolean {
+  try {
+    const u = new URL(endpoint); const host = u.hostname.toLowerCase().replace(/\.$/, '');
+    if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;
+    return ['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com'].includes(host) || host.endsWith('.push.apple.com') || host.endsWith('.notify.windows.com');
+  } catch { return false; }
+}
+
 async function pushDispatchRoute(req: Request, h: Record<string, string>): Promise<Response> {
   const expected = await readSecret('cron_secret');
   const got = req.headers.get('x-cron-secret') ?? '';
@@ -5251,6 +5259,7 @@ async function pushDispatchRoute(req: Request, h: Record<string, string>): Promi
   for (const n of notes) {
     for (const s of (subs ?? []).filter((x) => x.host_code === n.host_code)) {
       if (dead.includes(s.id)) continue;
+      if (!isPushEndpoint(s.endpoint)) { dead.push(s.id); continue; }
       try {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
           JSON.stringify({ title: n.title, body: n.body ?? '', url: n.link || '/saya', tag: `n${n.id}` }), { TTL: 3600 });

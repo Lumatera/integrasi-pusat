@@ -196,12 +196,21 @@ export async function markNoticesReadAction(ids: number[]): Promise<void> {
   revalidatePath('/saya', 'layout');
 }
 
+// Hanya endpoint layanan push resmi (Chrome/Android, Firefox, Safari/iOS, Edge) supaya server tidak bisa diarahkan ke alamat lain
+function isPushEndpoint(endpoint: string): boolean {
+  try {
+    const u = new URL(endpoint); const host = u.hostname.toLowerCase().replace(/\.$/, '');
+    if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;
+    return ['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com'].includes(host) || host.endsWith('.push.apple.com') || host.endsWith('.notify.windows.com');
+  } catch { return false; }
+}
+
 // Web Push: simpan/hapus subscription perangkat milik akun host ini
 export async function subscribePushAction(sub: { endpoint: string; keys?: { p256dh?: string; auth?: string } }, ua: string): Promise<{ ok?: true; error?: string }> {
   const me = await getMe();
   if (!me?.hostCode) return { error: 'Notifikasi ponsel hanya untuk akun host.' };
   const endpoint = String(sub?.endpoint ?? ''); const p256dh = String(sub?.keys?.p256dh ?? ''); const auth = String(sub?.keys?.auth ?? '');
-  if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || !p256dh || !auth || p256dh.length > 200 || auth.length > 100) return { error: 'Data perangkat tidak valid.' };
+  if (!isPushEndpoint(endpoint) || endpoint.length > 1000 || !p256dh || !auth || p256dh.length > 200 || auth.length > 100) return { error: 'Data perangkat tidak valid.' };
   const { error } = await db().from('push_subscriptions').upsert({ admin_id: me.id, host_code: me.hostCode, endpoint, p256dh, auth, user_agent: ua.slice(0, 300), fail_count: 0 }, { onConflict: 'endpoint' });
   return error ? { error: error.message } : { ok: true };
 }
