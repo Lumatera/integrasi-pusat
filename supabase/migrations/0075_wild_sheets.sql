@@ -190,11 +190,16 @@ begin
       if src = 'fin_param' then
         if not exists (select 1 from ws_sheet_rows where source = src and ws_sv_text(cells->0) = 'Parameter') then
           raise exception 'Judul kolom "Parameter" tidak ditemukan'; end if;
-        delete from ws_sheet_params;
+        delete from ws_sheet_params where true;   -- safeupdate menolak DELETE tanpa WHERE
         insert into ws_sheet_params (row_no, label, value_text, value_num, value_date, ref, approved_by, note)
-        select r.row_no, ws_sv_text(r.cells->0), coalesce(ws_sv_text(r.cells->1), ''), ws_sv_num(r.cells->1),
-          case when jsonb_typeof(r.cells->1) = 'number' and ws_sv_num(r.cells->1) between 30000 and 80000 then ws_sv_date(r.cells->1)
-               when jsonb_typeof(r.cells->1) = 'string' then ws_sv_date(r.cells->1) end,
+        -- Baris tanggal dikenali dari labelnya (angka 49.100 untuk HPP tidak boleh terbaca sebagai tanggal serial)
+        select r.row_no, ws_sv_text(r.cells->0),
+          case when ws_sv_text(r.cells->0) ~* '(tanggal|po sah)' and ws_sv_date(r.cells->1) is not null then to_char(ws_sv_date(r.cells->1), 'DD-MM-YYYY')
+               when jsonb_typeof(r.cells->1) = 'number' and ws_sv_num(r.cells->1) = trunc(ws_sv_num(r.cells->1)) and abs(ws_sv_num(r.cells->1)) >= 1000
+                 then replace(to_char(ws_sv_num(r.cells->1), 'FM999,999,999,999,990'), ',', '.')
+               else coalesce(ws_sv_text(r.cells->1), '') end,
+          ws_sv_num(r.cells->1),
+          case when ws_sv_text(r.cells->0) ~* '(tanggal|po sah)' then ws_sv_date(r.cells->1) end,
           ws_sv_text(r.cells->2), ws_sv_text(r.cells->3), ws_sv_text(r.cells->4)
         from ws_sheet_rows r
         where r.source = src and r.row_no > (select min(row_no) from ws_sheet_rows where source = src and ws_sv_text(cells->0) = 'Parameter')
@@ -204,7 +209,7 @@ begin
       elsif src = 'stock' then
         if not exists (select 1 from ws_sheet_rows where source = src and ws_sv_text(cells->0) = 'SKU Pusat ERP') then
           raise exception 'Judul kolom "SKU Pusat ERP" tidak ditemukan'; end if;
-        delete from ws_stock;
+        delete from ws_stock where true;
         insert into ws_stock (product, sku, erp, wacom, total, allocated, so_erp, so_wacom, physical, diff, sheet_updated)
         select distinct on (p.code) p.code, p.sku_code, ws_sv_num(r.cells->1), ws_sv_num(r.cells->2), ws_sv_num(r.cells->3), ws_sv_num(r.cells->4),
           ws_sv_num(r.cells->5), ws_sv_num(r.cells->6), ws_sv_num(r.cells->7), ws_sv_num(r.cells->8),
