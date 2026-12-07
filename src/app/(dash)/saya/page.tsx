@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { requireHost } from '@/lib/access';
 import { ErrorPanel } from '@/components/page-head';
 import { todayWib } from '@/lib/filters';
-import { hariTanggal, loadMyMonth, myNotices, platformName, relTime, shiftMonth } from './_lib';
+import { hariTanggal, loadMyMonth, monthParam, platformName, shiftMonth } from './_lib';
+import { PerformaSection } from './performa-section';
 import { PreviewBanner } from './preview';
 import { ActionForm } from '@/components/action-form';
 import { clockInCandidate, isLate, jamWib, openEntry, CLOCK_IN_EARLY_MIN } from '@/lib/live-time';
@@ -10,12 +11,15 @@ import { clockInAction, clockOutAction } from './actions';
 
 export default async function SayaBeranda({ searchParams }: PageProps<'/saya'>) {
   const sp = await searchParams;
-  const { me, host, preview } = await requireHost(sp);
+  const { host, preview } = await requireHost(sp);
   const month = todayWib().slice(0, 7);
   const q = preview ? `?sebagai=${host}` : '';
-  let cur, next, notices, open, cand;
+  const pMonth = monthParam(sp);
+  const pHref = (m: string) => `/saya?${new URLSearchParams({ ...(preview ? { sebagai: host } : {}), bulan: m })}#performa`;
+  let cur, next, open, cand, performa;
   try {
-    [cur, next, notices, open, cand] = await Promise.all([loadMyMonth(host, month), loadMyMonth(host, shiftMonth(month, 1)), myNotices(me, host, 5), openEntry(host), clockInCandidate(host)]);
+    [cur, next, open, cand, performa] = await Promise.all([loadMyMonth(host, month), loadMyMonth(host, shiftMonth(month, 1)), openEntry(host), clockInCandidate(host),
+      PerformaSection({ host, month: pMonth, href: pHref })]);
   } catch (e) { return <ErrorPanel error={e} />; }
   const now = Date.now();
   const all = [...cur.shifts, ...next.shifts];
@@ -75,6 +79,8 @@ export default async function SayaBeranda({ searchParams }: PageProps<'/saya'>) 
         <div className="kpi"><span className="label">Libur / cuti bulan ini</span><span className="value">{cur.leaves.length}</span></div>
       </section>
 
+      <div id="performa">{performa}</div>
+
       <div className="grid grid-2">
         <section className="panel stack">
           <div className="panel-head"><h2>Jadwal terdekat</h2><Link className="small" href={`/saya/jadwal${q}`}>Lihat semua</Link></div>
@@ -83,14 +89,6 @@ export default async function SayaBeranda({ searchParams }: PageProps<'/saya'>) 
               {upcoming.map((s) => <li key={`${s.date}${s.slot}`}><b>{hariTanggal(s.date)}</b><span className={`tag ${s.platform === 'shopee' ? 'shopee' : 'tiktok_shop'}`}>{platformName(s.platform)}</span><span>{s.start}–{s.end}</span></li>)}
             </ul>
           ) : <p className="small muted">Tidak ada shift mendatang.</p>}
-        </section>
-        <section className="panel stack">
-          <div className="panel-head"><h2>Notifikasi terbaru</h2><Link className="small" href={`/saya/notifikasi${q}`}>Lihat semua</Link></div>
-          {notices.length ? (
-            <ul className="portal-list">
-              {notices.map((n) => <li key={n.id} className={n.read ? '' : 'unread'}><span>{n.title}</span><span className="small muted">{relTime(n.created_at)}</span></li>)}
-            </ul>
-          ) : <p className="small muted">Belum ada notifikasi.</p>}
         </section>
       </div>
     </>

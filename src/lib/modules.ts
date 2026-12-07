@@ -13,8 +13,6 @@ export const MODULES: Module[] = [
       { key: 'kehadiran', label: 'Kehadiran Saya', href: '/saya/kehadiran' },
       { key: 'cuti', label: 'Cuti & Izin', href: '/saya/cuti' },
       { key: 'tukar', label: 'Tukar Shift', href: '/saya/tukar' },
-      { key: 'performa', label: 'Performa Saya', href: '/saya/performa' },
-      { key: 'notifikasi', label: 'Notifikasi', href: '/saya/notifikasi' },
     ],
   },
   { key: 'ringkasan', label: 'Ringkasan', subs: [{ key: 'overview', label: 'Overview', href: '/' }] },

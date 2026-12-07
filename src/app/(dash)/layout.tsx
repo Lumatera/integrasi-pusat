@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { Nav } from '@/components/nav';
+import { NotifBell } from '@/components/notif-bell';
 import { NumberInputs } from '@/components/number-inputs';
 import { FilterBar } from '@/components/filter-bar';
 import { getMe, visibleTree } from '@/lib/access';
@@ -28,8 +29,8 @@ export default function DashLayout({ children }: LayoutProps<'/'>) {
 async function Shell({ children }: { children: React.ReactNode }) {
   const me = await getMe();
   if (!me) redirect('/login');
-  // Jumlah notifikasi belum dibaca ditampilkan di menu Notifikasi portal host
-  const groups = visibleTree(me).map((g) => ({ ...g, subs: g.subs.map((s) => ((s.href === '/saya/notifikasi' || s.href === '/live/pengajuan') && me.unread ? { ...s, label: `${s.label} (${me.unread})` } : s)) }));
+  // Leader: jumlah pengajuan belum dibaca di menu Pengajuan Host. Host: angka ada di lonceng notifikasi.
+  const groups = visibleTree(me).map((g) => ({ ...g, subs: g.subs.map((s) => (s.href === '/live/pengajuan' && me.unread ? { ...s, label: `${s.label} (${me.unread})` } : s)) }));
   const shops = shopOptions(me.shops);
   return (
     <div className="shell">
@@ -46,7 +47,11 @@ async function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </nav>
       <div className="main">
-        {me.hostCode ? null : (
+        {me.hostCode ? (
+          <header className="topbar topbar-host">
+            <NotifBell unread={me.unread ?? 0} />
+          </header>
+        ) : (
           <header className="topbar">
             <Suspense fallback={null}><FilterBar shops={shops} /></Suspense>
           </header>

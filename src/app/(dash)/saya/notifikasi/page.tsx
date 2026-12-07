@@ -1,45 +1,11 @@
-import Link from 'next/link';
-import { requireHost } from '@/lib/access';
-import { ErrorPanel } from '@/components/page-head';
-import { db } from '@/lib/db';
-import { dateTime } from '@/lib/format';
-import { myNotices, relTime } from '../_lib';
-import { PreviewBanner } from '../preview';
+import { redirect } from 'next/navigation';
 
-export default async function SayaNotifikasi({ searchParams }: PageProps<'/saya/notifikasi'>) {
+// Halaman ini sudah digabung ke Beranda portal (performa) dan lonceng notifikasi di atas.
+// Tetap ada supaya tautan lama (mis. di notifikasi) tidak mati.
+export default async function Pindah({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
-  const { me, host, preview } = await requireHost(sp);
-  let rows;
-  try { rows = await myNotices(me, host, 100); } catch (e) { return <ErrorPanel error={e} />; }
-  // Membuka halaman ini menandai semua notifikasi dibaca (kecuali pratinjau leader)
-  const unread = rows.filter((r) => !r.read);
-  if (!preview && unread.length) {
-    await db().from('app_notification_reads').upsert(unread.map((r) => ({ notification_id: r.id, admin_id: me.id })), { onConflict: 'notification_id,admin_id', ignoreDuplicates: true });
-  }
-  const q = preview ? `?sebagai=${host}` : '';
-  return (
-    <>
-      {preview ? <PreviewBanner host={host} /> : null}
-      <div className="page-head"><div className="stack" style={{ gap: 4 }}>
-        <h1>Notifikasi</h1>
-        <p className="muted">{unread.length ? `${unread.length} baru` : 'Semua sudah dibaca'} · 60 hari terakhir</p>
-      </div></div>
-      <section className="panel">
-        {rows.length ? (
-          <ul className="portal-list notif">
-            {rows.map((n) => (
-              <li key={n.id} className={n.read ? '' : 'unread'}>
-                <div className="stack" style={{ gap: 2 }}>
-                  <b>{n.title}</b>
-                  {n.body ? <span className="small">{n.body}</span> : null}
-                  <span className="small muted" title={dateTime(n.created_at)}>{relTime(n.created_at)}</span>
-                </div>
-                {n.link ? <Link className="small" href={`${n.link}${q}`}>Buka</Link> : null}
-              </li>
-            ))}
-          </ul>
-        ) : <p className="small muted">Belum ada notifikasi. Perubahan jadwal, libur, dan persetujuan akan muncul di sini.</p>}
-      </section>
-    </>
-  );
+  const q = new URLSearchParams();
+  if (typeof sp.sebagai === 'string') q.set('sebagai', sp.sebagai);
+  if (typeof sp.bulan === 'string') q.set('bulan', sp.bulan);
+  redirect(`/saya${q.size ? `?${q}` : ''}#performa`);
 }

@@ -7,6 +7,7 @@ import { hostsWithAccount, notifyHost, notifyHosts, notifyLiveLeaders } from '@/
 import { ownerOf, REQ_TYPE, requestProblems, shiftLabel, shiftWin, type ShiftReq } from '@/lib/live-swap';
 import { isWeekPublished } from '@/lib/live-week';
 import { clockInCandidate, isLate, jamWib, minutesEarly, minutesLate, openEntry } from '@/lib/live-time';
+import { myNotices, type NoticeRow } from './_lib';
 
 export interface SState { ok?: string; error?: string }
 
@@ -176,4 +177,21 @@ export async function cancelShiftRequestAction(_: SState | undefined, f: FormDat
   if (r.claimed_by) await notifyHost(r.claimed_by, { kind: 'tukar', title: `${g.host} membatalkan ${REQ_TYPE[r.type].toLowerCase()} ${shiftLabel(await shiftWin(r.date, r.slot_no))}`, link: '/saya/tukar' });
   refreshSwap();
   return { ok: 'Permintaan dibatalkan.' };
+}
+
+// Lonceng notifikasi portal host: ambil daftar, lalu tandai dibaca saat dibuka (hanya akun host sendiri)
+export async function loadNoticesAction(): Promise<{ rows: NoticeRow[]; error?: string }> {
+  const me = await getMe();
+  if (!me?.hostCode) return { rows: [], error: 'Notifikasi hanya untuk akun host.' };
+  return { rows: await myNotices(me, me.hostCode, 30) };
+}
+
+export async function markNoticesReadAction(ids: number[]): Promise<void> {
+  const me = await getMe();
+  if (!me?.hostCode || !ids.length) return;
+  // Hanya notifikasi milik host ini yang boleh ditandai
+  const { data } = await db().from('app_notifications').select('id').eq('audience', 'host').eq('host_code', me.hostCode).in('id', ids.slice(0, 100));
+  const own = (data ?? []).map((r) => r.id);
+  if (own.length) await db().from('app_notification_reads').upsert(own.map((id) => ({ notification_id: id, admin_id: me.id })), { onConflict: 'notification_id,admin_id', ignoreDuplicates: true });
+  revalidatePath('/saya', 'layout');
 }
