@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 
 export interface NavGroup { key: string; label: string; subs: { key: string; label: string; href: string }[] }
@@ -44,8 +44,26 @@ export function Nav({ groups }: { groups: NavGroup[] }) {
   // Modul yang sedang dibuka terbuka otomatis; sisanya mengikuti klik pengguna
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const isOpen = (k: string) => open[k] ?? k === activeGroup;
+  // Ponsel/tablet (≤ 860px): daftar modul disembunyikan di balik tombol Menu; tertutup lagi setelah pindah halaman
+  const [menu, setMenu] = useState(false);
+  const [lastPath, setLastPath] = useState(path);
+  if (lastPath !== path) { setLastPath(path); setMenu(false); }
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menu]);
+  const current = groups.flatMap((g) => g.subs).find((s) => s.href === active)?.label;
   return (
-    <div className="nav-mods">
+    <>
+    <button type="button" className="nav-toggle" aria-expanded={menu} aria-controls="nav-mods" onClick={() => setMenu((m) => !m)}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+        {menu ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+      </svg>
+      <span>{menu ? 'Tutup' : current ?? 'Menu'}</span>
+    </button>
+    <div className={`nav-mods${menu ? ' open' : ''}`} id="nav-mods">
       {groups.map((g) => {
         const o = isOpen(g.key);
         const id = `nav-sub-${g.key}`;
@@ -69,5 +87,6 @@ export function Nav({ groups }: { groups: NavGroup[] }) {
         );
       })}
     </div>
+    </>
   );
 }
