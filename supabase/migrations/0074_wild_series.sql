@@ -486,6 +486,20 @@ do $$ begin
   end if;
 end $$;
 
+-- ---------------------------------------------------------------- hak akses
+-- Supabase memberi anon/authenticated hak bawaan atas objek baru. Cabut semuanya: hanya service role (server) yang membaca/menulis.
+-- Penting untuk fungsi security definer (ws_refresh, ws_capture_wa) dan view ws_sku_components (view berjalan dengan hak pemiliknya).
+do $$ declare r record; begin
+  for r in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where n.nspname = 'public' and c.relname like 'ws\_%' and c.relkind in ('r', 'v', 'S') loop
+    execute format('revoke all on public.%I from anon, authenticated', r.relname);
+  end loop;
+  for r in select p.oid::regprocedure as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname like 'ws\_%' loop
+    execute format('revoke all on function %s from public, anon, authenticated', r.f);
+  end loop;
+end $$;
+
 -- ---------------------------------------------------------------- isi awal
 -- Status WhatsApp awal (resi yang sudah ada saat modul dipasang memakai tanggal pesanan sebagai perkiraan waktu kirim),
 -- lalu penjualan sejak launching.
