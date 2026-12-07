@@ -38,6 +38,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
   if (me.hostCode) {
     return (
       <div className="host-shell">
+        <a className="skip-link" href="#konten">Lompat ke konten</a>
         <NumberInputs />
         <header className="host-header">
           <h1 className="host-title">Live Commerce - My Performance</h1>
@@ -46,7 +47,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
             <HostAccount code={me.hostCode} logout={logoutAction} />
           </div>
         </header>
-        <main className="host-content">
+        <main id="konten" tabIndex={-1} className="host-content">
           <Suspense fallback={<div className="empty">Memuat data…</div>}>{children}</Suspense>
         </main>
         <HostTabs />
@@ -56,11 +57,12 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const shops = shopOptions(me.shops);
   return (
     <div className="shell">
+      <a className="skip-link" href="#konten">Lompat ke konten</a>
       <NumberInputs />
       <nav className="nav" aria-label="Navigasi utama">
         <div className="brand">
-          <b>Pusat Integrasi</b>
-          <span>Marketplace control</span>
+          <span className="brand-mark" aria-hidden="true">PI</span>
+          <span className="brand-text"><b>Pusat Integrasi</b><span>Marketplace control</span></span>
         </div>
         <Suspense fallback={null}><Nav groups={groups} /></Suspense>
         <div className="nav-foot">
@@ -72,7 +74,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
         <header className="topbar">
           <Suspense fallback={null}><FilterBar shops={shops} /></Suspense>
         </header>
-        <main className="content">
+        <main id="konten" tabIndex={-1} className="content">
           <Suspense fallback={<div className="empty">Memuat data…</div>}>{children}</Suspense>
         </main>
       </div>

@@ -8,10 +8,10 @@ export function PageHead({ title, desc, f, updated, source, bare }: { title: str
         <h1>{title}</h1>
         {desc ? <p className="muted">{desc}</p> : null}
       </div>
-      {bare ? null : <div className="meta" style={{ textAlign: 'right' }}>
-        {f ? <div>{dateOnly(f.from)} – {dateOnly(f.to)} · {platformLabel(f.platform)}</div> : null}
-        <div>Data terakhir diupdate: {updated ? dateTime(updated) : '–'}</div>
-        {source ? <div className="source">Sumber: {source}</div> : null}
+      {bare ? null : <div className="page-meta">
+        {f ? <span className="chip">{dateOnly(f.from)} – {dateOnly(f.to)} · {platformLabel(f.platform)}</span> : null}
+        <span className={`chip${updated ? ' live' : ''}`}>Update: {updated ? dateTime(updated) : '–'}</span>
+        {source ? <span className="chip src">Sumber: {source}</span> : null}
       </div>}
     </div>
   );

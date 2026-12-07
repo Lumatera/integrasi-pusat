@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: '/saya',
     scope: '/',
     display: 'standalone',
-    background_color: '#14201c',
-    theme_color: '#14201c',
+    background_color: '#ffffff',
+    theme_color: '#1a4be0',
     lang: 'id',
     icons: [
       { src: '/pwa/192', sizes: '192x192', type: 'image/png' },
