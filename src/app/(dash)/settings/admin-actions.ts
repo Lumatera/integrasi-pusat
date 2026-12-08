@@ -185,7 +185,8 @@ export async function saveDivisionModulesAction(_: AdminState | undefined, form:
     if (m && divKeys.has(m[1]) && allowed.has(m[2])) rows.push({ division: m[1], module: m[2] });
   }
   const sb = db();
-  const { error: e1 } = await sb.from('division_modules').delete().in('division', [...divKeys]);
+  // Hanya izin modul utuh yang diatur di formulir ini; izin per sub-halaman ("modul:sub", mis. divisi Reviewer Shopee) dipertahankan.
+  const { error: e1 } = await sb.from('division_modules').delete().in('division', [...divKeys]).not('module', 'like', '%:%');
   if (e1) return { error: 'Gagal menyimpan akses modul.' };
   if (rows.length) {
     const { error: e2 } = await sb.from('division_modules').insert(rows);

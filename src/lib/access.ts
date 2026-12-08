@@ -37,7 +37,10 @@ export function canViewSub(me: Me, mod: Module, sub: SubModule): boolean {
   if (me.hostCode) return !!mod.hostOnly;
   if (mod.hostOnly) return false;
   if (me.full) return true;
-  if (mod.fullOnly || !me.modules.has(mod.key)) return false;
+  if (mod.fullOnly) return false;
+  // Izin per sub-halaman ("modul:sub"), mis. divisi Reviewer Shopee yang hanya boleh membuka Marketplace › Video
+  if (me.modules.has(`${mod.key}:${sub.key}`)) return true;
+  if (!me.modules.has(mod.key)) return false;
   return !sub.leaderOnly || me.divisionRole === 'leader';
 }
 
