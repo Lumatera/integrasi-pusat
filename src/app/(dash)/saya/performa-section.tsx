@@ -30,10 +30,8 @@ export async function PerformaSection({ host, month, href }: { host: string; mon
   const omzet = me?.totalOmzet ?? gmvSessions;
   const tt = me?.ttOmzet ?? 0; const sp = me?.spOmzet ?? 0;
   const paid = earnsCommission(myType);
-  // Part-Time tidak ikut komisi: kartu komisi disembunyikan; target hanya ditampilkan bila leader mengisinya manual
-  // (target otomatis adalah pembagian target divisi untuk perhitungan komisi).
-  const tAll = tg.perHost[host];
-  const t = paid || tAll?.srcTT === 'manual' || tAll?.srcSP === 'manual' ? tAll : undefined;
+  // Part-Time tidak ikut komisi: kartu komisi, bonus kehadiran, dan target (dasar pengali komisi) tidak ditampilkan.
+  const t = paid ? tg.perHost[host] : undefined;
   const target = t?.total ?? null;
   const gap = target == null ? null : target - omzet;
   // Sisa hari termasuk hari ini, hanya untuk bulan berjalan
@@ -61,7 +59,7 @@ export async function PerformaSection({ host, month, href }: { host: string; mon
           <Kpi lead label="Omzet live" cur={omzet} prev={prevRow?.totalOmzet} f="rp" note={`${sessions.length} sesi · ${Math.round(hours)} jam live`} />
           <Kpi label="Omzet TikTok" cur={tt} f="rp" note={t?.tiktok != null ? `target ${rp(t.tiktok, true)}` : undefined} />
           <Kpi label="Omzet Shopee" cur={sp} f="rp" note={t?.shopee != null ? `target ${rp(t.shopee, true)}` : undefined} />
-          {target != null || paid ? <>
+          {paid ? <>
             <Kpi label="Target" cur={target} f="rp" />
             <Kpi label="Gap ke target" cur={gap == null ? null : Math.max(0, gap)} f="rp" note={gapNote} />
             <Kpi label="Capaian" cur={target ? omzet / target : null} f="pct" note={paid && me?.pengali != null ? `pengali komisi ${me.pengali}` : undefined} />
