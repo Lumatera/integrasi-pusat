@@ -630,3 +630,15 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-s); paddin
 }
 .legend span { display: inline-flex; align-items: center; color: var(--ink-2); }
 .legend i.line { width: 14px; height: 2px; border-radius: 2px; }
+
+/* Detail video: player 9:16 di kiri, KPI & info di kanan; menumpuk di layar sempit */
+.video-detail { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.video-player { display: flex; flex-direction: column; gap: 8px; }
+.video-player iframe { width: 100%; aspect-ratio: 9 / 16; max-height: 640px; border: 0; border-radius: 10px; background: var(--line, #e5e7eb); }
+.video-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: 13px; }
+.video-facts dt { color: var(--muted, #6b7280); }
+.video-facts dd { margin: 0; }
+@media (max-width: 860px) {
+  .video-detail { grid-template-columns: minmax(0, 1fr); }
+  .video-player iframe { max-width: 340px; margin: 0 auto; }
+}

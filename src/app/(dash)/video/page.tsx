@@ -6,6 +6,7 @@ import { ErrorPanel, PageHead } from '@/components/page-head';
 import { rpc } from '@/lib/db';
 import { parseFilters } from '@/lib/filters';
 import { safeDiv } from '@/lib/format';
+import { videoHref } from './_lib';
 
 type Agg = Record<string, number> | null;
 interface Video { cur: Agg; prev: Agg; daily: Record<string, unknown>[]; by_author: Record<string, unknown>[]; top: Record<string, unknown>[]; computed_at: string | null }
@@ -50,10 +51,10 @@ export default async function VideoPage({ searchParams }: PageProps<'/video'>) {
         </section>
       </div>
       <section className="panel">
-        <div className="panel-head"><h2>Video teratas</h2><p>Akumulasi dalam rentang, maksimal 300 video</p></div>
-        <DataTable rows={d.top} initialSort={{ key: 'gmv' }} cols={[
+        <div className="panel-head"><h2>Video teratas</h2><p>Akumulasi dalam rentang, maksimal 300 video. Klik judul untuk memutar video dan melihat detailnya.</p></div>
+        <DataTable rows={d.top.map((r) => ({ ...r, href: videoHref(f, String(r.platform), String(r.video_id)) }))} initialSort={{ key: 'gmv' }} cols={[
           { key: 'platform', label: 'Platform', fmt: 'platform' },
-          { key: 'title', label: 'Judul', fmt: 'clip' },
+          { key: 'title', label: 'Judul', fmt: 'clip', link: 'href' },
           { key: 'creator_username', label: 'Kreator' },
           { key: 'author_type', label: 'Jenis' },
           { key: 'post_time', label: 'Diunggah', fmt: 'date' },
