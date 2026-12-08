@@ -67,7 +67,7 @@ export default async function VideoDetailPage({ params, searchParams }: PageProp
             <div className="empty">Video Shopee affiliate tidak bisa diputar di dashboard. Shopee tidak menyediakan player embed.</div>
           )}
           {tiktokUrl ? <a className="small" href={tiktokUrl} target="_blank" rel="noopener noreferrer">Buka di TikTok ↗</a> : null}
-          <p className="small muted">Video yang dihapus atau dibuat privat tidak bisa diputar.</p>
+          {tiktokUrl ? <p className="small muted">Video yang dihapus atau dibuat privat tidak bisa diputar.</p> : null}
         </section>
 
         <div className="stack">
