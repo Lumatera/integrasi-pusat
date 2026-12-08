@@ -5,7 +5,14 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
-const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+// Kunci server: utamakan secret key format baru (SUPABASE_SECRET_KEYS, JSON {nama: "sb_secret_..."}) yang disediakan
+// otomatis untuk edge function; kunci JWT lama (SUPABASE_SERVICE_ROLE_KEY) hanya cadangan. Sejak 8 Des 2026 17:09 WIB
+// kunci JWT lama ditolak PostgREST (401), sehingga semua RPC/sinkron dari edge function gagal.
+const SECRET_KEY_NEW = (() => {
+  try { const o = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}') as Record<string, string>; return o.default ?? Object.values(o)[0] ?? ''; }
+  catch { return ''; }
+})();
+const SERVICE_KEY = SECRET_KEY_NEW || (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
 const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
 const SOURCES: Record<string, { url: string; secret: string; tables: { tbl: string; key: string; select: string; order: string }[] }> = {
