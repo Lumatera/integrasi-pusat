@@ -1,4 +1,4 @@
-/* Pusat Integrasi: sistem visual v3 (Des 2026). Palet "Deep Ocean Serenity" pilihan pemilik:
+/* Pusat Integrasi: sistem visual v3 (Des 2026). Mode terang: palet "Deep Ocean Serenity" pilihan pemilik (mode gelap: "Misty Rosewood", lihat di bawah):
    Dark Slate Grey #283D3B (tombol utama, teks, KPI utama) · Stormy Teal #197278 (aksen: menu aktif, data, tautan) ·
    Powder Petal #EDDDD4 (lembar konten). Latar luar putih, konten berada di lembar petal yang mengapung, panel/kartu putih
    di dalamnya. Kedalaman dari lapisan nada + bayangan netral halus; tanpa gradien/glow. Huruf Geist, angka tabular.
@@ -47,38 +47,41 @@
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
+/* Mode gelap: palet "Misty Rosewood" pilihan pemilik — Charcoal #5A5353 (garis, isian, bar) · Dusty Mauve #A07178
+   (aksen; dicerahkan agar terbaca) · Almond Silk #E6CCBE (tombol utama, KPI utama, teks). Lapisan latar diturunkan
+   dari Charcoal yang lebih gelap supaya teks tetap kontras dan lapisan tetap terbedakan. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --canvas: #0d1514;
-    --sheet: #142120;
-    --sheet-line: #213230;
-    --surface: #1a2928;
-    --surface-2: #1d2d2c;
-    --surface-3: #233533;
-    --ink: #efe6e0;
-    --ink-2: #c8c0ba;
-    --muted: #93a19e;
-    --line: #26393a;
-    --line-strong: #33494a;
-    --primary: #edddd4;
-    --primary-ink: #142120;
-    --accent: #3fa7ad;
-    --accent-ink: #0d1514;
-    --accent-soft: #163a3c;
-    --accent-line: #2a5f62;
-    --pos: #5cc48d;
-    --pos-soft: #14301f;
-    --neg: #ff8a6b;
-    --neg-soft: #36190f;
-    --warn: #e8b05a;
-    --warn-soft: #30230e;
-    --manual: #3fa7ad;
+    --canvas: #1f1c1c;
+    --sheet: #2a2626;
+    --sheet-line: #3a3434;
+    --surface: #363030;
+    --surface-2: #3b3535;
+    --surface-3: #443d3d;
+    --ink: #f2e6df;
+    --ink-2: #d9cbc4;
+    --muted: #b0a29d;
+    --line: #4a4242;
+    --line-strong: #5a5353;
+    --primary: #e6ccbe;
+    --primary-ink: #2a2626;
+    --accent: #d2a1a8;
+    --accent-ink: #1f1c1c;
+    --accent-soft: #4a383b;
+    --accent-line: #7a5a5f;
+    --pos: #8fd0a6;
+    --pos-soft: #29382f;
+    --neg: #ff9a80;
+    --neg-soft: #48302a;
+    --warn: #e9bd6e;
+    --warn-soft: #463a24;
+    --manual: #d2a1a8;
     --nav: transparent;
-    --nav-ink: #c8c0ba;
-    --nav-active: #1d2d2c;
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(237, 221, 212, 0.03);
+    --nav-ink: #d9cbc4;
+    --nav-active: #2a2626;
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(230, 204, 190, 0.04);
     --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 24px -8px rgba(0, 0, 0, 0.55);
-    --shadow-sheet: inset 0 1px 0 rgba(237, 221, 212, 0.04), 0 14px 34px -10px rgba(0, 0, 0, 0.7);
+    --shadow-sheet: inset 0 1px 0 rgba(230, 204, 190, 0.05), 0 14px 34px -10px rgba(0, 0, 0, 0.6);
     --shadow-pop: 0 18px 44px rgba(0, 0, 0, 0.6);
   }
 }
@@ -644,7 +647,8 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-s); paddin
    Amber terang di bawah 3:1 terhadap putih: selalu disertai legenda + tooltip. Platform tetap --tiktok / --shopee. */
 :root { --s1: #00939d; --s2: #c48a14; --s3: #3a6ee0; --s4: #e8502f; --s5: #b8327a; --s-other: #a3a9a8; --chart-grid: #f0e8e3; }
 @media (prefers-color-scheme: dark) {
-  :root { --s1: #1f9ea5; --s2: #c38d27; --s3: #6a8be0; --s4: #e65f3d; --s5: #b8468a; --s-other: #5f6b6a; --chart-grid: #233533; }
+  /* Gelap (Misty Rosewood): 1 mawar · 2 biru · 3 amber · 4 teal · 5 oranye, divalidasi vs kartu #363030 */
+  :root { --s1: #d0708a; --s2: #5f8fe0; --s3: #bf8a2b; --s4: #2aa39a; --s5: #e0633e; --s-other: #7a706d; --chart-grid: #443d3d; }
 }
 .legend span { display: inline-flex; align-items: center; color: var(--ink-2); }
 .legend i.line { width: 14px; height: 2px; border-radius: 2px; }
