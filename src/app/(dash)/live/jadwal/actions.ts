@@ -198,3 +198,67 @@ export async function applyPatternAction(source: string, weekStart: string, mode
   revalidatePath('/live/kalender');
   return { ok: `${rows.length} shift diisi dari ${label}${skipped ? `; ${skipped} dilewati (host libur/tidak aktif)` : ''}.` };
 }
+
+// Kosongkan satu minggu untuk disusun ulang. Hanya shift yang belum dimulai yang dihapus;
+// shift yang sudah lewat tetap disimpan karena menjadi dasar kehadiran dan komisi.
+// Minggu yang sudah terbit dikembalikan ke draft (agar penyusunan ulang tidak mengirim notifikasi per kotak),
+// dan host yang shift-nya dihapus diberi satu notifikasi ringkas.
+export type ShiftRow = { date: string; slot_no: number; host_code: string };
+export interface ClearState extends JState { removed?: ShiftRow[]; wasPublished?: boolean }
+export async function clearWeekAction(weekStart: string): Promise<ClearState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  if (!WEEK.test(weekStart) || new Date(`${weekStart}T00:00:00Z`).getUTCDay() !== 1) return { error: 'Minggu tidak valid.' };
+  const sb = db();
+  const end = plusDays(weekStart, 6);
+  const [{ data: rows }, { data: slots }, { data: wk }] = await Promise.all([
+    sb.from('live_schedule').select('date, slot_no, host_code').gte('date', weekStart).lte('date', end),
+    sb.from('live_schedule_slots').select('slot_no, start_time'),
+    sb.from('live_schedule_weeks').select('week_start').eq('week_start', weekStart).maybeSingle(),
+  ]);
+  const startOf = new Map((slots ?? []).map((s) => [s.slot_no, String(s.start_time).slice(0, 5)]));
+  const now = Date.now();
+  const all = (rows ?? []) as ShiftRow[];
+  const removed = all.filter((r) => Date.parse(`${r.date}T${startOf.get(r.slot_no) ?? '00:00'}:00+07:00`) > now);
+  const kept = all.length - removed.length;
+  if (!removed.length) return { error: kept ? 'Semua shift minggu ini sudah berjalan; tidak ada yang bisa dikosongkan.' : 'Minggu ini sudah kosong.' };
+
+  const byDate = new Map<string, number[]>();
+  for (const r of removed) byDate.set(r.date, [...(byDate.get(r.date) ?? []), r.slot_no]);
+  for (const [date, nos] of byDate) {
+    const { error } = await sb.from('live_schedule').delete().eq('date', date).in('slot_no', nos);
+    if (error) return { error: 'Gagal mengosongkan jadwal.' };
+  }
+  const wasPublished = !!wk;
+  if (wasPublished) {
+    await sb.from('live_schedule_weeks').delete().eq('week_start', weekStart);
+    const hosts = new Map<string, number>();
+    for (const r of removed) hosts.set(r.host_code, (hosts.get(r.host_code) ?? 0) + 1);
+    for (const [host, n] of hosts) {
+      await notifyHost(host, { kind: 'jadwal', title: `Jadwal ${fmtRange(weekStart)} disusun ulang`, body: `${n} shift yang belum berjalan dikosongkan leader. Tunggu jadwal baru diterbitkan.`, link: '/saya/jadwal' });
+    }
+  }
+  await log('live_week_clear', { weekStart, removed, kept, wasPublished, by: g.me.username });
+  revalidatePath('/live/kalender');
+  return {
+    ok: `${removed.length} shift dikosongkan${kept ? `; ${kept} shift yang sudah berjalan tetap disimpan` : ''}.${wasPublished ? ' Minggu ini kembali ke draft; host yang terdampak sudah diberi tahu.' : ''}`,
+    removed, wasPublished,
+  };
+}
+
+// Urungkan pengosongan: kembalikan shift ke kotak yang masih kosong; status terbit dikembalikan tanpa notifikasi ulang.
+export async function restoreShiftsAction(weekStart: string, rows: ShiftRow[], wasPublished: boolean): Promise<JState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  if (!WEEK.test(weekStart) || !Array.isArray(rows) || rows.length > 200) return { error: 'Data tidak valid.' };
+  const end = plusDays(weekStart, 6);
+  const valid = rows.filter((r) => DATE.test(r.date) && r.date >= weekStart && r.date <= end && Number.isInteger(r.slot_no) && r.slot_no >= 1 && r.slot_no <= 12 && CODE.test(r.host_code));
+  const sb = db();
+  const { data: cur } = await sb.from('live_schedule').select('date, slot_no').gte('date', weekStart).lte('date', end);
+  const filled = new Set((cur ?? []).map((c) => `${c.date}|${c.slot_no}`));
+  const put = valid.filter((r) => !filled.has(`${r.date}|${r.slot_no}`))
+    .map((r) => ({ ...r, updated_by: `${g.me.username} (urungkan)`, updated_at: new Date().toISOString() }));
+  if (put.length) { const { error } = await sb.from('live_schedule').upsert(put); if (error) return { error: 'Gagal mengembalikan jadwal.' }; }
+  if (wasPublished) await sb.from('live_schedule_weeks').upsert({ week_start: weekStart, published_by: g.me.username, published_at: new Date().toISOString() });
+  await log('live_week_restore', { weekStart, n: put.length, skipped: valid.length - put.length, by: g.me.username });
+  revalidatePath('/live/kalender');
+  return { ok: `${put.length} shift dikembalikan${valid.length - put.length ? `; ${valid.length - put.length} dilewati karena kotaknya sudah terisi` : ''}.` };
+}
