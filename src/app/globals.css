@@ -1,42 +1,47 @@
-/* Pusat Integrasi: sistem visual v2.1.
-   Palet aksen dari taste-skill (white-link-blue), huruf Geist. Nuansa dari docs/design-md/stripe:
-   tinta navy, garis biru-abu dingin, bayangan bernada biru, judul tipis bertracking rapat, tombol pil.
-   Satu titik tegas per layar: kartu KPI utama berwarna aksen penuh. Angka selalu tabular supaya kolom rata.
-   Warna platform (TikTok, Shopee, WhatsApp) tetap; ungu tidak dipakai. */
+/* Pusat Integrasi: sistem visual v3 (Des 2026). Palet "Deep Ocean Serenity" pilihan pemilik:
+   Dark Slate Grey #283D3B (tombol utama, teks, KPI utama) · Stormy Teal #197278 (aksen: menu aktif, data, tautan) ·
+   Powder Petal #EDDDD4 (lembar konten). Latar luar putih, konten berada di lembar petal yang mengapung, panel/kartu putih
+   di dalamnya. Kedalaman dari lapisan nada + bayangan netral halus; tanpa gradien/glow. Huruf Geist, angka tabular.
+   Warna platform (TikTok, Shopee, WhatsApp) dan warna status (naik/turun/peringatan) tetap terpisah dari palet. */
 :root {
   color-scheme: light dark;
-  --canvas: #f6f9fc;
-  --surface: #ffffff;
-  --surface-2: #f8fafc;
-  --surface-3: #eef2f7;
-  --ink: #0d253d;
-  --ink-2: #273951;
-  --muted: #5d6d85;
-  --line: #e3e8ee;
-  --line-strong: #c9d4e0;
-  --accent: #1a4be0;
+  --canvas: #ffffff;            /* latar luar, di belakang menu samping */
+  --sheet: #f3e9e3;             /* lembar konten (Powder Petal, sedikit lebih muda dari #EDDDD4) */
+  --sheet-line: #e6d6cc;
+  --surface: #ffffff;           /* panel, kartu, tabel */
+  --surface-2: #fbf7f4;
+  --surface-3: #efe4dd;         /* isian tersegmentasi, hover */
+  --ink: #1f2e2c;
+  --ink-2: #3f504d;
+  --muted: #687673;
+  --line: #ebe1da;
+  --line-strong: #d8c7bc;
+  --primary: #283d3b;           /* tombol utama & KPI utama */
+  --primary-ink: #ffffff;
+  --accent: #197278;
   --accent-ink: #ffffff;
-  --accent-soft: #e9effd;
-  --accent-line: #b9c9f7;
-  --pos: #12804a;
-  --pos-soft: #e3f4ea;
-  --neg: #c4320a;
-  --neg-soft: #fdebe5;
-  --warn: #a35c00;
-  --warn-soft: #fdf1dc;
+  --accent-soft: #e2efef;
+  --accent-line: #a8cdcf;
+  --pos: #237a4e;
+  --pos-soft: #e2f2e8;
+  --neg: #b4381c;
+  --neg-soft: #fbe9e3;
+  --warn: #9a5d0d;
+  --warn-soft: #f9eedb;
   --shopee: #ee4d2d;
   --tiktok: #0f9aa0;
   --whatsapp: #1fa855;
-  --manual: #1a4be0;
-  --nav: #ffffff;
-  --nav-ink: #273951;
-  --nav-active: #e9effd;
-  --radius-s: 6px;
-  --radius-m: 12px;
-  --radius-l: 16px;
-  --shadow-1: 0 1px 3px rgba(0, 55, 112, 0.08);
-  --shadow-2: 0 2px 6px rgba(0, 55, 112, 0.04), 0 8px 24px rgba(0, 55, 112, 0.08);
-  --shadow-pop: 0 18px 44px rgba(0, 37, 82, 0.2);
+  --manual: #197278;
+  --nav: transparent;
+  --nav-ink: #3f504d;
+  --nav-active: #f3e9e3;
+  --radius-s: 8px;
+  --radius-m: 10px;
+  --radius-l: 12px;
+  --shadow-1: 0 1px 2px rgba(40, 61, 59, 0.06);
+  --shadow-2: 0 1px 2px rgba(40, 61, 59, 0.06), 0 8px 22px -6px rgba(40, 61, 59, 0.14);
+  --shadow-sheet: 0 1px 2px rgba(40, 61, 59, 0.05), 0 10px 30px -10px rgba(40, 61, 59, 0.16);
+  --shadow-pop: 0 18px 44px -8px rgba(31, 46, 44, 0.28);
   --font: var(--font-geist), system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: var(--font-geist-mono), ui-monospace, 'SF Mono', Menlo, monospace;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -44,32 +49,37 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --canvas: #0a1322;
-    --surface: #0f1a2e;
-    --surface-2: #132038;
-    --surface-3: #182741;
-    --ink: #eef2f8;
-    --ink-2: #c3cede;
-    --muted: #8b9ab3;
-    --line: #1d2b45;
-    --line-strong: #2a3b5a;
-    --accent: #6e8fff;
-    --accent-ink: #0a1322;
-    --accent-soft: #16244a;
-    --accent-line: #2c3c70;
-    --pos: #4cc285;
-    --pos-soft: #12291d;
+    --canvas: #0d1514;
+    --sheet: #142120;
+    --sheet-line: #213230;
+    --surface: #1a2928;
+    --surface-2: #1d2d2c;
+    --surface-3: #233533;
+    --ink: #efe6e0;
+    --ink-2: #c8c0ba;
+    --muted: #93a19e;
+    --line: #26393a;
+    --line-strong: #33494a;
+    --primary: #edddd4;
+    --primary-ink: #142120;
+    --accent: #3fa7ad;
+    --accent-ink: #0d1514;
+    --accent-soft: #163a3c;
+    --accent-line: #2a5f62;
+    --pos: #5cc48d;
+    --pos-soft: #14301f;
     --neg: #ff8a6b;
-    --neg-soft: #33190f;
-    --warn: #f0b04f;
-    --warn-soft: #2f230d;
-    --manual: #6e8fff;
-    --nav: #0c1628;
-    --nav-ink: #c3cede;
-    --nav-active: #16244a;
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 20px rgba(0, 0, 0, 0.35);
-    --shadow-pop: 0 18px 44px rgba(0, 0, 0, 0.55);
+    --neg-soft: #36190f;
+    --warn: #e8b05a;
+    --warn-soft: #30230e;
+    --manual: #3fa7ad;
+    --nav: transparent;
+    --nav-ink: #c8c0ba;
+    --nav-active: #1d2d2c;
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(237, 221, 212, 0.03);
+    --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 24px -8px rgba(0, 0, 0, 0.55);
+    --shadow-sheet: inset 0 1px 0 rgba(237, 221, 212, 0.04), 0 14px 34px -10px rgba(0, 0, 0, 0.7);
+    --shadow-pop: 0 18px 44px rgba(0, 0, 0, 0.6);
   }
 }
 
@@ -629,12 +639,12 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-s); paddin
   .fb-range input { width: 102px; }
 }
 
-/* ===== Warna seri grafik (divalidasi skill dataviz: lightness, chroma, CVD, kontras) =====
-   Urutan tetap, tidak diputar: 1 biru · 2 amber · 3 teal · 4 oranye · 5 magenta. Seri ke-6 dilipat ke "Lainnya" (abu).
+/* ===== Warna seri grafik (divalidasi skill dataviz 8 Des 2026: lightness, chroma, CVD, kontras; terang vs #fff, gelap vs #1a2928) =====
+   Urutan tetap, tidak diputar: 1 teal · 2 amber · 3 biru baja · 4 oranye · 5 magenta. Seri ke-6 dilipat ke "Lainnya" (abu).
    Amber terang di bawah 3:1 terhadap putih: selalu disertai legenda + tooltip. Platform tetap --tiktok / --shopee. */
-:root { --s1: #1a4be0; --s2: #d4a017; --s3: #0f9aa0; --s4: #ee4d2d; --s5: #c2187a; --s-other: #9aa1ad; --chart-grid: #edf1f6; }
+:root { --s1: #00939d; --s2: #c48a14; --s3: #3a6ee0; --s4: #e8502f; --s5: #b8327a; --s-other: #a3a9a8; --chart-grid: #f0e8e3; }
 @media (prefers-color-scheme: dark) {
-  :root { --s1: #6e8fff; --s2: #c9921a; --s3: #0f9aa0; --s4: #ee4d2d; --s5: #c94b9a; --s-other: #5d6573; --chart-grid: #1a2740; }
+  :root { --s1: #1f9ea5; --s2: #c38d27; --s3: #6a8be0; --s4: #e65f3d; --s5: #b8468a; --s-other: #5f6b6a; --chart-grid: #233533; }
 }
 .legend span { display: inline-flex; align-items: center; color: var(--ink-2); }
 .legend i.line { width: 14px; height: 2px; border-radius: 2px; }
@@ -655,3 +665,84 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-s); paddin
 .rp-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .rp-label { font-size: 12px; font-weight: 600; color: var(--muted); min-width: 120px; }
 @media (max-width: 640px) { .rp-label { min-width: 0; width: 100%; } }
+
+/* ===================================================================================================
+   v3 — shell berlapis + side navigation overlay (menimpa aturan shell/menu lama di atas)
+   Lapisan: latar putih (menu) → lembar petal (konten) → panel putih. Bayangan netral; tanpa glow.
+   =================================================================================================== */
+.mhead, .nav-backdrop { display: none; }
+.shell { grid-template-columns: 240px minmax(0, 1fr); background: var(--canvas); }
+.nav { width: 240px; background: var(--canvas); border-right: 0; padding: 14px 10px 12px; gap: 14px; z-index: 30;
+  transition: width 0.2s var(--ease), box-shadow 0.2s var(--ease), border-radius 0.2s; }
+.nav-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.nav-top .brand { padding: 2px 6px; min-width: 0; }
+.brand-mark { width: 32px; height: 32px; border-radius: 9px; background: var(--primary); color: var(--primary-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(31, 46, 44, 0.2); }
+.brand-text { overflow: hidden; } .brand b, .brand-text > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail-toggle { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; transition: background-color 0.15s, color 0.15s; }
+.rail-toggle:hover { background: color-mix(in srgb, var(--sheet) 70%, var(--canvas)); color: var(--ink); }
+.nav-mod { white-space: nowrap; }
+.nav-mod:hover, .nav-subs a:hover { background: color-mix(in srgb, var(--sheet) 65%, var(--canvas)); }
+.nav-label { overflow: hidden; text-overflow: ellipsis; }
+.nav-subs a[aria-current='page'] { background: var(--sheet); color: var(--ink); box-shadow: 0 0 0 1px var(--sheet-line); }
+.nav-subs a[aria-current='page']::before { background: var(--accent); }
+.nav-foot { border-top-color: var(--line); gap: 6px; padding-top: 10px; }
+.nav-user { display: flex; align-items: center; gap: 9px; padding: 4px 6px; border-radius: 8px; min-width: 0; }
+.nav-user:hover { background: color-mix(in srgb, var(--sheet) 65%, var(--canvas)); }
+.nav-avatar { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: 0; }
+.nav-user-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.nav-user-text b { color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-user-text span { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-foot .nav-logout { width: 100%; }
+
+/* Lembar konten yang mengapung */
+.main { margin: 8px 8px 8px 0; background: var(--sheet); border: 1px solid var(--sheet-line); border-radius: 14px; box-shadow: var(--shadow-sheet); min-height: calc(100vh - 16px); overflow: clip; }
+.topbar { background: color-mix(in srgb, var(--sheet) 88%, transparent); border-bottom-color: var(--sheet-line); border-radius: 14px 14px 0 0; }
+
+/* Desktop: mode rel (ikon) — menu melebar sebagai overlay saat diarahkan atau difokus dengan keyboard */
+@media (min-width: 861px) {
+  .shell[data-nav='rail'] { grid-template-columns: 64px minmax(0, 1fr); }
+  .shell[data-nav='rail'] .nav { position: fixed; left: 0; top: 0; bottom: 0; height: 100vh; width: 64px; overflow-x: hidden; }
+  .shell[data-nav='rail'] .nav:hover, .shell[data-nav='rail'] .nav:has(:focus-visible) { width: 248px; box-shadow: var(--shadow-pop); border-radius: 0 14px 14px 0; }
+  .shell[data-nav='rail'] .nav:not(:hover):not(:has(:focus-visible)) :is(.brand-text, .nav-label, .nav-caret, .nav-subs, .nav-user-text, .nav-logout, .rail-toggle) { display: none; }
+  .shell[data-nav='rail'] .nav:not(:hover):not(:has(:focus-visible)) .nav-top { justify-content: center; }
+}
+
+/* Ponsel/tablet: bar atas ringkas + menu sebagai laci dari kiri */
+@media (max-width: 860px) {
+  .shell, .shell[data-nav='rail'] { grid-template-columns: minmax(0, 1fr); }
+  .mhead { display: flex; position: sticky; top: 0; z-index: 20; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 16px; background: var(--canvas); border-bottom: 1px solid var(--line); }
+  .mhead .brand { min-width: 0; padding: 0; }
+  .mhead-menu { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong);
+    background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .nav, .shell[data-nav='rail'] .nav {
+    position: fixed; top: 0; left: 0; bottom: 0; width: min(300px, 86vw); height: 100dvh; max-height: none; z-index: 50;
+    flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 14px; padding: 14px 12px;
+    border-bottom: 0; border-radius: 0 14px 14px 0; overflow-y: auto; transform: translateX(-104%); transition: transform 0.25s var(--ease), box-shadow 0.25s; }
+  .shell[data-drawer='open'] .nav { transform: none; box-shadow: var(--shadow-pop); }
+  .nav-mods, .nav-mods.open { display: flex; width: auto; padding-bottom: 0; }
+  .nav-foot { display: flex; width: auto; }
+  .rail-toggle { display: none; }
+  .nav-backdrop { display: block; position: fixed; inset: 0; z-index: 45; background: rgba(15, 23, 22, 0.45); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .shell[data-drawer='open'] .nav-backdrop { opacity: 1; pointer-events: auto; }
+  .main { margin: 0; border: 0; border-radius: 0; box-shadow: none; min-height: auto; overflow: visible; }
+  .topbar { border-radius: 0; }
+}
+
+/* Komponen v3 */
+h1 { font-weight: 600; letter-spacing: -0.03em; }
+.panel { box-shadow: var(--shadow-1); }
+.panel-head h2::before { display: none; }
+.kpi { box-shadow: var(--shadow-1); }
+.kpi:hover { box-shadow: var(--shadow-2); }
+.kpi.lead { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); box-shadow: var(--shadow-2); }
+.kpi.lead::after { display: none; }
+.kpi.lead .label, .kpi.lead .sub { color: color-mix(in srgb, var(--primary-ink) 76%, transparent); }
+.kpi.lead .delta { background: color-mix(in srgb, var(--primary-ink) 16%, transparent); color: var(--primary-ink); }
+.btn { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); border-radius: var(--radius-s);
+  box-shadow: 0 1px 2px rgba(31, 46, 44, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+.btn:hover { background: color-mix(in srgb, var(--primary) 88%, var(--ink)); box-shadow: 0 2px 8px -2px rgba(31, 46, 44, 0.3); }
+.btn.ghost { border-radius: var(--radius-s); }
+.seg, .tabs { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.login { background: var(--sheet); }
+.host-shell { background: var(--sheet); }

@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { Nav } from '@/components/nav';
+import { RailToggle, ShellFrame } from '@/components/shell-frame';
 import { NotifBell } from '@/components/notif-bell';
 import { PushToggle } from '@/components/push-toggle';
 import { HostTabs } from '@/components/host-tabs';
@@ -55,19 +56,25 @@ async function Shell({ children }: { children: React.ReactNode }) {
     );
   }
   const shops = shopOptions(me.shops);
+  const brand = (
+    <div className="brand">
+      <span className="brand-mark" aria-hidden="true">PI</span>
+      <span className="brand-text"><b>Pusat Integrasi</b><span>Marketplace control</span></span>
+    </div>
+  );
   return (
-    <div className="shell">
+    <ShellFrame brand={brand}>
       <a className="skip-link" href="#konten">Lompat ke konten</a>
       <NumberInputs />
-      <nav className="nav" aria-label="Navigasi utama">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">PI</span>
-          <span className="brand-text"><b>Pusat Integrasi</b><span>Marketplace control</span></span>
-        </div>
+      <nav className="nav" id="nav-utama" aria-label="Navigasi utama">
+        <div className="nav-top">{brand}<RailToggle /></div>
         <Suspense fallback={null}><Nav groups={groups} /></Suspense>
         <div className="nav-foot">
-          <a href="/akun" className="small">{me.username} · {ROLE_LABEL(me)}</a>
-          <form action={logoutAction}><button type="submit">Keluar</button></form>
+          <a href="/akun" className="nav-user" title={`${me.username} · ${ROLE_LABEL(me)}`}>
+            <span className="nav-avatar" aria-hidden="true">{me.username.slice(0, 2).toUpperCase()}</span>
+            <span className="nav-user-text"><b>{me.username}</b><span>{ROLE_LABEL(me)}</span></span>
+          </a>
+          <form action={logoutAction}><button type="submit" className="nav-logout">Keluar</button></form>
         </div>
       </nav>
       <div className="main">
@@ -78,6 +85,6 @@ async function Shell({ children }: { children: React.ReactNode }) {
           <Suspense fallback={<div className="empty">Memuat data…</div>}>{children}</Suspense>
         </main>
       </div>
-    </div>
+    </ShellFrame>
   );
 }
