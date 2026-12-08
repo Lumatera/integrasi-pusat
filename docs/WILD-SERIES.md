@@ -87,6 +87,9 @@ Form input manualnya sudah dihapus dari halaman; dashboard membaca saja.
 
 - SKU exact match; DOM ≠ DOMW, SIDE ≠ SIDEFW. Tidak cocok → pengecualian, tidak masuk total.
 - Shopee/TikTok: status paid/returned, tanggal order WIB, qty − cancelled_qty, IDR saja.
+  Diputuskan pemilik 8 Des 2026: penjualan diakui pada **tanggal pesanan**, termasuk pesanan yang masih dikirim
+  (COD maupun non-COD), bukan saat diterima/selesai. Situs lama GPT Sites baru menghitung pesanan TikTok setelah terkirim,
+  sehingga minggu berjalan di sana tampak lebih rendah; itu bukan acuan.
 - WhatsApp non-COD: tanggal bayar. COD: sejak dikirim, dihitung sekali; batal/gagal/belum kirim tidak dihitung.
 - Daily = sales; Weekly = Σ Daily; Monthly = Sales − Retur + Complimentary.
 - Invoice: Jun–Jul `(S − R + C) × 65%`, mulai Agustus `S × 65%` (parameter `invoice_formula` bertanggal). HPP tidak dipotong ulang.
