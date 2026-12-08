@@ -756,3 +756,8 @@ h1 { font-weight: 600; letter-spacing: -0.03em; }
 .seg, .tabs { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .login { background: var(--sheet); }
 .host-shell { background: var(--sheet); }
+
+/* Logo Scentplus sebagai mask: warnanya mengikuti tema (warna --primary-ink di atas kotak --primary) */
+.brand-mark { font-size: 0; position: relative; }
+.brand-mark::before { content: ''; position: absolute; inset: 5px; background: var(--primary-ink);
+  -webkit-mask: url('/brand/scentplus-mark.png') center / contain no-repeat; mask: url('/brand/scentplus-mark.png') center / contain no-repeat; }

@@ -58,7 +58,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const shops = shopOptions(me.shops);
   const brand = (
     <div className="brand">
-      <span className="brand-mark" aria-hidden="true">PI</span>
+      <span className="brand-mark" aria-hidden="true" />
       <span className="brand-text"><b>Pusat Integrasi</b><span>Marketplace control</span></span>
     </div>
   );
