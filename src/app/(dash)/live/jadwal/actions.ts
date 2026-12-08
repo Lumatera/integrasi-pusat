@@ -204,7 +204,7 @@ export async function applyPatternAction(source: string, weekStart: string, mode
 // Minggu yang sudah terbit dikembalikan ke draft (agar penyusunan ulang tidak mengirim notifikasi per kotak),
 // dan host yang shift-nya dihapus diberi satu notifikasi ringkas.
 export type ShiftRow = { date: string; slot_no: number; host_code: string };
-export interface ClearState extends JState { removed?: ShiftRow[]; wasPublished?: boolean }
+export interface ClearState extends JState { clearId?: number; n?: number }
 export async function clearWeekAction(weekStart: string): Promise<ClearState> {
   const g = await editGuard('live'); if ('error' in g) return { error: g.error };
   if (!WEEK.test(weekStart) || new Date(`${weekStart}T00:00:00Z`).getUTCDay() !== 1) return { error: 'Minggu tidak valid.' };
@@ -237,28 +237,45 @@ export async function clearWeekAction(weekStart: string): Promise<ClearState> {
       await notifyHost(host, { kind: 'jadwal', title: `Jadwal ${fmtRange(weekStart)} disusun ulang`, body: `${n} shift yang belum berjalan dikosongkan leader. Tunggu jadwal baru diterbitkan.`, link: '/saya/jadwal' });
     }
   }
-  await log('live_week_clear', { weekStart, removed, kept, wasPublished, by: g.me.username });
+  const { data: lg } = await sb.from('ops_action_log')
+    .insert({ action: 'live_week_clear', source: 'manual', details: { weekStart, removed, kept, wasPublished, by: g.me.username } })
+    .select('id').single();
   revalidatePath('/live/kalender');
   return {
     ok: `${removed.length} shift dikosongkan${kept ? `; ${kept} shift yang sudah berjalan tetap disimpan` : ''}.${wasPublished ? ' Minggu ini kembali ke draft; host yang terdampak sudah diberi tahu.' : ''}`,
-    removed, wasPublished,
+    clearId: lg?.id ?? undefined, n: removed.length,
   };
 }
 
-// Urungkan pengosongan: kembalikan shift ke kotak yang masih kosong; status terbit dikembalikan tanpa notifikasi ulang.
-export async function restoreShiftsAction(weekStart: string, rows: ShiftRow[], wasPublished: boolean): Promise<JState> {
+// Urungkan pengosongan. Hanya menerima id log 'live_week_clear'; daftar shift dibaca dari log di server (bukan dari browser),
+// satu log hanya bisa dipakai sekali, dan baris disaring ulang: kotak masih kosong, shift belum dimulai, host masih aktif.
+export async function restoreShiftsAction(clearId: number): Promise<JState> {
   const g = await editGuard('live'); if ('error' in g) return { error: g.error };
-  if (!WEEK.test(weekStart) || !Array.isArray(rows) || rows.length > 200) return { error: 'Data tidak valid.' };
-  const end = plusDays(weekStart, 6);
-  const valid = rows.filter((r) => DATE.test(r.date) && r.date >= weekStart && r.date <= end && Number.isInteger(r.slot_no) && r.slot_no >= 1 && r.slot_no <= 12 && CODE.test(r.host_code));
+  if (!Number.isInteger(clearId) || clearId <= 0) return { error: 'Data tidak valid.' };
   const sb = db();
-  const { data: cur } = await sb.from('live_schedule').select('date, slot_no').gte('date', weekStart).lte('date', end);
+  const { data: lg } = await sb.from('ops_action_log').select('id, details').eq('id', clearId).eq('action', 'live_week_clear').maybeSingle();
+  const d = lg?.details as { weekStart?: string; removed?: ShiftRow[]; wasPublished?: boolean; restored_at?: string } | undefined;
+  if (!d?.weekStart || !Array.isArray(d.removed)) return { error: 'Catatan pengosongan tidak ditemukan.' };
+  if (d.restored_at) return { error: 'Pengosongan ini sudah diurungkan.' };
+  const weekStart = d.weekStart, end = plusDays(weekStart, 6);
+  const [{ data: cur }, { data: slots }, { data: hosts }] = await Promise.all([
+    sb.from('live_schedule').select('date, slot_no').gte('date', weekStart).lte('date', end),
+    sb.from('live_schedule_slots').select('slot_no, start_time'),
+    sb.from('live_hosts').select('code').eq('active', true),
+  ]);
   const filled = new Set((cur ?? []).map((c) => `${c.date}|${c.slot_no}`));
-  const put = valid.filter((r) => !filled.has(`${r.date}|${r.slot_no}`))
-    .map((r) => ({ ...r, updated_by: `${g.me.username} (urungkan)`, updated_at: new Date().toISOString() }));
+  const startOf = new Map((slots ?? []).map((s) => [s.slot_no, String(s.start_time).slice(0, 5)]));
+  const active = new Set((hosts ?? []).map((h) => h.code));
+  const now = Date.now();
+  const put = d.removed
+    .filter((r) => !filled.has(`${r.date}|${r.slot_no}`) && active.has(r.host_code) && startOf.has(r.slot_no)
+      && Date.parse(`${r.date}T${startOf.get(r.slot_no)}:00+07:00`) > now)
+    .map((r) => ({ date: r.date, slot_no: r.slot_no, host_code: r.host_code, updated_by: `${g.me.username} (urungkan)`, updated_at: new Date().toISOString() }));
   if (put.length) { const { error } = await sb.from('live_schedule').upsert(put); if (error) return { error: 'Gagal mengembalikan jadwal.' }; }
-  if (wasPublished) await sb.from('live_schedule_weeks').upsert({ week_start: weekStart, published_by: g.me.username, published_at: new Date().toISOString() });
-  await log('live_week_restore', { weekStart, n: put.length, skipped: valid.length - put.length, by: g.me.username });
+  if (d.wasPublished) await sb.from('live_schedule_weeks').upsert({ week_start: weekStart, published_by: g.me.username, published_at: new Date().toISOString() });
+  await sb.from('ops_action_log').update({ details: { ...d, restored_at: new Date().toISOString(), restored_by: g.me.username } }).eq('id', clearId);
+  await log('live_week_restore', { clearId, weekStart, n: put.length, skipped: d.removed.length - put.length, by: g.me.username });
   revalidatePath('/live/kalender');
-  return { ok: `${put.length} shift dikembalikan${valid.length - put.length ? `; ${valid.length - put.length} dilewati karena kotaknya sudah terisi` : ''}.` };
+  const skipped = d.removed.length - put.length;
+  return { ok: `${put.length} shift dikembalikan${skipped ? `; ${skipped} dilewati (kotak sudah terisi, shift sudah lewat, atau host tidak aktif)` : ''}.` };
 }

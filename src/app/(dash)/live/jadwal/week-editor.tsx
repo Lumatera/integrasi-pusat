@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { applyPatternAction, changeSlotAction, clearWeekAction, deleteTemplateAction, publishWeekAction, restoreShiftsAction, saveTemplateAction, setSlot, type ShiftRow } from './actions';
+import { applyPatternAction, changeSlotAction, clearWeekAction, deleteTemplateAction, publishWeekAction, restoreShiftsAction, saveTemplateAction, setSlot } from './actions';
 
 export interface WSlot { slot_no: number; platform: string; start: string; end: string }
 export interface WHost { group: string; code: string; label: string; target: number | null; monthCount: number; color: string }
@@ -38,7 +38,7 @@ export function WeekEditor(p: WeekProps) {
   const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null);
   const [pending, start] = useTransition();
   const [tplName, setTplName] = useState('');
-  const [undo, setUndo] = useState<{ week: string; rows: ShiftRow[]; wasPublished: boolean } | null>(null);
+  const [undo, setUndo] = useState<{ week: string; id: number; n: number } | null>(null);
   const [drag, setDrag] = useState<{ date: string; slot: number } | null>(null);
   const popRef = useRef<HTMLDivElement>(null);
   useEffect(() => setAssign(p.assign), [p.assign]);
@@ -163,7 +163,7 @@ export function WeekEditor(p: WeekProps) {
                 : 'Kosongkan minggu ini? Semua shift yang belum berjalan dihapus. Shift yang sudah berjalan tetap disimpan.';
               if (confirm(q)) run(async () => {
                 const r = await clearWeekAction(p.weekStart);
-                if (r.removed?.length) setUndo({ week: p.weekStart, rows: r.removed, wasPublished: !!r.wasPublished });
+                if (r.clearId) setUndo({ week: p.weekStart, id: r.clearId, n: r.n ?? 0 });
                 return r;
               });
             }}>Kosongkan minggu</button>
@@ -174,8 +174,8 @@ export function WeekEditor(p: WeekProps) {
       {msg ? <p className={`small ${msg.error ? 'neg' : ''}`} role="status">{pending ? 'Menyimpan… ' : ''}{msg.error ?? msg.ok}</p> : pending ? <p className="small muted">Menyimpan…</p> : null}
       {undo && undo.week === p.weekStart && p.canEdit ? (
         <p className="small row" style={{ gap: 8, alignItems: 'center' }}>
-          <span>{undo.rows.length} shift baru saja dikosongkan.</span>
-          <button className="btn ghost" disabled={pending} onClick={() => { const u = undo; setUndo(null); run(() => restoreShiftsAction(u.week, u.rows, u.wasPublished)); }}>Urungkan</button>
+          <span>{undo.n} shift baru saja dikosongkan.</span>
+          <button className="btn ghost" disabled={pending} onClick={() => { const u = undo; setUndo(null); run(() => restoreShiftsAction(u.id)); }}>Urungkan</button>
           <button className="btn ghost" disabled={pending} onClick={() => setUndo(null)} aria-label="Tutup">Tutup</button>
         </p>
       ) : null}
