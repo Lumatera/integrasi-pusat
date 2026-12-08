@@ -8,8 +8,8 @@ import { usePathname } from 'next/navigation';
 //   tanpa menggeser konten. Pilihan disimpan per browser.
 // - Ponsel/tablet (≤ 860px): menu berupa laci (drawer) dari kiri dengan latar gelap; tertutup saat pindah halaman,
 //   menekan Esc, atau mengetuk latar.
-interface ShellCtx { rail: boolean; toggleRail: () => void; drawer: boolean; setDrawer: (v: boolean) => void }
-const Ctx = createContext<ShellCtx>({ rail: false, toggleRail: () => {}, drawer: false, setDrawer: () => {} });
+interface ShellCtx { rail: boolean; toggleRail: () => void; drawer: boolean; setDrawer: (v: boolean) => void; holdPeek: () => void }
+const Ctx = createContext<ShellCtx>({ rail: false, toggleRail: () => {}, drawer: false, setDrawer: () => {}, holdPeek: () => {} });
 export const useShell = () => useContext(Ctx);
 
 const KEY = 'pi-nav-rail';
@@ -22,6 +22,17 @@ const readRail = () => { try { return localStorage.getItem(KEY) === '1'; } catch
 export function ShellFrame({ brand, children }: { brand: React.ReactNode; children: React.ReactNode }) {
   const rail = useSyncExternalStore(subscribe, readRail, () => false);
   const [drawer, setDrawer] = useState(false);
+  // Setelah menu diciutkan lewat tombol, kursor masih di atas menu sehingga :hover langsung membukanya lagi sebagai overlay.
+  // Tahan overlay sampai kursor keluar dari area menu.
+  const [hold, setHold] = useState(false);
+  const holdPeek = useCallback(() => setHold(true), []);
+  useEffect(() => {
+    if (!hold) return;
+    const nav = document.getElementById('nav-utama');
+    const release = () => setHold(false);
+    nav?.addEventListener('mouseleave', release);
+    return () => nav?.removeEventListener('mouseleave', release);
+  }, [hold]);
   const toggleRail = useCallback(() => {
     try { localStorage.setItem(KEY, readRail() ? '0' : '1'); } catch { /* penyimpanan diblokir: tetap menu penuh */ }
     window.dispatchEvent(new Event(KEY));
@@ -40,8 +51,8 @@ export function ShellFrame({ brand, children }: { brand: React.ReactNode; childr
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
   }, [drawer]);
   return (
-    <Ctx.Provider value={{ rail, toggleRail, drawer, setDrawer }}>
-      <div className="shell" data-nav={rail ? 'rail' : 'full'} data-drawer={drawer ? 'open' : undefined}>
+    <Ctx.Provider value={{ rail, toggleRail, drawer, setDrawer, holdPeek }}>
+      <div className="shell" data-nav={rail ? 'rail' : 'full'} data-drawer={drawer ? 'open' : undefined} data-hold={hold ? '' : undefined}>
         <header className="mhead">
           {brand}
           <button type="button" className="mhead-menu" aria-expanded={drawer} aria-controls="nav-utama" onClick={() => setDrawer(!drawer)}>
@@ -60,9 +71,9 @@ export function ShellFrame({ brand, children }: { brand: React.ReactNode; childr
 
 // Tombol ciutkan/lebarkan menu (desktop)
 export function RailToggle() {
-  const { rail, toggleRail } = useShell();
+  const { rail, toggleRail, holdPeek } = useShell();
   return (
-    <button type="button" className="rail-toggle" onClick={toggleRail} aria-pressed={rail}
+    <button type="button" className="rail-toggle" onClick={(e) => { if (!rail) holdPeek(); toggleRail(); e.currentTarget.blur(); }} aria-pressed={rail}
       aria-label={rail ? 'Lebarkan menu' : 'Ciutkan menu'} title={rail ? 'Lebarkan menu' : 'Ciutkan menu'}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="3.5" y="4" width="17" height="16" rx="2.5" /><path d="M9.5 4v16" />{rail ? <path d="M13.5 10l2 2-2 2" /> : <path d="M15.5 10l-2 2 2 2" />}

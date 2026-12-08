@@ -705,7 +705,10 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-s); paddin
   .shell > .nav { grid-column: 1; grid-row: 1; }
   .shell[data-nav='rail'] { grid-template-columns: 64px minmax(0, 1fr); }
   .shell[data-nav='rail'] .nav { position: fixed; left: 0; top: 0; bottom: 0; height: 100vh; width: 64px; overflow-x: hidden; }
-  .shell[data-nav='rail'] .nav:hover, .shell[data-nav='rail'] .nav:has(:focus-visible) { width: 248px; box-shadow: var(--shadow-pop); border-radius: 0 14px 14px 0; }
+  /* data-hold: baru diciutkan lewat tombol — overlay ditahan sampai kursor keluar dari menu */
+  .shell[data-nav='rail']:not([data-hold]) .nav:hover, .shell[data-nav='rail'] .nav:has(:focus-visible) { width: 248px; box-shadow: var(--shadow-pop); border-radius: 0 14px 14px 0; }
+  .shell[data-nav='rail'][data-hold] .nav:not(:has(:focus-visible)) :is(.brand-text, .nav-label, .nav-caret, .nav-subs, .nav-user-text, .nav-logout, .rail-toggle) { display: none; }
+  .shell[data-nav='rail'][data-hold] .nav:not(:has(:focus-visible)) .nav-top { justify-content: center; }
   .shell[data-nav='rail'] .nav:not(:hover):not(:has(:focus-visible)) :is(.brand-text, .nav-label, .nav-caret, .nav-subs, .nav-user-text, .nav-logout, .rail-toggle) { display: none; }
   .shell[data-nav='rail'] .nav:not(:hover):not(:has(:focus-visible)) .nav-top { justify-content: center; }
 }
