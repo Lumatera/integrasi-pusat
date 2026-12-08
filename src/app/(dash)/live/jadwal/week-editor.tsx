@@ -12,12 +12,24 @@ export interface WeekProps {
   assign: Record<string, string>; leaves: Record<string, string>; published: boolean; publishedInfo: string | null;
   templates: { id: number; name: string; n: number }[]; canEdit: boolean; today: string;
 }
-type Pop = { kind: 'add' | 'chip' | 'empty'; date: string; host?: string; slot?: number; x: number; y: number } | null;
+type Pop = { kind: 'add' | 'chip' | 'empty'; date: string; host?: string; slot?: number; pos: React.CSSProperties } | null;
 
 const HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const plat = (p: string) => (p === 'shopee' ? 'SP' : 'TT');
 const addDays = (d: string, k: number) => new Date(Date.parse(`${d}T00:00:00Z`) + k * 86400e3).toISOString().slice(0, 10);
 const mins = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+
+// Posisi popover (fixed) yang selalu muat di layar: buka ke bawah tombol bila ruangnya cukup, kalau tidak buka ke atas.
+// Tinggi maksimal mengikuti ruang yang tersisa, jadi seluruh pilihan bisa di-scroll di dalam popover.
+const POP_W = 290, POP_GAP = 4, POP_MARGIN = 8, POP_IDEAL_H = 360;
+function popPosition(r: DOMRect): React.CSSProperties {
+  const vh = window.innerHeight, vw = window.innerWidth;
+  const left = Math.max(POP_MARGIN, Math.min(r.left, vw - POP_W - POP_MARGIN));
+  const below = vh - r.bottom - POP_GAP - POP_MARGIN;
+  const above = r.top - POP_GAP - POP_MARGIN;
+  if (below >= POP_IDEAL_H || below >= above) return { left, top: r.bottom + POP_GAP, maxHeight: Math.max(below, 120) };
+  return { left, bottom: vh - r.top + POP_GAP, maxHeight: above };
+}
 
 export function WeekEditor(p: WeekProps) {
   const router = useRouter();
@@ -33,8 +45,13 @@ export function WeekEditor(p: WeekProps) {
     const close = (e: MouseEvent | KeyboardEvent) => {
       if (e instanceof KeyboardEvent ? e.key === 'Escape' : popRef.current && !popRef.current.contains(e.target as Node)) setPop(null);
     };
+    const onScroll = (e: Event) => { if (!(popRef.current && popRef.current.contains(e.target as Node))) setPop(null); };
     window.addEventListener('mousedown', close); window.addEventListener('keydown', close);
-    return () => { window.removeEventListener('mousedown', close); window.removeEventListener('keydown', close); };
+    window.addEventListener('scroll', onScroll, true); window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('mousedown', close); window.removeEventListener('keydown', close);
+      window.removeEventListener('scroll', onScroll, true); window.removeEventListener('resize', onScroll);
+    };
   }, []);
 
   const slotBy = useMemo(() => new Map(p.slots.map((s) => [s.slot_no, s])), [p.slots]);
@@ -96,11 +113,11 @@ export function WeekEditor(p: WeekProps) {
     run(async () => { const a = await setSlot(date, src.slot, host); return a.error ? a : setSlot(src.date, src.slot, ''); },
       () => setAssign((a) => { const n = { ...a }; delete n[`${src.date}|${src.slot}`]; n[`${date}|${src.slot}`] = host; return n; }));
   };
-  const openPop = (e: React.MouseEvent, v: Omit<NonNullable<Pop>, 'x' | 'y'>) => {
+  const openPop = (e: React.MouseEvent, v: Omit<NonNullable<Pop>, 'pos'>) => {
     if (!p.canEdit) return;
     e.stopPropagation();
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    setPop({ ...v, x: Math.min(r.left, window.innerWidth - 300), y: r.bottom + 4 });
+    setPop({ ...v, pos: popPosition(r) });
   };
 
   const weekShifts = p.days.reduce((n, d) => n + sortedSlots.filter((s) => assign[`${d}|${s.slot_no}`]).length, 0);
@@ -204,7 +221,7 @@ export function WeekEditor(p: WeekProps) {
       <p className="small muted">Klik + untuk memilih jam, klik kartu untuk ganti jam / pindah host / hapus, atau geser kartu ke kotak host lain. Kartu bergaris merah = bermasalah (libur, bentrok, 8 jam nonstop, lebih dari 2 shift sehari).</p>
 
       {pop ? (
-        <div ref={popRef} className="wk-pop" style={{ left: pop.x, top: pop.y }} onMouseDown={(e) => e.stopPropagation()}>
+        <div ref={popRef} className="wk-pop" style={pop.pos} onMouseDown={(e) => e.stopPropagation()}>
           {pop.kind === 'add' && pop.host ? (
             <>
               <b className="small">Tambah shift {pop.host} · {HARI[p.days.indexOf(pop.date)]} {Number(pop.date.slice(8))}</b>
