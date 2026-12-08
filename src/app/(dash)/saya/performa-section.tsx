@@ -8,7 +8,7 @@ import { commission, earnsCommission, hostTargets, organic } from '@/lib/live-co
 import { loadLiveMonth } from '../live/_lib/data';
 import { bulanLabel, shiftMonth } from './_lib';
 
-// Performa host di Beranda portal: omzet (bukan dasar organik), target, gap ke target, perkiraan komisi, dan sesi live.
+// Performa host di Beranda portal: omzet (bukan dasar organik), target, gap ke target, perkiraan komisi (Full-Time/Freelance saja), dan sesi live.
 // Komisi tetap memakai rumus Komisi Host (brief v5); host hanya melihat barisnya sendiri.
 export async function PerformaSection({ host, month, href }: { host: string; month: string; href: (m: string) => string }) {
   const [y, mo] = month.split('-').map(Number);
@@ -29,7 +29,11 @@ export async function PerformaSection({ host, month, href }: { host: string; mon
   const gmvSessions = sessions.reduce((s, x) => s + Number(x.gmv ?? 0), 0);
   const omzet = me?.totalOmzet ?? gmvSessions;
   const tt = me?.ttOmzet ?? 0; const sp = me?.spOmzet ?? 0;
-  const t = tg.perHost[host];
+  const paid = earnsCommission(myType);
+  // Part-Time tidak ikut komisi: kartu komisi disembunyikan; target hanya ditampilkan bila leader mengisinya manual
+  // (target otomatis adalah pembagian target divisi untuk perhitungan komisi).
+  const tAll = tg.perHost[host];
+  const t = paid || tAll?.srcTT === 'manual' || tAll?.srcSP === 'manual' ? tAll : undefined;
   const target = t?.total ?? null;
   const gap = target == null ? null : target - omzet;
   // Sisa hari termasuk hari ini, hanya untuk bulan berjalan
@@ -57,11 +61,15 @@ export async function PerformaSection({ host, month, href }: { host: string; mon
           <Kpi lead label="Omzet live" cur={omzet} prev={prevRow?.totalOmzet} f="rp" note={`${sessions.length} sesi · ${Math.round(hours)} jam live`} />
           <Kpi label="Omzet TikTok" cur={tt} f="rp" note={t?.tiktok != null ? `target ${rp(t.tiktok, true)}` : undefined} />
           <Kpi label="Omzet Shopee" cur={sp} f="rp" note={t?.shopee != null ? `target ${rp(t.shopee, true)}` : undefined} />
-          <Kpi label="Target" cur={target} f="rp" />
-          <Kpi label="Gap ke target" cur={gap == null ? null : Math.max(0, gap)} f="rp" note={gapNote} />
-          <Kpi label="Capaian" cur={target ? omzet / target : null} f="pct" note={me?.pengali != null ? `pengali komisi ${me.pengali}` : undefined} />
-          <Kpi label="Perkiraan komisi" cur={me?.total ?? null} f="rp" note={!earnsCommission(myType) ? 'Part-Time tidak mendapat komisi' : me?.total == null ? 'menunggu data target/biaya iklan/kehadiran' : 'angka final ditetapkan leader'} />
-          <Kpi label="Bonus kehadiran" cur={me?.bonus ?? null} f="rp" note={me?.hadir != null ? `hadir ${me.hadir} / ${d.params.shift_wajib}` : 'kehadiran belum diisi'} />
+          {target != null || paid ? <>
+            <Kpi label="Target" cur={target} f="rp" />
+            <Kpi label="Gap ke target" cur={gap == null ? null : Math.max(0, gap)} f="rp" note={gapNote} />
+            <Kpi label="Capaian" cur={target ? omzet / target : null} f="pct" note={paid && me?.pengali != null ? `pengali komisi ${me.pengali}` : undefined} />
+          </> : null}
+          {paid ? <>
+            <Kpi label="Perkiraan komisi" cur={me?.total ?? null} f="rp" note={me?.total == null ? 'menunggu data target/biaya iklan/kehadiran' : 'angka final ditetapkan leader'} />
+            <Kpi label="Bonus kehadiran" cur={me?.bonus ?? null} f="rp" note={me?.hadir != null ? `hadir ${me.hadir} / ${d.params.shift_wajib}` : 'kehadiran belum diisi'} />
+          </> : null}
         </div>
       </section>
       <details className="panel">
