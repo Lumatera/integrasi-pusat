@@ -15,7 +15,7 @@ export async function WeekSection({ sp, canEdit, hrefWith }: { sp: Record<string
   const sb = db();
   const [{ data: slots }, { data: sched }, { data: leaves }, { data: hosts }, { data: targets }, { data: monthRows }, { data: pub }, { data: tpls }] = await Promise.all([
     sb.from('live_schedule_slots').select('slot_no, platform, start_time, end_time'),
-    sb.from('live_schedule').select('date, slot_no, host_code').gte('date', addDays(ws, -1)).lte('date', addDays(ws, 7)),
+    sb.from('live_schedule').select('date, slot_no, host_code, note').gte('date', addDays(ws, -1)).lte('date', addDays(ws, 7)),
     sb.from('live_leaves').select('date, host_code, kind').gte('date', ws).lte('date', addDays(ws, 6)),
     sb.from('live_hosts').select('code, name, zoom_name, active, work_type').eq('active', true).is('removed_at', null).order('code'),
     sb.from('live_schedule_targets').select('host_code, target_sessions').eq('month', `${month}-01`),
@@ -38,7 +38,8 @@ export async function WeekSection({ sp, canEdit, hrefWith }: { sp: Record<string
     code: h.code, label: h.code === 'PART_TIME' ? 'PART TIME' : h.code, target: tgt.get(h.code) ?? null, monthCount: monthCount.get(h.code) ?? 0, color: COLORS[i % COLORS.length],
   }));
   const assign: Record<string, string> = {};
-  for (const r of sched ?? []) assign[`${r.date}|${r.slot_no}`] = r.host_code;
+  const notes: Record<string, string> = {};
+  for (const r of sched ?? []) { assign[`${r.date}|${r.slot_no}`] = r.host_code; if (r.note) notes[`${r.date}|${r.slot_no}`] = r.note; }
   const lv: Record<string, string> = {};
   for (const l of leaves ?? []) lv[`${l.date}|${l.host_code}`] = l.kind;
   return (
@@ -47,7 +48,7 @@ export async function WeekSection({ sp, canEdit, hrefWith }: { sp: Record<string
         weekStart={ws} days={days} today={today} canEdit={canEdit}
         prevHref={hrefWith({ minggu: addDays(ws, -7) })} nextHref={hrefWith({ minggu: addDays(ws, 7) })} todayHref={hrefWith({ minggu: today })}
         slots={(slots ?? []).map((s) => ({ slot_no: s.slot_no, platform: s.platform, start: String(s.start_time).slice(0, 5), end: String(s.end_time).slice(0, 5) }))}
-        hosts={whosts} assign={assign} leaves={lv}
+        hosts={whosts} assign={assign} notes={notes} leaves={lv}
         published={!!pub} publishedInfo={pub ? `Diterbitkan ${dateTime(pub.published_at)} oleh ${pub.published_by ?? '–'}` : null}
         templates={(tpls ?? []).map((t) => ({ id: t.id, name: t.name, n: Array.isArray(t.pattern) ? t.pattern.length : 0 }))}
       />

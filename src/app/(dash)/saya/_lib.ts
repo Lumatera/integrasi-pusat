@@ -4,7 +4,7 @@ import type { Me } from '@/lib/access';
 import type { Assign, Leave, SHost, Slot } from '@/lib/live-schedule';
 import { publishedWeeks, weekStartOf } from '@/lib/live-week';
 
-export interface MyShift { date: string; slot: number; platform: string; start: string; end: string; startAt: Date; endAt: Date }
+export interface MyShift { date: string; slot: number; platform: string; start: string; end: string; startAt: Date; endAt: Date; note: string | null }
 export interface MyMonth { month: string; shifts: MyShift[]; leaves: Leave[]; target: number | null; info: SHost | null }
 
 const MONTH = /^\d{4}-\d{2}$/;
@@ -27,7 +27,7 @@ export async function loadMyMonth(host: string, month: string): Promise<MyMonth>
   const shifts = d.schedule.filter((a) => a.host === host && a.date.startsWith(month) && pub.has(weekStartOf(a.date))).map((a) => {
     const s = slots.get(a.slot)!;
     const cross = s.end_time <= s.start_time;
-    return { date: a.date, slot: a.slot, platform: s.platform, start: s.start_time.slice(0, 5), end: s.end_time.slice(0, 5), startAt: wibDate(a.date, s.start_time), endAt: wibDate(a.date, s.end_time, cross ? 1 : 0) };
+    return { date: a.date, slot: a.slot, platform: s.platform, start: s.start_time.slice(0, 5), end: s.end_time.slice(0, 5), startAt: wibDate(a.date, s.start_time), endAt: wibDate(a.date, s.end_time, cross ? 1 : 0), note: a.note ?? null };
   }).sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
   const info = d.hosts.find((h) => h.code === host) ?? null;
   return { month, shifts, leaves: d.leaves.filter((l) => l.host_code === host && l.date.startsWith(month)), target: info?.target ?? null, info };

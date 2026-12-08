@@ -3,7 +3,7 @@
 
 export interface Slot { slot_no: number; platform: 'tiktok' | 'shopee'; start_time: string; end_time: string; zoom_position: string | null }
 export interface SHost { code: string; name: string | null; zoom_name: string | null; employment: string | null; active: boolean; target: number | null }
-export interface Assign { date: string; slot: number; host: string }
+export interface Assign { date: string; slot: number; host: string; note?: string }
 export interface Leave { date: string; host_code: string; kind: string; note: string | null }
 export interface Problem { date: string; slot: number; host: string | null; kind: 'libur' | 'bentrok' | 'nonstop' | 'kosong'; text: string }
 

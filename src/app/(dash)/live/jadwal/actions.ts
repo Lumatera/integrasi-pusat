@@ -13,7 +13,10 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 async function log(action: string, details: Record<string, unknown>) { await db().from('ops_action_log').insert({ action, source: 'manual', details }); }
 
 // Ubah satu kotak jadwal (dipanggil langsung dari grid)
-export async function setSlot(date: string, slot: number, host: string): Promise<JState> {
+const cleanNote = (n: string | null | undefined) => { const t = (n ?? '').replace(/\s+/g, ' ').trim().slice(0, 200); return t || null; };
+
+// Ubah satu kotak jadwal. note: undefined = biarkan catatan yang ada, null/'' = hapus catatan, teks = simpan catatan.
+export async function setSlot(date: string, slot: number, host: string, note?: string | null): Promise<JState> {
   const g = await editGuard('live'); if ('error' in g) return { error: g.error };
   if (!DATE.test(date) || !Number.isInteger(slot) || slot < 1 || slot > 12) return { error: 'Kotak jadwal tidak valid.' };
   if (host && !CODE.test(host)) return { error: 'Host tidak valid.' };
@@ -22,17 +25,19 @@ export async function setSlot(date: string, slot: number, host: string): Promise
     db().from('live_schedule_slots').select('platform, start_time, end_time').eq('slot_no', slot).maybeSingle(),
   ]);
   const { error } = host
-    ? await db().from('live_schedule').upsert({ date, slot_no: slot, host_code: host, updated_by: g.me.username, updated_at: new Date().toISOString() })
+    ? await db().from('live_schedule').upsert({ date, slot_no: slot, host_code: host, ...(note !== undefined ? { note: cleanNote(note) } : {}), updated_by: g.me.username, updated_at: new Date().toISOString() })
     : await db().from('live_schedule').delete().eq('date', date).eq('slot_no', slot);
   if (error) return { error: 'Gagal menyimpan jadwal.' };
-  await log('live_schedule_set', { date, slot, host: host || null, by: g.me.username });
+  await log('live_schedule_set', { date, slot, host: host || null, ...(note !== undefined ? { note: cleanNote(note) } : {}), by: g.me.username });
   // Beri tahu host lama dan host baru bila penugasan berubah
   const oldHost = prev?.host_code ?? null;
   // Notifikasi hanya untuk minggu yang sudah terbit dan shift yang belum lewat
   const startsAt = sl?.start_time ? Date.parse(`${date}T${String(sl.start_time).slice(0, 5)}:00+07:00`) : 0;
   if (oldHost !== (host || null) && startsAt > Date.now() && (await isWeekPublished(date))) {
     const sesi = `${tglPendek(date)} ${String(sl?.start_time ?? '').slice(0, 5)}–${String(sl?.end_time ?? '').slice(0, 5)} ${sl?.platform === 'shopee' ? 'Shopee' : 'TikTok'}`;
-    if (host) await notifyHost(host, { kind: 'jadwal', title: `Shift baru: ${sesi}`, body: oldHost ? `Menggantikan ${oldHost}.` : null, link: '/saya/jadwal' });
+    const nb = note !== undefined ? cleanNote(note) : null;
+    const body = [oldHost ? `Menggantikan ${oldHost}.` : '', nb ? `Catatan: ${nb}` : ''].filter(Boolean).join(' ') || null;
+    if (host) await notifyHost(host, { kind: 'jadwal', title: `Shift baru: ${sesi}`, body, link: '/saya/jadwal' });
     if (oldHost) await notifyHost(oldHost, { kind: 'jadwal', title: `Shift dilepas: ${sesi}`, body: host ? `Digantikan ${host}.` : 'Slot dikosongkan leader.', link: '/saya/jadwal' });
   }
   revalidatePath('/live/kalender');
@@ -108,11 +113,12 @@ const fmtRange = (ws: string) => `${tglPendek(ws)}–${tglPendek(plusDays(ws, 6)
 export async function changeSlotAction(date: string, fromSlot: number, toSlot: number): Promise<JState> {
   const g = await editGuard('live'); if ('error' in g) return { error: g.error };
   if (!DATE.test(date) || fromSlot === toSlot) return { error: 'Data tidak valid.' };
-  const { data: cur } = await db().from('live_schedule').select('slot_no, host_code').eq('date', date).in('slot_no', [fromSlot, toSlot]);
-  const host = cur?.find((r) => r.slot_no === fromSlot)?.host_code;
+  const { data: cur } = await db().from('live_schedule').select('slot_no, host_code, note').eq('date', date).in('slot_no', [fromSlot, toSlot]);
+  const src = cur?.find((r) => r.slot_no === fromSlot);
+  const host = src?.host_code;
   if (!host) return { error: 'Shift asal tidak ditemukan.' };
   if (cur?.some((r) => r.slot_no === toSlot)) return { error: 'Slot tujuan sudah terisi.' };
-  const a = await setSlot(date, toSlot, host); if (a.error) return a;
+  const a = await setSlot(date, toSlot, host, src?.note ?? null); if (a.error) return a;
   return setSlot(date, fromSlot, '');
 }
 
@@ -299,4 +305,18 @@ export async function setLeaveAction(date: string, host: string, kind: string | 
     : { kind: 'libur', title: `${prev?.kind ?? 'Libur'} dibatalkan: ${tglPendek(date)}`, body: 'Kamu dijadwalkan masuk seperti biasa.', link: '/saya/jadwal' });
   revalidatePath('/live/kalender');
   return { ok: kind ? `${kind} ${host} ${tglPendek(date)} dicatat.` : `${prev?.kind ?? 'Libur'} ${host} ${tglPendek(date)} dihapus.` };
+}
+
+// Ubah catatan satu shift tanpa mengubah host-nya.
+export async function setShiftNoteAction(date: string, slot: number, note: string): Promise<JState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  if (!DATE.test(date) || !Number.isInteger(slot) || slot < 1 || slot > 12) return { error: 'Data tidak valid.' };
+  const n = cleanNote(note);
+  const { data, error } = await db().from('live_schedule').update({ note: n, updated_by: g.me.username, updated_at: new Date().toISOString() })
+    .eq('date', date).eq('slot_no', slot).not('host_code', 'is', null).select('host_code');
+  if (error) return { error: 'Gagal menyimpan catatan.' };
+  if (!data?.length) return { error: 'Shift tidak ditemukan.' };
+  await log('live_schedule_note', { date, slot, note: n, by: g.me.username });
+  revalidatePath('/live/kalender');
+  return { ok: n ? 'Catatan disimpan.' : 'Catatan dihapus.' };
 }

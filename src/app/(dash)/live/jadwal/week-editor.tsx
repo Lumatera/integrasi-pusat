@@ -3,13 +3,13 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { applyPatternAction, changeSlotAction, clearWeekAction, deleteTemplateAction, publishWeekAction, restoreShiftsAction, saveTemplateAction, setLeaveAction, setSlot } from './actions';
+import { applyPatternAction, changeSlotAction, clearWeekAction, deleteTemplateAction, publishWeekAction, restoreShiftsAction, saveTemplateAction, setLeaveAction, setShiftNoteAction, setSlot } from './actions';
 
 export interface WSlot { slot_no: number; platform: string; start: string; end: string }
 export interface WHost { group: string; code: string; label: string; target: number | null; monthCount: number; color: string }
 export interface WeekProps {
   weekStart: string; days: string[]; prevHref: string; nextHref: string; todayHref: string; slots: WSlot[]; hosts: WHost[];
-  assign: Record<string, string>; leaves: Record<string, string>; published: boolean; publishedInfo: string | null;
+  assign: Record<string, string>; notes: Record<string, string>; leaves: Record<string, string>; published: boolean; publishedInfo: string | null;
   templates: { id: number; name: string; n: number }[]; canEdit: boolean; today: string;
 }
 type Pop = { kind: 'add' | 'chip' | 'empty' | 'leave'; date: string; host?: string; slot?: number; pos: React.CSSProperties } | null;
@@ -32,6 +32,16 @@ function popPosition(r: DOMRect): React.CSSProperties {
   return { left, bottom: vh - r.top + POP_GAP, maxHeight: above };
 }
 
+// Kolom catatan shift (mis. "Backup SASAA"); tidak dikendalikan React supaya mengetik tidak memicu render ulang grid.
+function NoteField({ inputRef, defaultValue = '' }: { inputRef: React.RefObject<HTMLInputElement | null>; defaultValue?: string }) {
+  return (
+    <label className="wk-note-field">
+      <span className="small muted">Catatan (opsional)</span>
+      <input ref={inputRef} defaultValue={defaultValue} maxLength={200} placeholder="mis. Backup SASAA" />
+    </label>
+  );
+}
+
 export function WeekEditor(p: WeekProps) {
   const router = useRouter();
   const [assign, setAssign] = useState(p.assign);
@@ -42,6 +52,7 @@ export function WeekEditor(p: WeekProps) {
   const [undo, setUndo] = useState<{ week: string; id: number; n: number } | null>(null);
   const [drag, setDrag] = useState<{ date: string; slot: number } | null>(null);
   const popRef = useRef<HTMLDivElement>(null);
+  const noteRef = useRef<HTMLInputElement>(null);
   useEffect(() => setAssign(p.assign), [p.assign]);
   useEffect(() => {
     const close = (e: MouseEvent | KeyboardEvent) => {
@@ -98,10 +109,12 @@ export function WeekEditor(p: WeekProps) {
     if (kind && n && !confirm(`${host} masih punya ${n} shift tanggal ${Number(date.slice(8))}. Shift tetap ada dan ditandai bermasalah sampai dipindah atau dihapus. Lanjut catat ${kind.toLowerCase()}?`)) return;
     run(() => setLeaveAction(date, host, kind));
   };
-  const assignTo = (date: string, slot: number, host: string) => {
+  // note: undefined = catatan lama dipertahankan; teks dari kolom catatan popover bila diisi.
+  const assignTo = (date: string, slot: number, host: string, note?: string) => {
     const pr = host ? problems(host, date, slot) : [];
     if (pr.length && !confirm(`${host} pada slot ini: ${pr.join(', ')}. Tetap simpan?`)) return;
-    run(() => setSlot(date, slot, host), () => setAssign((a) => { const n = { ...a }; if (host) n[`${date}|${slot}`] = host; else delete n[`${date}|${slot}`]; return n; }));
+    const n = note?.trim() ? note : undefined;
+    run(() => setSlot(date, slot, host, n), () => setAssign((a) => { const n = { ...a }; if (host) n[`${date}|${slot}`] = host; else delete n[`${date}|${slot}`]; return n; }));
   };
   const changeTime = (date: string, from: number, to: number, host: string) => {
     const pr = problems(host, date, to, from);
@@ -117,7 +130,8 @@ export function WeekEditor(p: WeekProps) {
     if (assign[`${date}|${src.slot}`]) { setMsg({ error: 'Slot yang sama di tanggal tujuan sudah terisi.' }); return; }
     const pr = problems(host, date, src.slot);
     if (pr.length && !confirm(`${host}: ${pr.join(', ')}. Tetap pindahkan?`)) return;
-    run(async () => { const a = await setSlot(date, src.slot, host); return a.error ? a : setSlot(src.date, src.slot, ''); },
+    const srcNote = p.notes[`${src.date}|${src.slot}`] ?? null;
+    run(async () => { const a = await setSlot(date, src.slot, host, srcNote); return a.error ? a : setSlot(src.date, src.slot, ''); },
       () => setAssign((a) => { const n = { ...a }; delete n[`${src.date}|${src.slot}`]; n[`${date}|${src.slot}`] = host; return n; }));
   };
   const openPop = (e: React.MouseEvent, v: Omit<NonNullable<Pop>, 'pos'>) => {
@@ -226,9 +240,10 @@ export function WeekEditor(p: WeekProps) {
                       const pr = problems(h.code, d, s.slot_no);
                       return (
                         <button key={s.slot_no} type="button" draggable={p.canEdit} onDragStart={() => setDrag({ date: d, slot: s.slot_no })} onDragEnd={() => setDrag(null)}
-                          className={`wk-chip ${s.platform}${pr.length ? ' bad' : ''}`} title={pr.length ? pr.join(', ') : undefined}
+                          className={`wk-chip ${s.platform}${pr.length ? ' bad' : ''}`} title={[pr.join(', '), p.notes[`${d}|${s.slot_no}`]].filter(Boolean).join(' · ') || undefined}
                           onClick={(e) => openPop(e, { kind: 'chip', date: d, host: h.code, slot: s.slot_no })}>
                           {s.start.slice(0, 5)}–{s.end.slice(0, 5)} <i>{plat(s.platform)}</i>
+                          {p.notes[`${d}|${s.slot_no}`] ? <span className="wk-note">{p.notes[`${d}|${s.slot_no}`]}</span> : null}
                         </button>
                       );
                     })}
@@ -251,10 +266,11 @@ export function WeekEditor(p: WeekProps) {
           {pop.kind === 'add' && pop.host ? (
             <>
               <b className="small">Tambah shift {pop.host} · {HARI[p.days.indexOf(pop.date)]} {Number(pop.date.slice(8))}</b>
+              {emptySlots(pop.date).length ? <NoteField key={`add|${pop.date}|${pop.host}`} inputRef={noteRef} /> : null}
               {emptySlots(pop.date).length === 0 ? <span className="small muted">Semua slot hari ini sudah terisi.</span> : emptySlots(pop.date).map((s) => {
                 const pr = problems(pop.host!, pop.date, s.slot_no);
                 return (
-                  <button key={s.slot_no} type="button" className={`wk-opt${pr.length ? ' bad' : ''}`} onClick={() => assignTo(pop.date, s.slot_no, pop.host!)}>
+                  <button key={s.slot_no} type="button" className={`wk-opt${pr.length ? ' bad' : ''}`} onClick={() => assignTo(pop.date, s.slot_no, pop.host!, noteRef.current?.value)}>
                     <span>{s.start.slice(0, 5)}–{s.end.slice(0, 5)} {s.platform === 'shopee' ? 'Shopee' : 'TikTok'}</span>
                     {pr.length ? <span className="small neg">{pr.join(', ')}</span> : null}
                   </button>
@@ -282,10 +298,11 @@ export function WeekEditor(p: WeekProps) {
           ) : pop.kind === 'empty' && pop.slot ? (
             <>
               <b className="small">Isi {slotBy.get(pop.slot)!.start.slice(0, 5)}–{slotBy.get(pop.slot)!.end.slice(0, 5)} {slotBy.get(pop.slot)!.platform === 'shopee' ? 'Shopee' : 'TikTok'} · {HARI[p.days.indexOf(pop.date)]} {Number(pop.date.slice(8))}</b>
+              <NoteField key={`empty|${pop.date}|${pop.slot}`} inputRef={noteRef} />
               {p.hosts.map((h) => {
                 const pr = problems(h.code, pop.date, pop.slot!);
                 return (
-                  <button key={h.code} type="button" className={`wk-opt${pr.length ? ' bad' : ''}`} onClick={() => assignTo(pop.date, pop.slot!, h.code)}>
+                  <button key={h.code} type="button" className={`wk-opt${pr.length ? ' bad' : ''}`} onClick={() => assignTo(pop.date, pop.slot!, h.code, noteRef.current?.value)}>
                     <span><span className="wk-dot" style={{ background: h.color }} />{h.label}</span>
                     {pr.length ? <span className="small neg">{pr.join(', ')}</span> : null}
                   </button>
@@ -296,6 +313,10 @@ export function WeekEditor(p: WeekProps) {
             <>
               <b className="small">{pop.host} · {slotBy.get(pop.slot)!.start.slice(0, 5)}–{slotBy.get(pop.slot)!.end.slice(0, 5)} {slotBy.get(pop.slot)!.platform === 'shopee' ? 'Shopee' : 'TikTok'}</b>
               {problems(pop.host, pop.date, pop.slot).length ? <span className="small neg">{problems(pop.host, pop.date, pop.slot).join(', ')}</span> : null}
+              <form className="wk-note-form" onSubmit={(e) => { e.preventDefault(); const v = noteRef.current?.value ?? ''; const d0 = pop.date, s0 = pop.slot!; run(() => setShiftNoteAction(d0, s0, v)); }}>
+                <NoteField key={`chip|${pop.date}|${pop.slot}|${p.notes[`${pop.date}|${pop.slot}`] ?? ''}`} inputRef={noteRef} defaultValue={p.notes[`${pop.date}|${pop.slot}`] ?? ''} />
+                <button type="submit" className="btn ghost">Simpan catatan</button>
+              </form>
               <span className="small muted">Ganti jam</span>
               {emptySlots(pop.date).length === 0 ? <span className="small muted">Tidak ada slot kosong hari ini.</span> : emptySlots(pop.date).map((s) => {
                 const pr = problems(pop.host!, pop.date, s.slot_no, pop.slot);
