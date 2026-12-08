@@ -6,7 +6,7 @@ returns jsonb language sql stable security definer set search_path = public as $
     select * from video_metrics_daily where platform = p_platform and video_id = p_video_id and date between p_from and p_to
   ),
   meta as (
-    select title, creator_username, creator_name, author_type, post_time, date last_date
+    select title, creator_username, creator_name, author_type, post_time, date last_date, normalized_at
     from video_metrics_daily where platform = p_platform and video_id = p_video_id order by date desc limit 1
   ),
   life as (

@@ -12,7 +12,7 @@ import { videoListHref } from '../../_lib';
 
 type Num = number | null;
 interface Detail {
-  meta: { title: string | null; creator_username: string | null; creator_name: string | null; author_type: string | null; post_time: string | null; last_date: string };
+  meta: { title: string | null; creator_username: string | null; creator_name: string | null; author_type: string | null; post_time: string | null; last_date: string; normalized_at: string | null };
   lifetime: { first_date: string; last_date: string; days: number; views: Num; gmv: Num };
   totals: Record<string, Num>;
   daily: Record<string, unknown>[];
@@ -55,7 +55,7 @@ export default async function VideoDetailPage({ params, searchParams }: PageProp
   return (
     <>
       <p className="small"><Link href={back}>← Daftar video</Link></p>
-      <PageHead title={`Video ${creator}`} desc={meta.title ?? undefined} f={f}
+      <PageHead title={`Video ${creator}`} desc={meta.title ?? undefined} f={f} updated={meta.normalized_at}
         source={platform === 'tiktok_shop' ? 'tiktok analytics shop_videos/performance (per hari)' : 'shopee ams get_content_performance'} />
 
       <div className="video-detail">
