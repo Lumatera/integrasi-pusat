@@ -279,3 +279,24 @@ export async function restoreShiftsAction(clearId: number): Promise<JState> {
   const skipped = d.removed.length - put.length;
   return { ok: `${put.length} shift dikembalikan${skipped ? `; ${skipped} dilewati (kotak sudah terisi, shift sudah lewat, atau host tidak aktif)` : ''}.` };
 }
+
+// Atur libur langsung dari editor mingguan: kind = Libur/Cuti/Izin/Sakit untuk mencatat/mengganti, null untuk menghapus (host masuk kerja).
+const LEAVE_KINDS = ['Libur', 'Cuti', 'Izin', 'Sakit'];
+export async function setLeaveAction(date: string, host: string, kind: string | null): Promise<JState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  if (!DATE.test(date) || !CODE.test(host) || host === 'PART_TIME') return { error: 'Data tidak valid.' };
+  if (kind !== null && !LEAVE_KINDS.includes(kind)) return { error: 'Jenis tidak valid.' };
+  const sb = db();
+  const { data: prev } = await sb.from('live_leaves').select('kind').eq('date', date).eq('host_code', host).maybeSingle();
+  if ((prev?.kind ?? null) === kind) return { ok: 'Tidak ada perubahan.' };
+  const { error } = kind
+    ? await sb.from('live_leaves').upsert({ date, host_code: host, kind, updated_by: g.me.username, updated_at: new Date().toISOString() })
+    : await sb.from('live_leaves').delete().eq('date', date).eq('host_code', host);
+  if (error) return { error: 'Gagal menyimpan libur.' };
+  await log(kind ? 'live_leave_add' : 'live_leave_delete', { date, host, kind, prev: prev?.kind ?? null, by: g.me.username, via: 'editor' });
+  await notifyHost(host, kind
+    ? { kind: 'libur', title: `${kind} dicatat: ${tglPendek(date)}`, body: prev ? `Sebelumnya ${prev.kind}.` : null, link: '/saya/jadwal' }
+    : { kind: 'libur', title: `${prev?.kind ?? 'Libur'} dibatalkan: ${tglPendek(date)}`, body: 'Kamu dijadwalkan masuk seperti biasa.', link: '/saya/jadwal' });
+  revalidatePath('/live/kalender');
+  return { ok: kind ? `${kind} ${host} ${tglPendek(date)} dicatat.` : `${prev?.kind ?? 'Libur'} ${host} ${tglPendek(date)} dihapus.` };
+}

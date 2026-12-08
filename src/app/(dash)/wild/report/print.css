@@ -46,3 +46,13 @@
   .doc-hero, .doc-table thead th, .doc-table .doc-total td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .doc-table tr { break-inside: avoid; }
 }
+
+/* Tabel rincian ringkas (retur, complimentary, ringkasan) */
+.doc-compact { font-size: 11.5px; margin-bottom: 4px; }
+.doc-compact thead th { padding: 7px 8px; }
+.doc-compact td { padding: 5px 8px; }
+.doc-compact .doc-sku { font-size: 10px; }
+.doc-nowrap { white-space: nowrap; }
+.doc-block { margin-bottom: 14px; }
+.doc-h3-sub { font-weight: 400; color: #5f6b66; font-size: 11.5px; margin-left: 6px; }
+@media print { .doc-table thead { display: table-header-group; } }

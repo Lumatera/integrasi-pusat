@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { applyPatternAction, changeSlotAction, clearWeekAction, deleteTemplateAction, publishWeekAction, restoreShiftsAction, saveTemplateAction, setSlot } from './actions';
+import { applyPatternAction, changeSlotAction, clearWeekAction, deleteTemplateAction, publishWeekAction, restoreShiftsAction, saveTemplateAction, setLeaveAction, setSlot } from './actions';
 
 export interface WSlot { slot_no: number; platform: string; start: string; end: string }
 export interface WHost { group: string; code: string; label: string; target: number | null; monthCount: number; color: string }
@@ -12,9 +12,10 @@ export interface WeekProps {
   assign: Record<string, string>; leaves: Record<string, string>; published: boolean; publishedInfo: string | null;
   templates: { id: number; name: string; n: number }[]; canEdit: boolean; today: string;
 }
-type Pop = { kind: 'add' | 'chip' | 'empty'; date: string; host?: string; slot?: number; pos: React.CSSProperties } | null;
+type Pop = { kind: 'add' | 'chip' | 'empty' | 'leave'; date: string; host?: string; slot?: number; pos: React.CSSProperties } | null;
 
 const HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const LEAVE_KINDS = ['Libur', 'Cuti', 'Izin', 'Sakit'];
 const plat = (p: string) => (p === 'shopee' ? 'SP' : 'TT');
 const addDays = (d: string, k: number) => new Date(Date.parse(`${d}T00:00:00Z`) + k * 86400e3).toISOString().slice(0, 10);
 const mins = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
@@ -91,6 +92,11 @@ export function WeekEditor(p: WeekProps) {
       if (r.error) setAssign(before);
       router.refresh();
     });
+  };
+  const setLeave = (date: string, host: string, kind: string | null) => {
+    const n = hostShifts(host, date).length;
+    if (kind && n && !confirm(`${host} masih punya ${n} shift tanggal ${Number(date.slice(8))}. Shift tetap ada dan ditandai bermasalah sampai dipindah atau dihapus. Lanjut catat ${kind.toLowerCase()}?`)) return;
+    run(() => setLeaveAction(date, host, kind));
   };
   const assignTo = (date: string, slot: number, host: string) => {
     const pr = host ? problems(host, date, slot) : [];
@@ -213,7 +219,9 @@ export function WeekEditor(p: WeekProps) {
                 return (
                   <div key={`${h.code}-${d}`} className={`wk-cell${off ? ' off' : ''}${drag ? ' droppable' : ''}`}
                     onDragOver={(e) => { if (drag) e.preventDefault(); }} onDrop={() => onDrop(d, h.code)}>
-                    {off ? <span className="wk-off">{off}</span> : null}
+                    {off ? (p.canEdit
+                      ? <button type="button" className="wk-off wk-off-btn" title="Ubah atau hapus" onClick={(e) => openPop(e, { kind: 'leave', date: d, host: h.code })}>{off}</button>
+                      : <span className="wk-off">{off}</span>) : null}
                     {mine.map((s) => {
                       const pr = problems(h.code, d, s.slot_no);
                       return (
@@ -236,7 +244,7 @@ export function WeekEditor(p: WeekProps) {
           })}
         </div>
       </div>
-      <p className="small muted">Klik + untuk memilih jam, klik kartu untuk ganti jam / pindah host / hapus, atau geser kartu ke kotak host lain. Kartu bergaris merah = bermasalah (libur, bentrok, 8 jam nonstop, lebih dari 2 shift sehari).</p>
+      <p className="small muted">Klik + untuk memilih jam atau menandai libur, klik label libur untuk mengganti/menghapusnya, klik kartu untuk ganti jam / pindah host / hapus, atau geser kartu ke kotak host lain. Kartu bergaris merah = bermasalah (libur, bentrok, 8 jam nonstop, lebih dari 2 shift sehari).</p>
 
       {pop ? (
         <div ref={popRef} className="wk-pop" style={pop.pos} onMouseDown={(e) => e.stopPropagation()}>
@@ -252,6 +260,24 @@ export function WeekEditor(p: WeekProps) {
                   </button>
                 );
               })}
+              {pop.host !== 'PART_TIME' ? (
+                <>
+                  <span className="small muted">Tandai tidak masuk</span>
+                  <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+                    {LEAVE_KINDS.map((k) => <button key={k} type="button" className="btn ghost" onClick={() => setLeave(pop.date, pop.host!, k)}>{k}</button>)}
+                  </div>
+                </>
+              ) : null}
+            </>
+          ) : pop.kind === 'leave' && pop.host ? (
+            <>
+              <b className="small">{pop.host} · {p.leaves[`${pop.date}|${pop.host}`] ?? 'Libur'} · {HARI[p.days.indexOf(pop.date)]} {Number(pop.date.slice(8))}</b>
+              <span className="small muted">Ganti jenis</span>
+              <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+                {LEAVE_KINDS.filter((k) => k !== p.leaves[`${pop.date}|${pop.host}`]).map((k) => <button key={k} type="button" className="btn ghost" onClick={() => setLeave(pop.date, pop.host!, k)}>{k}</button>)}
+              </div>
+              <button type="button" className="btn ghost neg" onClick={() => setLeave(pop.date, pop.host!, null)}>Hapus libur (host masuk)</button>
+              <span className="small muted">Host diberi tahu lewat notifikasi.</span>
             </>
           ) : pop.kind === 'empty' && pop.slot ? (
             <>

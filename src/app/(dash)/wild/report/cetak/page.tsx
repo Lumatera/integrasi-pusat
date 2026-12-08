@@ -75,17 +75,24 @@ export default async function ReportCetak({ searchParams }: { searchParams: Prom
     const alloc35 = grossTotal != null && t.invoice != null ? grossTotal - t.invoice : null;
     const adj = p.adjRows ?? [];
     const val = (code: string, qty: number) => (tarif[code] == null ? null : qty * (tarif[code] ?? 0));
-    const adjLine = (r: (typeof adj)[number]) => {
+    const adjLabel = (r: (typeof adj)[number]) => {
       const parts = (r.note ?? '').split(' · ');
-      const label = r.kind === 'retur' ? (parts[1] ?? '') : (parts[0] ?? '');
-      const v = val(r.product, r.qty);
-      return `${d(r.date)} | ${SKU[r.product] ?? r.product} | ${r.qty} pcs | ${label} | Acuan ${v == null ? '–' : rp(v)} | Rekap ${naiTxt} ${v == null ? '–' : rp(Math.round(v * nai))}`;
+      return (r.kind === 'retur' ? parts[1] : parts[0])?.trim() || '–';
     };
+    // Baris dengan tanggal, produk, dan keterangan yang sama digabung (qty dijumlah) supaya rincian ringkas.
     const sumAdj = (k: 'retur' | 'complimentary') => {
-      const rows = adj.filter((r) => r.kind === k);
-      const q = rows.reduce((a, r) => a + r.qty, 0);
-      const v = rows.every((r) => tarif[r.product] != null) ? rows.reduce((a, r) => a + (val(r.product, r.qty) ?? 0), 0) : null;
-      return { q, v, rows };
+      const src = adj.filter((r) => r.kind === k);
+      const byKey = new Map<string, { date: string; product: string; label: string; qty: number }>();
+      for (const r of src) {
+        const label = adjLabel(r);
+        const key = `${r.date}|${r.product}|${label}`;
+        const g = byKey.get(key) ?? { date: r.date, product: r.product, label, qty: 0 };
+        g.qty += r.qty; byKey.set(key, g);
+      }
+      const rows = [...byKey.values()].sort((a, b) => a.date.localeCompare(b.date) || ORDER.indexOf(a.product) - ORDER.indexOf(b.product) || a.label.localeCompare(b.label));
+      const q = src.reduce((a, r) => a + r.qty, 0);
+      const v = src.every((r) => tarif[r.product] != null) ? src.reduce((a, r) => a + (val(r.product, r.qty) ?? 0), 0) : null;
+      return { q, v, rows, n: src.length };
     };
     const ret = sumAdj('retur'); const comp = sumAdj('complimentary');
     const head = (title: string) => (
@@ -134,8 +141,15 @@ export default async function ReportCetak({ searchParams }: { searchParams: Prom
             </tbody>
           </table>
           <h2 className="doc-h2">Total Retur &amp; Complimentary - {p.formula === 'sales_minus_return_plus_comp' ? 'masuk basis periode ini (metode Juni-Juli)' : 'terpisah dari tagihan sales'}</h2>
-          <p className="doc-p">Retur: {int(ret.q)} pcs | Nilai acuan 100% {ret.v == null ? '–' : rp(ret.v)} | Total nilai acuan {naiTxt} {ret.v == null ? '–' : rp(Math.round(ret.v * nai))}{p.formula === 'sales_only' ? ' | bukan kewajiban (barang kembali dari customer)' : ''}</p>
-          <p className="doc-p">Complimentary: {int(comp.q)} pcs | Nilai acuan 100% {comp.v == null ? '–' : rp(comp.v)} | Total nilai acuan {naiTxt} {comp.v == null ? '–' : rp(Math.round(comp.v * nai))}{p.formula === 'sales_only' ? (t.compDue !== undefined ? ' | kewajiban ke NAI, ditagihkan bulan ini' : ' | ditagihkan di report bulanan') : ''}</p>
+          <table className="doc-table doc-compact">
+            <thead><tr><th>Jenis</th><th className="num">Qty</th><th className="num">Acuan 100%</th><th className="num">Acuan {naiTxt}</th><th>Perlakuan</th></tr></thead>
+            <tbody>
+              <tr><td>Retur</td><td className="num">{int(ret.q)}</td><td className="num">{ret.v == null ? '–' : rp(ret.v)}</td><td className="num">{ret.v == null ? '–' : rp(Math.round(ret.v * nai))}</td>
+                <td>{p.formula === 'sales_only' ? 'Dilampirkan, bukan kewajiban (barang kembali dari customer)' : 'Mengurangi basis periode'}</td></tr>
+              <tr><td>Complimentary</td><td className="num">{int(comp.q)}</td><td className="num">{comp.v == null ? '–' : rp(comp.v)}</td><td className="num">{comp.v == null ? '–' : rp(Math.round(comp.v * nai))}</td>
+                <td>{p.formula === 'sales_only' ? (t.compDue !== undefined ? 'Kewajiban ke NAI, ditagihkan bulan ini' : 'Kewajiban ke NAI, ditagihkan di report bulanan') : 'Menambah basis periode'}</td></tr>
+            </tbody>
+          </table>
           {t.compDue !== undefined ? (
             <div className="doc-hero"><div><div className="doc-hero-label">TOTAL KEWAJIBAN BULAN INI</div><div className="doc-hero-value">{t.totalDue == null ? '–' : rp(t.totalDue)}</div></div>
               <div className="doc-hero-side"><b>Rekap sales {t.invoice == null ? '–' : rp(t.invoice)}</b><span>+ complimentary {t.compDue == null ? '–' : rp(t.compDue)}</span></div></div>
@@ -162,12 +176,33 @@ export default async function ReportCetak({ searchParams }: { searchParams: Prom
           <p className="doc-p">Retur = Database Return OUT kategori Penjualan berstatus Layak; complimentary = seluruh barang Wild keluar tanpa pembelian (spreadsheet Barang In dan Out).</p>
           <h2 className="doc-h2">Rincian Retur &amp; Complimentary</h2>
           <p className="doc-p">Retur dan complimentary ditampilkan terpisah dari sales.{p.formula === 'sales_only' ? ' Retur tidak mengurangi tagihan sales; complimentary ditagihkan pada report bulanan.' : ''}</p>
-          <h3 className="doc-h3">Retur periode</h3>
-          <p className="doc-p"><b>TOTAL RETUR: {int(ret.q)} pcs | Nilai acuan 100% {ret.v == null ? '–' : rp(ret.v)} | Total nilai acuan {naiTxt} {ret.v == null ? '–' : rp(Math.round(ret.v * nai))}</b></p>
-          {ret.rows.length ? ret.rows.map((r, i) => <p key={`r${i}`} className="doc-line-item">{adjLine(r)}</p>) : <p className="doc-p">Tidak ada catatan retur pada periode ini.</p>}
-          <h3 className="doc-h3">Complimentary periode</h3>
-          <p className="doc-p"><b>TOTAL COMPLIMENTARY: {int(comp.q)} pcs | Nilai acuan 100% {comp.v == null ? '–' : rp(comp.v)} | Total nilai acuan {naiTxt} {comp.v == null ? '–' : rp(Math.round(comp.v * nai))}</b></p>
-          {comp.rows.length ? comp.rows.map((r, i) => <p key={`c${i}`} className="doc-line-item">{adjLine(r)}</p>) : <p className="doc-p">Tidak ada catatan complimentary pada periode ini.</p>}
+          {([['retur', 'Retur periode', ret, 'Status', 'Tidak ada catatan retur pada periode ini.'], ['complimentary', 'Complimentary periode', comp, 'Kategori', 'Tidak ada catatan complimentary pada periode ini.']] as const).map(([k, title, g, labelHead, empty]) => (
+            <div key={k} className="doc-block">
+              <h3 className="doc-h3">{title} <span className="doc-h3-sub">{int(g.q)} pcs{g.n > g.rows.length ? ` · ${g.n} catatan digabung menjadi ${g.rows.length} baris` : ''}</span></h3>
+              {g.rows.length ? (
+                <table className="doc-table doc-compact">
+                  <thead><tr><th>Tanggal</th><th>Produk / SKU</th><th>{labelHead}</th><th className="num">Qty</th><th className="num">Acuan 100%</th><th className="num">Rekap {naiTxt}</th></tr></thead>
+                  <tbody>
+                    {g.rows.map((r) => {
+                      const v = val(r.product, r.qty);
+                      return (
+                        <tr key={`${r.date}|${r.product}|${r.label}`}>
+                          <td className="doc-nowrap">{d(r.date)}</td>
+                          <td>{productName(r.product).replace('ml', ' ml')}<div className="doc-sku">{SKU[r.product] ?? r.product}</div></td>
+                          <td>{r.label}</td>
+                          <td className="num">{int(r.qty)}</td>
+                          <td className="num">{v == null ? '–' : rp(v)}</td>
+                          <td className="num">{v == null ? '–' : rp(Math.round(v * nai))}</td>
+                        </tr>
+                      );
+                    })}
+                    <tr className="doc-total"><td colSpan={3}>TOTAL {k === 'retur' ? 'RETUR' : 'COMPLIMENTARY'}</td><td className="num">{int(g.q)}</td>
+                      <td className="num">{g.v == null ? '–' : rp(g.v)}</td><td className="num">{g.v == null ? '–' : rp(Math.round(g.v * nai))}</td></tr>
+                  </tbody>
+                </table>
+              ) : <p className="doc-p">{empty}</p>}
+            </div>
+          ))}
           {foot(2)}
         </section>
 

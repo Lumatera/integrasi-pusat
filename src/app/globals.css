@@ -454,6 +454,9 @@ button.dcal-d:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .wk-cell.off { background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--muted) 12%, transparent) 6px 12px); }
 .wk-cell.droppable:hover { outline: 2px dashed var(--accent); outline-offset: -3px; }
 .wk-off { font-size: 11px; font-weight: 650; color: var(--warn); }
+.wk-off-btn { font: inherit; font-size: 11px; font-weight: 650; color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); border-radius: 999px; padding: 1px 8px; cursor: pointer; align-self: flex-start; }
+.wk-off-btn:hover { border-color: var(--warn); }
+.wk-off-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .wk-empty-row { background: color-mix(in srgb, var(--accent) 5%, var(--surface)); flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
 .wk-total { justify-content: center; gap: 1px; font-size: 12.5px; }
 .wk-chip { font: inherit; font-size: 11.5px; font-weight: 600; text-align: left; padding: 4px 7px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; color: var(--ink); background: color-mix(in srgb, var(--muted) 14%, var(--surface)); }
