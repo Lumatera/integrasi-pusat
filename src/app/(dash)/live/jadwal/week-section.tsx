@@ -28,13 +28,13 @@ export async function WeekSection({ sp, canEdit, hrefWith }: { sp: Record<string
   const monthCount = new Map<string, number>();
   for (const r of monthRows ?? []) monthCount.set(r.host_code, (monthCount.get(r.host_code) ?? 0) + 1);
   const tgt = new Map((targets ?? []).map((t) => [t.host_code, t.target_sessions as number]));
-  // Urutan baris: Full-Time, Part-Time, tipe belum diatur, lalu PART TIME (slot terbuka)
-  const rank = (h: { code: string; work_type: string | null }) => (h.code === 'PART_TIME' ? 3 : h.work_type === 'full_time' ? 0 : h.work_type === 'part_time' ? 1 : 2);
+  // Urutan baris: Full-Time, Freelance, Part-Time, tipe belum diatur, lalu PART TIME (slot terbuka)
+  const rank = (h: { code: string; work_type: string | null }) => (h.code === 'PART_TIME' ? 4 : h.work_type === 'full_time' ? 0 : h.work_type === 'freelance' ? 1 : h.work_type === 'part_time' ? 2 : 3);
   // Baris: host jadwal reguler (punya akun portal, target sesi, atau shift bulan ini/minggu ini) + PART TIME
   const inWeek = new Set((sched ?? []).map((r) => r.host_code));
   const list = (hosts ?? []).filter((h) => h.code === 'PART_TIME' || withAcct.has(h.code) || tgt.has(h.code) || monthCount.has(h.code) || inWeek.has(h.code)).sort((a, b) => rank(a) - rank(b) || a.code.localeCompare(b.code));
   const whosts: WHost[] = list.map((h, i) => ({
-    group: h.code === 'PART_TIME' ? 'Slot terbuka' : h.work_type === 'full_time' ? 'Full-Time' : h.work_type === 'part_time' ? 'Part-Time' : 'Tipe belum diatur',
+    group: h.code === 'PART_TIME' ? 'Slot terbuka' : h.work_type === 'full_time' ? 'Full-Time' : h.work_type === 'freelance' ? 'Freelance' : h.work_type === 'part_time' ? 'Part-Time' : 'Tipe belum diatur',
     code: h.code, label: h.code === 'PART_TIME' ? 'PART TIME' : h.code, target: tgt.get(h.code) ?? null, monthCount: monthCount.get(h.code) ?? 0, color: COLORS[i % COLORS.length],
   }));
   const assign: Record<string, string> = {};

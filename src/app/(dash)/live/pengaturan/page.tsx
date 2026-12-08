@@ -39,12 +39,14 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
     ]);
     interface HostOv { code: string; name: string | null; active: boolean; work_type: string | null; employment: string | null; removed_at: string | null; removed_by: string | null; sesi: number; jadwal_lalu: number; jadwal_depan: number; absen: number; kehadiran: number; akun: boolean }
     const allHosts = ((ov ?? []) as HostOv[]);
-    const liveHosts = allHosts.filter((h) => !h.removed_at);
+    // PART_TIME adalah slot terbuka buatan sistem, bukan host: tidak ditampilkan di pengaturan.
+    const liveHosts = allHosts.filter((h) => !h.removed_at && h.code !== 'PART_TIME');
     const removed = allHosts.filter((h) => h.removed_at);
     const wtOf = (code: string) => allHosts.find((h) => h.code === code)?.work_type ?? '';
     const groups: [string, HostOv[]][] = [
       ['Full-Time', liveHosts.filter((h) => h.work_type === 'full_time')],
-      ['Part-Time', liveHosts.filter((h) => h.work_type === 'part_time')],
+      ['Freelance', liveHosts.filter((h) => h.work_type === 'freelance')],
+      ['Part-Time · tanpa komisi', liveHosts.filter((h) => h.work_type === 'part_time')],
       ['Belum diatur', liveHosts.filter((h) => !h.work_type)],
     ];
     const acc = new Map((accounts ?? []).map((a) => [a.host_code as string, a]));
@@ -97,7 +99,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
               <input name="name" placeholder="Nama lengkap (opsional)" />
             </ActionForm>
           ) : null}
-          <p className="small muted">Atur tipe kerja (Full-Time / Part-Time) tiap host. <b>Hapus host</b> untuk host yang sudah resign: host hilang dari pengaturan, jadwal, dan pilihan host; akun portalnya dihapus dan shift setelah hari ini dikosongkan. Histori sesi, performa, dan komisinya tetap tersimpan. Hapus permanen hanya tersedia untuk host tanpa histori sama sekali.</p>
+          <p className="small muted">Atur tipe kerja tiap host: <b>Full-Time</b> dan <b>Freelance</b> masuk perhitungan komisi; <b>Part-Time</b> tidak mendapat komisi (omzetnya tetap dihitung ke capaian divisi). <b>Hapus host</b> untuk host yang sudah resign: host hilang dari pengaturan, jadwal, dan pilihan host; akun portalnya dihapus dan shift setelah hari ini dikosongkan. Histori sesi, performa, dan komisinya tetap tersimpan. Hapus permanen hanya tersedia untuk host tanpa histori sama sekali.</p>
           {groups.map(([label, list]) => list.length ? (
             <div key={label} className="stack" style={{ gap: 6 }}>
               <h3>{label} ({list.length})</h3>
@@ -115,10 +117,10 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
                               <ActionForm action={updateHostAction} submit="Simpan" inline>
                                 <input type="hidden" name="code" value={h.code} />
                                 <input name="name" defaultValue={h.name ?? ''} placeholder="Nama lengkap" />
-                                <select name="work_type" defaultValue={h.work_type ?? ''} aria-label="Tipe kerja"><option value="">Tipe kerja…</option><option value="full_time">Full-Time</option><option value="part_time">Part-Time</option></select>
+                                <select name="work_type" defaultValue={h.work_type ?? ''} aria-label="Tipe kerja"><option value="">Tipe kerja…</option><option value="full_time">Full-Time</option><option value="freelance">Freelance</option><option value="part_time">Part-Time</option></select>
                                 <label className="row small" style={{ gap: 4 }}><input type="checkbox" name="active" defaultChecked={h.active} /> Aktif</label>
                               </ActionForm>
-                            ) : <span className="small">{h.name ?? '–'} · {h.work_type === 'full_time' ? 'Full-Time' : h.work_type === 'part_time' ? 'Part-Time' : 'tipe belum diatur'}{h.active ? '' : ' · nonaktif'}</span>}
+                            ) : <span className="small">{h.name ?? '–'} · {h.work_type === 'full_time' ? 'Full-Time' : h.work_type === 'freelance' ? 'Freelance' : h.work_type === 'part_time' ? 'Part-Time' : 'tipe belum diatur'}{h.active ? '' : ' · nonaktif'}</span>}
                           </td>
                           <td className="num">{h.sesi}</td>
                           <td className="num">{h.jadwal_depan}</td>
@@ -261,7 +263,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
                   <tbody>
                     <tr><td><b>Divisi</b></td><td className="num">{tgt('', 'tiktok') != null ? rp(tgt('', 'tiktok')) : '–'}</td><td className="num">{tgt('', 'shopee') != null ? rp(tgt('', 'shopee')) : '–'}</td>
                       <td className="num"><b>{tgView.division != null ? rp(tgView.division) : '–'}</b></td><td className="small">{tgView.division != null ? 'manual' : 'belum diisi'}</td></tr>
-                    {([['full_time', 'Full-Time'], ['part_time', 'Part-Time'], ['', 'Tipe kerja belum diatur']] as const).flatMap(([wt, label]) => {
+                    {([['full_time', 'Full-Time'], ['freelance', 'Freelance'], ['part_time', 'Part-Time'], ['', 'Tipe kerja belum diatur']] as const).flatMap(([wt, label]) => {
                       const list = active.filter((h) => wtOf(h.code) === wt);
                       return list.length ? [
                         <tr key={`g-${label}`}><td colSpan={5} className="small muted" style={{ fontWeight: 650 }}>{label}</td></tr>,
@@ -285,7 +287,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
               <p className="small muted">Target per host yang kosong dibagi otomatis dari target divisi menurut rata-rata porsi omzet organik 3 bulan sebelumnya. Klik <b>Edit target</b> untuk mengubah.</p>
             </div>
           ) : (<>
-          <p className="small muted">Target divisi wajib diisi untuk komisi. Target per host boleh kosong: sisanya dibagi otomatis menurut rata-rata porsi omzet organik 3 bulan sebelumnya. Pakai isian Full-Time / Part-Time untuk mengisi target yang sama ke semua host dengan tipe kerja itu sekaligus.</p>
+          <p className="small muted">Target divisi wajib diisi untuk komisi. Target per host boleh kosong: sisanya dibagi otomatis menurut rata-rata porsi omzet organik 3 bulan sebelumnya. Pakai isian per tipe kerja untuk mengisi target yang sama ke semua host dengan tipe kerja itu sekaligus.</p>
           <ActionForm action={saveTargetsAction} submit="Simpan target">
             <input type="hidden" name="month" value={month} />
             <fieldset disabled={disabled} className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
@@ -294,8 +296,8 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
                 <input name="t::tiktok" defaultValue={fmtNum(tgt('', 'tiktok'))} placeholder="Target TikTok (Rp)" inputMode="numeric" />
                 <input name="t::shopee" defaultValue={fmtNum(tgt('', 'shopee'))} placeholder="Target Shopee (Rp)" inputMode="numeric" />
               </div>
-              <TargetFill counts={{ full_time: active.filter((h) => wtOf(h.code) === 'full_time').length, part_time: active.filter((h) => wtOf(h.code) === 'part_time').length }} />
-              {([['full_time', 'Full-Time'], ['part_time', 'Part-Time'], ['', 'Tipe kerja belum diatur']] as const).map(([wt, label]) => {
+              <TargetFill counts={{ full_time: active.filter((h) => wtOf(h.code) === 'full_time').length, freelance: active.filter((h) => wtOf(h.code) === 'freelance').length, part_time: active.filter((h) => wtOf(h.code) === 'part_time').length }} />
+              {([['full_time', 'Full-Time'], ['freelance', 'Freelance'], ['part_time', 'Part-Time'], ['', 'Tipe kerja belum diatur']] as const).map(([wt, label]) => {
                 const list = active.filter((h) => wtOf(h.code) === wt);
                 return list.length ? (
                   <div key={label} className="stack" style={{ gap: 6 }}>

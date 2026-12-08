@@ -4,7 +4,7 @@ import { Kpi } from '@/components/kpi';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { pct, rp } from '@/lib/format';
-import { commission, hostTargets, organic } from '@/lib/live-commission';
+import { WORK_TYPE_LABEL, commission, earnsCommission, hostTargets, organic, type WorkType } from '@/lib/live-commission';
 import { loadLiveMonth, monthLabel, monthOf } from '../_lib/data';
 import { parseFilters } from '@/lib/filters';
 
@@ -16,14 +16,19 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
   try { d = await loadLiveMonth(month); } catch (e) { return <><PageHead title="Komisi Host" /><ErrorPanel error={e} /></>; }
   const cur = organic(d.history[0]);
   const tg = hostTargets(cur.map((r) => r.host), d.targets, d.history.slice(1));
-  const c = commission(cur, tg, d.attendance, d.params);
+  const wtOf = new Map(d.hosts.map((h) => [h.code, (h as { work_type?: string | null }).work_type ?? null]));
+  const noComm = new Set(cur.map((r) => r.host).filter((h) => !earnsCommission(wtOf.get(h))));
+  const c = commission(cur, tg, d.attendance, d.params, noComm);
   const s = c.summary; const ads = d.history[0].ads;
   const missing: string[] = [];
   if (tg.division == null) missing.push('target divisi TikTok dan Shopee');
   if (ads?.sp_total == null) missing.push('biaya iklan Shopee');
   if (ads?.tt_total == null) missing.push('biaya iklan live TikTok');
   if (!d.attendance.length) missing.push('kehadiran host');
-  const rows = c.rows.map((r) => ({ ...r, hadirTxt: r.hadir == null ? null : `${r.hadir} / ${d.params.shift_wajib}` }));
+  const rows = c.rows.map((r) => {
+    const wt = wtOf.get(r.host) as WorkType | null;
+    return { ...r, tipe: wt ? WORK_TYPE_LABEL[wt] ?? wt : 'Belum diatur', hadirTxt: r.hadir == null ? null : `${r.hadir} / ${d.params.shift_wajib}`, ket: r.eligible ? null : 'Part-Time: tanpa komisi' };
+  });
   return (
     <>
       <PageHead title="Komisi Host" desc={`Perhitungan komisi host live ${monthLabel(month)}, alur brief v5: dasar organik × tarif utama × pengali capaian × faktor divisi, ditambah bonus kehadiran.`} bare />
@@ -48,6 +53,7 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
         </div>
         <DataTable rows={rows} initialSort={{ key: 'total' }} cols={[
           { key: 'host', label: 'Host' },
+          { key: 'tipe', label: 'Tipe' },
           { key: 'ttOmzet', label: 'Omzet TikTok', fmt: 'rp' },
           { key: 'ttBiaya', label: 'Iklan TikTok', fmt: 'rp' },
           { key: 'spOmzet', label: 'Omzet Shopee', fmt: 'rp' },
@@ -61,6 +67,7 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
           { key: 'komisiUtama', label: 'Komisi utama', fmt: 'rp' },
           { key: 'bonus', label: 'Bonus hadir', fmt: 'rp' },
           { key: 'total', label: 'Total', fmt: 'rp' },
+          { key: 'ket', label: 'Keterangan' },
         ]} />
       </section>
     </>

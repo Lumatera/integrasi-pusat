@@ -44,7 +44,7 @@ export async function updateHostAction(_: LState | undefined, f: FormData): Prom
   const code = str(f, 'code');
   if (!CODE.test(code)) return { error: 'Host tidak valid.' };
   const wt = str(f, 'work_type');
-  if (wt && !['full_time', 'part_time'].includes(wt)) return { error: 'Tipe kerja tidak valid.' };
+  if (wt && !['full_time', 'freelance', 'part_time'].includes(wt)) return { error: 'Tipe kerja tidak valid.' };
   const { error } = await db().from('live_hosts').update({
     name: str(f, 'name') || null, active: f.get('active') === 'on', work_type: wt || null,
     updated_at: new Date().toISOString(),

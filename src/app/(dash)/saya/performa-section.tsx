@@ -4,7 +4,7 @@ import { DataTable } from '@/components/data-table';
 import { db } from '@/lib/db';
 import { todayWib } from '@/lib/filters';
 import { rp } from '@/lib/format';
-import { commission, hostTargets, organic } from '@/lib/live-commission';
+import { commission, earnsCommission, hostTargets, organic } from '@/lib/live-commission';
 import { loadLiveMonth } from '../live/_lib/data';
 import { bulanLabel, shiftMonth } from './_lib';
 
@@ -22,7 +22,8 @@ export async function PerformaSection({ host, month, href }: { host: string; mon
   const sessions = ss.data ?? [];
   const cur = organic(d.history[0]);
   const tg = hostTargets(cur.map((r) => r.host).concat(cur.some((r) => r.host === host) ? [] : [host]), d.targets, d.history.slice(1));
-  const c = commission(cur, tg, d.attendance, d.params);
+  const myType = (d.hosts.find((h) => h.code === host) as { work_type?: string | null } | undefined)?.work_type ?? null;
+  const c = commission(cur, tg, d.attendance, d.params, new Set(earnsCommission(myType) ? [] : [host]));
   const me = c.rows.find((r) => r.host === host);
   const prevRow = d.history[1] ? organic(d.history[1]).find((r) => r.host === host) : undefined;
   const gmvSessions = sessions.reduce((s, x) => s + Number(x.gmv ?? 0), 0);
@@ -59,7 +60,7 @@ export async function PerformaSection({ host, month, href }: { host: string; mon
           <Kpi label="Target" cur={target} f="rp" />
           <Kpi label="Gap ke target" cur={gap == null ? null : Math.max(0, gap)} f="rp" note={gapNote} />
           <Kpi label="Capaian" cur={target ? omzet / target : null} f="pct" note={me?.pengali != null ? `pengali komisi ${me.pengali}` : undefined} />
-          <Kpi label="Perkiraan komisi" cur={me?.total ?? null} f="rp" note={me?.total == null ? 'menunggu data target/biaya iklan/kehadiran' : 'angka final ditetapkan leader'} />
+          <Kpi label="Perkiraan komisi" cur={me?.total ?? null} f="rp" note={!earnsCommission(myType) ? 'Part-Time tidak mendapat komisi' : me?.total == null ? 'menunggu data target/biaya iklan/kehadiran' : 'angka final ditetapkan leader'} />
           <Kpi label="Bonus kehadiran" cur={me?.bonus ?? null} f="rp" note={me?.hadir != null ? `hadir ${me.hadir} / ${d.params.shift_wajib}` : 'kehadiran belum diisi'} />
         </div>
       </section>

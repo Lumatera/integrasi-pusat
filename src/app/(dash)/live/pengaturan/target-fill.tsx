@@ -3,10 +3,10 @@
 import { useRef, useState } from 'react';
 import { formatIdNumber } from '@/components/number-inputs';
 
-// Isi target TikTok/Shopee yang sama ke semua host Full-Time atau Part-Time di form Target
-// (belum tersimpan sampai klik "Simpan target"). Kolom host ditandai data-wt="full_time" / "part_time".
-type WT = 'full_time' | 'part_time';
-const LABEL: Record<WT, string> = { full_time: 'Full-Time', part_time: 'Part-Time' };
+// Isi target TikTok/Shopee yang sama ke semua host satu tipe kerja di form Target
+// (belum tersimpan sampai klik "Simpan target"). Kolom host ditandai data-wt="full_time" / "freelance" / "part_time".
+type WT = 'full_time' | 'freelance' | 'part_time';
+const LABEL: Record<WT, string> = { full_time: 'Full-Time', freelance: 'Freelance', part_time: 'Part-Time' };
 
 export function TargetFill({ counts }: { counts: Record<WT, number> }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -27,7 +27,7 @@ export function TargetFill({ counts }: { counts: Record<WT, number> }) {
   };
   return (
     <div ref={ref} className="target-fill">
-      {(['full_time', 'part_time'] as WT[]).map((wt) => (
+      {(['full_time', 'freelance', 'part_time'] as WT[]).map((wt) => (
         <div key={wt} className="row" style={{ gap: 8, flexWrap: 'wrap', width: '100%' }}>
           <b style={{ minWidth: 120 }}>{LABEL[wt]} <span className="small muted">({counts[wt]} host)</span></b>
           {(['tiktok', 'shopee'] as const).map((pl) => (
