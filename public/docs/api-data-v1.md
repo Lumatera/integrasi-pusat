@@ -58,6 +58,11 @@ Semua memakai `connection_id` koneksi `shopee_affiliate`.
 ### video:read (video TikTok Shop, mengikuti rentang tanggal)
 - `GET /data/v1/video/overview`: interval harian, dalam USD seperti dari TikTok. Kurs ada di `fx:read`.
 - `GET /data/v1/video/products`: performa produk per video.
+- `GET /data/v1/video/videos`: daftar video per video dengan metrik, dalam IDR. Sumber `video_metrics_daily` (angka harian, dijumlah dalam rentang).
+  - Wajib: `from`, `to` (YYYY-MM-DD, WIB, maksimal 93 hari).
+  - Opsional: `type` = `brand` (default, akun toko `@scentplus`) | `affiliate` | `all`; `platform` = `tiktok_shop` (default) | `shopee` | `all`; `creator` (username); `granularity` = `total` (default, satu baris per video) | `daily` (satu baris per video per hari); `sort` = `gmv` (default) | `views` | `orders` | `post_time`; `limit` (1–1000, default 100); `offset`.
+  - Respons: `{ data: [...], totals, total, limit, offset, filters }`. Field per video: `platform`, `video_id`, `date` (hanya `daily`), `title`, `creator_username`, `creator_name`, `author_type`, `post_time`, `video_url`, `first_date`/`last_date`/`days` (hanya `total`), `views`, `likes`, `comments`, `shares`, `new_followers`, `product_impressions`, `product_clicks`, `ctr`, `items_sold`, `sku_orders`, `gmv`, `currency`.
+  - Untuk sync harian: `?from=<kemarin>&to=<kemarin>&granularity=daily&limit=1000`, lanjutkan `offset` sampai habis. Angka hari terakhir bisa dikoreksi TikTok 1–3 hari, jadi ambil ulang 3 hari terakhir.
 
 ### live:read (live Shopee dan TikTok)
 - `GET /data/v1/live/sessions`: daftar sesi live TikTok.

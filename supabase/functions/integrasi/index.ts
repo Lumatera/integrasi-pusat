@@ -5886,6 +5886,31 @@ async function tableSummary(table: string, cid: string, sumCol: string, orderCol
   return json({ data: { count: rows.length, sum, sum_active: sumActive, sum_field: sumCol, currency, by_status: byStatus } }, 200, h);
 }
 
+// Daftar video per video (Dashboard Creative). Default: video brand TikTok, total per video dalam rentang tanggal WIB.
+async function videoList(url: URL, h: Record<string, string>): Promise<Response> {
+  const sp = url.searchParams;
+  const r = dateRange(url);
+  if (!r) return json({ error: 'from dan to wajib (YYYY-MM-DD)' }, 400, h);
+  const from = r.from.slice(0, 10), to = r.to.slice(0, 10);
+  if ((Date.parse(to) - Date.parse(from)) / 86400000 > 92) return json({ error: 'rentang maksimal 93 hari' }, 400, h);
+  const pick = (k: string, ok: string[], d: string) => { const v = sp.get(k) ?? d; return ok.includes(v) ? v : null; };
+  const platform = pick('platform', ['tiktok_shop', 'shopee', 'all'], 'tiktok_shop');
+  const type = pick('type', ['brand', 'affiliate', 'all'], 'brand');
+  const granularity = pick('granularity', ['total', 'daily'], 'total');
+  const sort = pick('sort', ['gmv', 'views', 'orders', 'post_time'], 'gmv');
+  if (!platform || !type || !granularity || !sort) return json({ error: 'parameter tidak valid' }, 400, h);
+  const creator = (sp.get('creator') ?? '').trim().replace(/^@/, '') || null;
+  const limit = Math.min(Math.max(Number(sp.get('limit') ?? 100) || 100, 1), 1000);
+  const offset = Math.max(Number(sp.get('offset') ?? 0) || 0, 0);
+  const { data, error } = await db.rpc('api_video_list', {
+    p_from: from, p_to: to, p_platform: platform, p_type: type, p_creator: creator,
+    p_granularity: granularity, p_sort: sort, p_limit: limit, p_offset: offset,
+  });
+  if (error) return json({ error: 'Gagal membaca data' }, 500, h);
+  return json({ data: data?.data ?? [], totals: data?.totals ?? null, total: data?.total ?? 0, limit, offset,
+    filters: { from, to, platform, type, creator, granularity, sort } }, 200, h);
+}
+
 async function liveSessionsList(url: URL, h: Record<string, string>): Promise<Response> {
   const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 50) || 50, 1), 200);
   const offset = Math.max(Number(url.searchParams.get('offset') ?? 0) || 0, 0);
@@ -6232,6 +6257,7 @@ function dataRoute(p: string): DataRoute | null {
     '/data/v1/ads/campaign-daily': { scope: 'ads:read', run: (u, h) => adsCampaignDailyData(u, h) },
     '/data/v1/video/overview': { scope: 'video:read', run: (u, h) => tiktokVideosOverview(u, h) },
     '/data/v1/video/products': { scope: 'video:read', run: (u, h) => videoProductsSummary(u, h) },
+    '/data/v1/video/videos': { scope: 'video:read', run: (u, h) => videoList(u, h) },
     '/data/v1/live/sessions': { scope: 'live:read', run: (u, h) => liveSessionsList(u, h) },
     '/data/v1/live/session': { scope: 'live:read', run: (u, h) => liveSessionDetail(u, h) },
     '/data/v1/live/daily': { scope: 'live:read', run: (u, h) => liveStoreDaily(u, h) },
