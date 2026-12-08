@@ -645,3 +645,8 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-s); paddin
   .video-detail { grid-template-columns: minmax(0, 1fr); }
   .video-player iframe { max-width: 340px; margin: 0 auto; }
 }
+
+/* Pemilih periode Report NAI: kelompok berlabel (minggu, rentang khusus, arsip) */
+.rp-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.rp-label { font-size: 12px; font-weight: 600; color: var(--muted); min-width: 120px; }
+@media (max-width: 640px) { .rp-label { min-width: 0; width: 100%; } }

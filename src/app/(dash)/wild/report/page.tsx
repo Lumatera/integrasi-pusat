@@ -18,6 +18,13 @@ const KIND_LABEL: Record<string, string> = { daily: 'Daily', weekly: 'Weekly', m
 // Periode arsip historis (laporan yang dulu dikirim ke NAI).
 const ARCHIVE = [['2026-06-15', '2026-06-24'], ['2026-06-25', '2026-07-07'], ['2026-07-08', '2026-07-19'], ['2026-07-20', '2026-07-31']];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+// "15–24 Jun" bila satu bulan, "25 Jun–7 Jul" bila lintas bulan.
+const shortRange = (a: string, b: string) => {
+  const [da, ma] = [Number(a.slice(8)), BLN[Number(a.slice(5, 7)) - 1]];
+  const [db, mb] = [Number(b.slice(8)), BLN[Number(b.slice(5, 7)) - 1]];
+  return ma === mb ? `${da}–${db} ${mb}` : `${da} ${ma}–${db} ${mb}`;
+};
 
 function ReportView({ p, meta }: { p: ReportPayload; meta?: { version: number; status: string; created_by: string; created_at: string; note: string | null } }) {
   const monthly = p.kind === 'monthly';
@@ -216,15 +223,36 @@ export default async function WildReport({ searchParams }: PageProps<'/wild/repo
       <>
         {head}
         <section className="panel stack no-print">
-          <form className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }} method="get">
-            <input type="hidden" name="tab" value={tab} />
-            {tab === 'daily' ? <input className="input" type="date" name="dari" defaultValue={from} aria-label="Tanggal" /> : null}
-            {tab === 'weekly' ? <><input className="input" type="date" name="dari" defaultValue={from} aria-label="Dari" /><input className="input" type="date" name="sampai" defaultValue={to} aria-label="Sampai" /></> : null}
-            {tab === 'weekly' ? calendarWeeks(to.slice(0, 7)).map((w) => <Link key={w.from} className={`chip${w.from === from && w.to === to ? ' live' : ''}`} href={`/wild/report?tab=weekly&dari=${w.from}&sampai=${w.to}`}>{w.label}</Link>) : null}
-            {tab === 'monthly' ? <input className="input" type="month" name="bulan" defaultValue={month} aria-label="Bulan" /> : null}
-            <button className="btn ghost" type="submit">Tampilkan</button>
-            {tab === 'weekly' ? ARCHIVE.map(([a, b]) => <Link key={a} className="chip" href={`/wild/report?tab=weekly&dari=${a}&sampai=${b}`}>Arsip {dateOnly(a)}–{dateOnly(b)}</Link>) : null}
+          {tab === 'weekly' ? (
+            <div className="rp-group">
+              <span className="rp-label">Minggu kalender</span>
+              <nav className="seg" aria-label="Minggu kalender">
+                {calendarWeeks(to.slice(0, 7)).map((w) => (
+                  <Link key={w.from} href={`/wild/report?tab=weekly&dari=${w.from}&sampai=${w.to}`} aria-current={w.from === from && w.to === to ? 'true' : undefined}>{w.label}</Link>
+                ))}
+              </nav>
+            </div>
+          ) : null}
+          <form className="rp-group" method="get">
+            <span className="rp-label">{tab === 'daily' ? 'Tanggal' : tab === 'monthly' ? 'Bulan' : 'Rentang khusus'}</span>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <input type="hidden" name="tab" value={tab} />
+              {tab === 'daily' ? <input className="input" type="date" name="dari" defaultValue={from} aria-label="Tanggal" /> : null}
+              {tab === 'weekly' ? <><input className="input" type="date" name="dari" defaultValue={from} aria-label="Dari" /><span className="muted">–</span><input className="input" type="date" name="sampai" defaultValue={to} aria-label="Sampai" /></> : null}
+              {tab === 'monthly' ? <input className="input" type="month" name="bulan" defaultValue={month} aria-label="Bulan" /> : null}
+              <button className="btn ghost" type="submit">Tampilkan</button>
+            </div>
           </form>
+          {tab === 'weekly' ? (
+            <div className="rp-group">
+              <span className="rp-label">Arsip Juni–Juli</span>
+              <nav className="seg" aria-label="Arsip report Juni–Juli">
+                {ARCHIVE.map(([a, b]) => (
+                  <Link key={a} href={`/wild/report?tab=weekly&dari=${a}&sampai=${b}`} aria-current={a === from && b === to ? 'true' : undefined}>{shortRange(a, b)}</Link>
+                ))}
+              </nav>
+            </div>
+          ) : null}
           <p className="small">
             <Link className="btn" href={finalRow ? `/wild/report/cetak?id=${finalRow.id}` : `/wild/report/cetak?kind=${tab}&dari=${from}&sampai=${to}${month ? `&bulan=${month}` : ''}`}>
               Unduh PDF {finalRow ? `Final v${finalRow.version}` : '(pratinjau)'}
