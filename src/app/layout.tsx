@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 // viewport-fit=cover supaya tab bawah portal host bisa memakai area aman (safe area) di iPhone
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: [{ media: '(prefers-color-scheme: light)', color: '#ffffff' }, { media: '(prefers-color-scheme: dark)', color: '#0b0d11' }] };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: [{ media: '(prefers-color-scheme: light)', color: '#ffffff' }, { media: '(prefers-color-scheme: dark)', color: '#0d1514' }] };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
