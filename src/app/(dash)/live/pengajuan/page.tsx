@@ -79,11 +79,11 @@ export default async function PengajuanHostPage() {
                   <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                     <ActionForm action={decideLeaveAction} submit="Setujui" inline>
                       <input type="hidden" name="id" value={r.id} /><input type="hidden" name="decision" value="approve" />
-                      <input name="note" placeholder="Catatan (opsional)" />
+                      <input aria-label="Catatan (opsional)" name="note" placeholder="Catatan (opsional)" />
                     </ActionForm>
                     <ActionForm action={decideLeaveAction} submit="Tolak" inline danger>
                       <input type="hidden" name="id" value={r.id} /><input type="hidden" name="decision" value="reject" />
-                      <input name="note" placeholder="Alasan penolakan" required />
+                      <input aria-label="Alasan penolakan" name="note" placeholder="Alasan penolakan" required />
                     </ActionForm>
                   </div>
                 ) : null}
@@ -105,11 +105,11 @@ export default async function PengajuanHostPage() {
                 <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                   <ActionForm action={decideShiftAction} submit="Setujui & ubah jadwal" inline>
                     <input type="hidden" name="id" value={r.id} /><input type="hidden" name="decision" value="approve" />
-                    <input name="note" placeholder="Catatan (opsional)" />
+                    <input aria-label="Catatan (opsional)" name="note" placeholder="Catatan (opsional)" />
                   </ActionForm>
                   <ActionForm action={decideShiftAction} submit="Tolak" inline danger>
                     <input type="hidden" name="id" value={r.id} /><input type="hidden" name="decision" value="reject" />
-                    <input name="note" placeholder="Alasan penolakan" required />
+                    <input aria-label="Alasan penolakan" name="note" placeholder="Alasan penolakan" required />
                   </ActionForm>
                 </div>
               ) : null}
@@ -121,7 +121,7 @@ export default async function PengajuanHostPage() {
               {openReqs.map((r) => (
                 <li key={r.id}>
                   <span className="small"><b>{REQ_TYPE[r.type]}</b> · {shiftLabel(win(r.date, r.slot_no))} · {who(r)}{r.note ? ` · ${r.note}` : ''}</span>
-                  {canEdit ? <ActionForm action={cancelShiftRequestByLeaderAction} submit="Batalkan" inline danger><input type="hidden" name="id" value={r.id} /></ActionForm> : null}
+                  {canEdit ? <ActionForm action={cancelShiftRequestByLeaderAction} submit="Batalkan" inline danger confirmText="Batalkan permintaan ini? Host akan diberi tahu."><input type="hidden" name="id" value={r.id} /></ActionForm> : null}
                 </li>
               ))}
             </ul>
@@ -132,7 +132,7 @@ export default async function PengajuanHostPage() {
               {emptySlots.length ? (
                 <ActionForm action={publishOpenShiftAction} submit="Tawarkan ke semua host" inline>
                   <select name="shift" aria-label="Slot kosong" required defaultValue=""><option value="" disabled>Pilih slot kosong 14 hari ke depan</option>{emptySlots.map((e) => <option key={e.key} value={e.key}>{e.label}</option>)}</select>
-                  <input name="note" placeholder="Catatan (opsional)" />
+                  <input aria-label="Catatan (opsional)" name="note" placeholder="Catatan (opsional)" />
                 </ActionForm>
               ) : <p className="small muted">Tidak ada slot kosong dalam 14 hari ke depan.</p>}
             </>
@@ -154,7 +154,7 @@ export default async function PengajuanHostPage() {
           <h2>Riwayat keputusan</h2>
           <div className="table-wrap">
             <table className="t">
-              <thead><tr><th>Host</th><th>Jenis</th><th>Tanggal</th><th>Alasan</th><th>Status</th><th>Oleh</th>{canEdit ? <th /> : null}</tr></thead>
+              <thead><tr><th>Host</th><th>Jenis</th><th>Tanggal</th><th>Alasan</th><th>Status</th><th>Oleh</th>{canEdit ? <th><span className="sr-only">Aksi</span></th> : null}</tr></thead>
               <tbody>
                 {(recent ?? []).length === 0 ? <tr><td colSpan={7} className="muted">Belum ada.</td></tr> : null}
                 {(recent ?? []).map((r) => (

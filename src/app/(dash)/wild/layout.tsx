@@ -40,7 +40,7 @@ export default async function WildLayout({ children }: LayoutProps<'/wild'>) {
                   <label className="small"><input type="checkbox" name="sales_ok" defaultChecked={check?.sales_ok ?? false} /> Sales hari kemarin lengkap</label>
                   <label className="small"><input type="checkbox" name="sheets_ok" defaultChecked={check?.sheets_ok ?? false} /> Semua sheet sinkron</label>
                   <label className="small"><input type="checkbox" name="finance_ok" defaultChecked={check?.finance_ok ?? false} /> Finance & pembayaran diperiksa</label>
-                  <input className="input" name="note" placeholder="Catatan" defaultValue={check?.note ?? ''} />
+                  <input aria-label="Catatan" className="input" name="note" placeholder="Catatan" defaultValue={check?.note ?? ''} />
                 </ActionForm>
               </div>
             </details>

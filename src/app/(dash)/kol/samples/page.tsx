@@ -48,7 +48,7 @@ export default async function SamplesPage({ searchParams }: PageProps<'/kol/samp
         <div className="panel-head"><h2>{status === 'all' ? 'Semua permintaan' : STATUS[status] ?? status}</h2><p>Maksimal 200 baris</p></div>
         <div className="table-wrap">
           <table className="t">
-            <thead><tr><th>Kreator</th><th className="num">Follower</th><th className="num">GMV kreator</th><th className="num">Pemenuhan</th><th>Produk</th><th className="num">Komisi</th><th>Status</th><th>Batas tinjau</th><th /></tr></thead>
+            <thead><tr><th>Kreator</th><th className="num">Follower</th><th className="num">GMV kreator</th><th className="num">Pemenuhan</th><th>Produk</th><th className="num">Komisi</th><th>Status</th><th>Batas tinjau</th><th><span className="sr-only">Aksi</span></th></tr></thead>
             <tbody>
               {d.samples.length === 0 ? <tr><td colSpan={9} className="muted">Tidak ada permintaan dengan status ini.</td></tr> : null}
               {d.samples.map((x) => {

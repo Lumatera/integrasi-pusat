@@ -62,9 +62,9 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
         <PageHead title="Pengaturan Live" desc="Kebutuhan Live yang tidak tersedia dari API: host, mapping host ke sesi, target, kehadiran, biaya iklan live, dan parameter komisi." bare />
         <div className="row month-pick" style={{ gap: 8, flexWrap: 'wrap' }}>
           <span className="small muted">Bulan yang diatur (target, kehadiran, biaya iklan, mapping sesi):</span>
-          <Link className="btn ghost" href={monthHref(shiftM(-1))}>‹</Link>
+          <Link className="btn ghost" href={monthHref(shiftM(-1))} aria-label="Bulan sebelumnya">‹</Link>
           <b style={{ minWidth: 130, textAlign: 'center' }}>{monthLabel(month)}</b>
-          <Link className="btn ghost" href={monthHref(shiftM(1))}>›</Link>
+          <Link className="btn ghost" href={monthHref(shiftM(1))} aria-label="Bulan berikutnya">›</Link>
           {month !== todayWib().slice(0, 7) ? <Link className="small" href={monthHref(todayWib().slice(0, 7))}>Bulan ini</Link> : null}
         </div>
         <p className="small muted">Pengaturan bulanan (target, kehadiran, biaya iklan, mapping) untuk <b>{monthLabel(month)}</b>, mengikuti tanggal akhir filter atas.</p>
@@ -95,8 +95,8 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
           <h2>Host</h2>
           {canEdit ? (
             <ActionForm action={addHostAction} submit="Tambah host" inline>
-              <input name="code" placeholder="Kode host seperti di judul live, mis. TYASS" required />
-              <input name="name" placeholder="Nama lengkap (opsional)" />
+              <input aria-label="Kode host seperti di judul live, mis. TYASS" name="code" placeholder="Kode host seperti di judul live, mis. TYASS" required />
+              <input aria-label="Nama lengkap (opsional)" name="name" placeholder="Nama lengkap (opsional)" />
             </ActionForm>
           ) : null}
           <p className="small muted">Atur tipe kerja tiap host: <b>Full-Time</b> dan <b>Freelance</b> masuk perhitungan komisi; <b>Part-Time</b> tidak mendapat komisi (omzetnya tetap dihitung ke capaian divisi). <b>Hapus host</b> untuk host yang sudah resign: host hilang dari pengaturan, jadwal, dan pilihan host; akun portalnya dihapus dan shift setelah hari ini dikosongkan. Histori sesi, performa, dan komisinya tetap tersimpan. Hapus permanen hanya tersedia untuk host tanpa histori sama sekali.</p>
@@ -116,7 +116,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
                             {canEdit ? (
                               <ActionForm action={updateHostAction} submit="Simpan" inline>
                                 <input type="hidden" name="code" value={h.code} />
-                                <input name="name" defaultValue={h.name ?? ''} placeholder="Nama lengkap" />
+                                <input aria-label="Nama lengkap" name="name" defaultValue={h.name ?? ''} placeholder="Nama lengkap" />
                                 <select name="work_type" defaultValue={h.work_type ?? ''} aria-label="Tipe kerja"><option value="">Tipe kerja…</option><option value="full_time">Full-Time</option><option value="freelance">Freelance</option><option value="part_time">Part-Time</option></select>
                                 <label className="row small" style={{ gap: 4 }}><input type="checkbox" name="active" defaultChecked={h.active} /> Aktif</label>
                               </ActionForm>
@@ -188,7 +188,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
                             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                               <ActionForm action={resetHostPasswordAction} submit="Ganti password" inline>
                                 <input type="hidden" name="host" value={h.code} />
-                                <input type="password" name="password" placeholder="Password baru (min. 8)" autoComplete="new-password" minLength={8} required />
+                                <input aria-label="Password baru (min. 8)" type="password" name="password" placeholder="Password baru (min. 8)" autoComplete="new-password" minLength={8} required />
                               </ActionForm>
                               <ActionForm action={deleteHostAccountAction} submit="Hapus akun" inline danger confirmText={`Hapus akun host ${h.code}? Host tidak bisa login lagi.`}>
                                 <input type="hidden" name="host" value={h.code} />
@@ -197,8 +197,8 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
                           ) : (
                             <ActionForm action={createHostAccountAction} submit="Buat akun" inline>
                               <input type="hidden" name="host" value={h.code} />
-                              <input name="username" placeholder="Username" defaultValue={h.code.toLowerCase()} autoComplete="off" required />
-                              <input type="password" name="password" placeholder="Password awal (min. 8)" autoComplete="new-password" minLength={8} required />
+                              <input aria-label="Username" name="username" placeholder="Username" defaultValue={h.code.toLowerCase()} autoComplete="off" required />
+                              <input aria-label="Password awal (min. 8)" type="password" name="password" placeholder="Password awal (min. 8)" autoComplete="new-password" minLength={8} required />
                             </ActionForm>
                           )}
                         </td>
@@ -293,8 +293,8 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
             <fieldset disabled={disabled} className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                 <b style={{ minWidth: 120 }}>Divisi</b>
-                <input name="t::tiktok" defaultValue={fmtNum(tgt('', 'tiktok'))} placeholder="Target TikTok (Rp)" inputMode="numeric" />
-                <input name="t::shopee" defaultValue={fmtNum(tgt('', 'shopee'))} placeholder="Target Shopee (Rp)" inputMode="numeric" />
+                <input aria-label="Target divisi TikTok (Rp)" name="t::tiktok" defaultValue={fmtNum(tgt('', 'tiktok'))} placeholder="Target TikTok (Rp)" inputMode="numeric" />
+                <input aria-label="Target divisi Shopee (Rp)" name="t::shopee" defaultValue={fmtNum(tgt('', 'shopee'))} placeholder="Target Shopee (Rp)" inputMode="numeric" />
               </div>
               <TargetFill counts={{ full_time: active.filter((h) => wtOf(h.code) === 'full_time').length, freelance: active.filter((h) => wtOf(h.code) === 'freelance').length, part_time: active.filter((h) => wtOf(h.code) === 'part_time').length }} />
               {([['full_time', 'Full-Time'], ['freelance', 'Freelance'], ['part_time', 'Part-Time'], ['', 'Tipe kerja belum diatur']] as const).map(([wt, label]) => {
@@ -305,8 +305,8 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
                     {list.map((h) => (
                       <div key={h.code} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                         <span style={{ minWidth: 120 }}>{h.code}</span>
-                        <input name={`t:${h.code}:tiktok`} data-wt={wt || undefined} defaultValue={fmtNum(tgt(h.code, 'tiktok'))} placeholder="TikTok (otomatis)" inputMode="numeric" />
-                        <input name={`t:${h.code}:shopee`} data-wt={wt || undefined} defaultValue={fmtNum(tgt(h.code, 'shopee'))} placeholder="Shopee (otomatis)" inputMode="numeric" />
+                        <input aria-label={`Target TikTok ${h.code}`} name={`t:${h.code}:tiktok`} data-wt={wt || undefined} defaultValue={fmtNum(tgt(h.code, 'tiktok'))} placeholder="TikTok (otomatis)" inputMode="numeric" />
+                        <input aria-label={`Target Shopee ${h.code}`} name={`t:${h.code}:shopee`} data-wt={wt || undefined} defaultValue={fmtNum(tgt(h.code, 'shopee'))} placeholder="Shopee (otomatis)" inputMode="numeric" />
                       </div>
                     ))}
                   </div>
@@ -354,8 +354,8 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
             <input type="hidden" name="month" value={month} />
             <fieldset disabled={disabled} className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                <input name="c:tiktok:" defaultValue={ads?.tt_source === 'manual' ? fmtNum(ads.tt_total) : ''} placeholder={ads?.tt_source === 'otomatis' ? `TikTok total (otomatis ${rp(ads.tt_total ?? 0, true)})` : 'TikTok total (Rp)'} inputMode="numeric" />
-                <input name="c:shopee:" defaultValue={ads?.sp_source === 'manual' ? fmtNum(ads.sp_total) : ''} placeholder={ads?.sp_source === 'otomatis' ? `Shopee total (otomatis ${rp(ads.sp_total ?? 0, true)})` : 'Shopee total (Rp)'} inputMode="numeric" />
+                <input aria-label="Biaya iklan TikTok total (Rp)" name="c:tiktok:" defaultValue={ads?.tt_source === 'manual' ? fmtNum(ads.tt_total) : ''} placeholder={ads?.tt_source === 'otomatis' ? `TikTok total (otomatis ${rp(ads.tt_total ?? 0, true)})` : 'TikTok total (Rp)'} inputMode="numeric" />
+                <input aria-label="Biaya iklan Shopee total (Rp)" name="c:shopee:" defaultValue={ads?.sp_source === 'manual' ? fmtNum(ads.sp_total) : ''} placeholder={ads?.sp_source === 'otomatis' ? `Shopee total (otomatis ${rp(ads.sp_total ?? 0, true)})` : 'Shopee total (Rp)'} inputMode="numeric" />
               </div>
               <details>
                 <summary className="small">Biaya iklan TikTok per host (opsional)</summary>
@@ -363,7 +363,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
                   {active.map((h) => (
                     <div key={h.code} className="row" style={{ gap: 8 }}>
                       <span style={{ minWidth: 120 }}>{h.code}</span>
-                      <input name={`c:tiktok:${h.code}`} defaultValue={fmtNum(ads?.tt_host?.[h.code])} placeholder="otomatis" inputMode="numeric" />
+                      <input aria-label={`Biaya iklan TikTok ${h.code}`} name={`c:tiktok:${h.code}`} defaultValue={fmtNum(ads?.tt_host?.[h.code])} placeholder="otomatis" inputMode="numeric" />
                     </div>
                   ))}
                 </div>

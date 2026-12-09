@@ -82,18 +82,18 @@ export default async function WildPengajuan({ searchParams }: PageProps<'/wild/p
             <div style={{ marginTop: 12 }}>
               <ActionForm action={createPriceRequest} submit="Simpan draft">
                 <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                  <input className="input" name="title" placeholder="Judul (mis. Promo 12.12 TikTok)" required style={{ minWidth: 260 }} />
+                  <input aria-label="Judul (mis. Promo 12.12 TikTok)" className="input" name="title" placeholder="Judul (mis. Promo 12.12 TikTok)" required style={{ minWidth: 260 }} />
                   <ProductSelect all required={false} />
                   <ChannelSelect />
-                  <input className="input" name="normal_price" inputMode="numeric" placeholder="Harga normal (Rp)" />
-                  <input className="input" name="proposed_price" inputMode="numeric" placeholder="Harga diajukan (Rp)" required />
-                  <input className="input" name="min_price" inputMode="numeric" placeholder="Harga minimum PKS (Rp)" />
+                  <input aria-label="Harga normal (Rp)" className="input" name="normal_price" inputMode="numeric" placeholder="Harga normal (Rp)" />
+                  <input aria-label="Harga diajukan (Rp)" className="input" name="proposed_price" inputMode="numeric" placeholder="Harga diajukan (Rp)" required />
+                  <input aria-label="Harga minimum PKS (Rp)" className="input" name="min_price" inputMode="numeric" placeholder="Harga minimum PKS (Rp)" />
                   <input className="input" type="date" name="period_from" aria-label="Promo mulai" />
                   <input className="input" type="date" name="period_to" aria-label="Promo selesai" />
-                  <input className="input" name="qty_plan" inputMode="numeric" placeholder="Rencana qty" />
+                  <input aria-label="Rencana qty" className="input" name="qty_plan" inputMode="numeric" placeholder="Rencana qty" />
                   <input className="input" type="month" name="eval_month" defaultValue={month} aria-label="Periode evaluasi" />
                 </div>
-                <textarea className="input" name="rationale" rows={3} placeholder="Dasar pengajuan: tujuan, dampak ke target qty & kewajiban, pembanding harga" required />
+                <textarea aria-label="Dasar pengajuan: tujuan, dampak ke target qty & kewajiban, pembanding harga" className="input" name="rationale" rows={3} placeholder="Dasar pengajuan: tujuan, dampak ke target qty & kewajiban, pembanding harga" required />
               </ActionForm>
             </div>
           </details>
@@ -118,13 +118,13 @@ export default async function WildPengajuan({ searchParams }: PageProps<'/wild/p
                   {r.nai_decision_ref ? <p className="small">Bukti keputusan NAI: {r.nai_decision_ref}</p> : null}
                   {r.qty_actual != null || r.evaluation ? <p className="small">Realisasi qty {r.qty_actual == null ? '–' : int(r.qty_actual)}{r.evaluation ? ` · evaluasi: ${r.evaluation}` : ''}</p> : null}
                   {acts.map((t) => (
-                    <ActionForm key={t.to} action={movePriceRequest} submit={t.label} inline danger={t.danger}>
+                    <ActionForm key={t.to} action={movePriceRequest} submit={t.label} inline danger={t.danger} confirmText={t.danger ? `${t.label} pengajuan #${r.id}?` : undefined}>
                       <input type="hidden" name="id" value={r.id} />
                       <input type="hidden" name="to" value={t.to} />
-                      {t.needs === 'note' ? <input className="input" name="note" placeholder="Catatan / alasan" required /> : null}
-                      {t.needs === 'nai_ref' ? <input className="input" name="nai_ref" placeholder="Referensi bukti NAI (email/chat/surat + tanggal)" required style={{ minWidth: 280 }} /> : null}
-                      {t.needs === 'evaluation' ? <><input className="input" name="qty_actual" inputMode="numeric" placeholder="Qty aktual" /><input className="input" name="evaluation" placeholder="Hasil evaluasi & dampak" required style={{ minWidth: 280 }} /></> : null}
-                      {t.to === 'implemented' ? <input className="input" name="qty_actual" inputMode="numeric" placeholder="Qty terjual (opsional)" /> : null}
+                      {t.needs === 'note' ? <input aria-label="Catatan / alasan" className="input" name="note" placeholder="Catatan / alasan" required /> : null}
+                      {t.needs === 'nai_ref' ? <input aria-label="Referensi bukti NAI (email/chat/surat + tanggal)" className="input" name="nai_ref" placeholder="Referensi bukti NAI (email/chat/surat + tanggal)" required style={{ minWidth: 280 }} /> : null}
+                      {t.needs === 'evaluation' ? <><input aria-label="Qty aktual" className="input" name="qty_actual" inputMode="numeric" placeholder="Qty aktual" /><input aria-label="Hasil evaluasi & dampak" className="input" name="evaluation" placeholder="Hasil evaluasi & dampak" required style={{ minWidth: 280 }} /></> : null}
+                      {t.to === 'implemented' ? <input aria-label="Qty terjual (opsional)" className="input" name="qty_actual" inputMode="numeric" placeholder="Qty terjual (opsional)" /> : null}
                     </ActionForm>
                   ))}
                   <DataTable search={false} rows={hist.map((e) => ({ ...e, from: e.from_status ? STATUS_LABEL[e.from_status as Status] : '', to: STATUS_LABEL[e.to_status as Status], role: e.role ? ROLE_LABEL[e.role as Role] : '' }))} cols={[
@@ -144,8 +144,8 @@ export default async function WildPengajuan({ searchParams }: PageProps<'/wild/p
               { key: 'username', label: 'Akun' }, { key: 'role', label: 'Peran' }, { key: 'updated_by', label: 'Diatur oleh' }, { key: 'updated_at', label: 'Waktu', fmt: 'datetime' },
             ]} />
             {role === 'pemilik' ? (
-              <ActionForm action={setTeamRole} submit="Simpan peran" inline>
-                <input className="input" name="username" placeholder="Username akun" required />
+              <ActionForm action={setTeamRole} submit="Simpan peran" inline confirmText="Simpan perubahan peran? Bila memilih Hapus peran, akun kehilangan akses Wild Series.">
+                <input aria-label="Username akun" className="input" name="username" autoComplete="off" spellCheck={false} autoCapitalize="none" placeholder="Username akun" required />
                 <select className="input" name="role" required defaultValue="" aria-label="Peran">
                   <option value="" disabled>Pilih peran</option>
                   {Object.entries(ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

@@ -107,18 +107,18 @@ export async function JadwalView({ me, sp }: { me: Me; sp: SP }) {
             <input type="date" name="date" min={`${month}-01`} max={days[days.length - 1]} aria-label="Tanggal" required />
             <select name="host" aria-label="Host" required>{hostCodes.filter((h) => h !== 'PART_TIME').map((h) => <option key={h} value={h}>{h}</option>)}</select>
             <select name="kind" aria-label="Jenis"><option>Libur</option><option>Cuti</option><option>Izin</option><option>Sakit</option></select>
-            <input name="note" placeholder="Catatan (opsional)" />
+            <input aria-label="Catatan (opsional)" name="note" placeholder="Catatan (opsional)" />
           </ActionForm>
         ) : null}
         <div className="table-wrap">
           <table className="t">
-            <thead><tr><th>Tanggal</th><th>Host</th><th>Jenis</th><th>Catatan</th><th>Cek jadwal</th>{canEdit ? <th /> : null}</tr></thead>
+            <thead><tr><th>Tanggal</th><th>Host</th><th>Jenis</th><th>Catatan</th><th>Cek jadwal</th>{canEdit ? <th><span className="sr-only">Aksi</span></th> : null}</tr></thead>
             <tbody>
               {rows.length === 0 ? <tr><td colSpan={6} className="muted">Belum ada libur dicatat untuk {monthLabel(month)}.</td></tr> : null}
               {rows.map((l) => (
                 <tr key={`${l.date}${l.host_code}`}>
                   <td className="nowrap">{l.date.slice(8)}/{l.date.slice(5, 7)} {WD[new Date(`${l.date}T00:00:00Z`).getUTCDay()]}</td><td>{l.host_code}</td><td>{l.kind}</td><td className="small">{l.note ?? ''}</td><td className="small">{l.cek}</td>
-                  {canEdit ? <td><ActionForm action={deleteLeaveAction} submit="Hapus" inline danger><input type="hidden" name="date" value={l.date} /><input type="hidden" name="host" value={l.host_code} /></ActionForm></td> : null}
+                  {canEdit ? <td><ActionForm action={deleteLeaveAction} submit="Hapus" inline danger label={`Hapus ${l.kind} ${l.host_code} ${l.date}`} confirmText={`Hapus ${l.kind} ${l.host_code} tanggal ${l.date}? Host akan dijadwalkan masuk.`}><input type="hidden" name="date" value={l.date} /><input type="hidden" name="host" value={l.host_code} /></ActionForm></td> : null}
                 </tr>
               ))}
             </tbody>
@@ -140,13 +140,13 @@ export async function JadwalView({ me, sp }: { me: Me; sp: SP }) {
           <details>
             <summary>Ubah nama Zoom Shift dan target sesi {monthLabel(month)}</summary>
             <div className="stack" style={{ gap: 6, marginTop: 8 }}>
-              <ActionForm action={copyPrevMonthAction} submit="Salin target sesi bulan lalu" inline><input type="hidden" name="month" value={month} /></ActionForm>
+              <ActionForm action={copyPrevMonthAction} submit="Salin target sesi bulan lalu" inline confirmText="Salin target sesi bulan lalu? Target sesi yang sudah diisi bulan ini akan ditimpa."><input type="hidden" name="month" value={month} /></ActionForm>
               {d.hosts.filter((h) => h.active).map((h) => (
                 <ActionForm key={h.code} action={saveHostScheduleAction} submit="Simpan" inline>
                   <input type="hidden" name="month" value={month} /><input type="hidden" name="host" value={h.code} />
                   <span style={{ minWidth: 100 }}>{hlabel(h.code)}</span>
-                  <input name="zoom_name" defaultValue={h.zoom_name ?? ''} placeholder="Nama di Zoom Shift" />
-                  <input name="target" defaultValue={h.target ?? ''} placeholder="Target sesi" inputMode="numeric" style={{ width: 110 }} />
+                  <input aria-label={`Nama Zoom ${h.code}`} name="zoom_name" defaultValue={h.zoom_name ?? ''} placeholder="Nama di Zoom Shift" />
+                  <input aria-label={`Target sesi ${h.code}`} name="target" defaultValue={h.target ?? ''} placeholder="Target sesi" inputMode="numeric" style={{ width: 110 }} />
                 </ActionForm>
               ))}
             </div>
@@ -161,7 +161,7 @@ export async function JadwalView({ me, sp }: { me: Me; sp: SP }) {
         <p className="small muted">Dasar pemilihan: host tidak libur di tanggal itu, maksimal 2 sesi per hari, tidak bentrok atau nonstop dengan sesinya yang lain, dan diprioritaskan host yang total sesinya masih di bawah target. Usulan utama dihitung berurutan sehingga bila semuanya diterapkan tidak muncul masalah baru.</p>
         <div className="table-wrap">
           <table className="t">
-            <thead><tr><th>Tanggal</th><th>Slot</th><th>Host awal</th><th>Masalah</th><th>Usulan utama</th><th>Alternatif</th>{canEdit ? <th /> : null}</tr></thead>
+            <thead><tr><th>Tanggal</th><th>Slot</th><th>Host awal</th><th>Masalah</th><th>Usulan utama</th><th>Alternatif</th>{canEdit ? <th><span className="sr-only">Aksi</span></th> : null}</tr></thead>
             <tbody>
               {sug.length === 0 ? <tr><td colSpan={7} className="muted">Tidak ada masalah jadwal di {monthLabel(month)}. {empty ? `${empty} slot masih kosong.` : ''}</td></tr> : null}
               {sug.map((s) => (

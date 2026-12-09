@@ -43,7 +43,7 @@ export default async function SayaCuti({ searchParams }: PageProps<'/saya/cuti'>
               <label className="field">Dari <input type="date" name="date_from" min={addDays(today, -7)} required /></label>
               <label className="field">Sampai <input type="date" name="date_to" min={addDays(today, -7)} /></label>
             </div>
-            <input name="reason" placeholder="Alasan singkat" maxLength={500} required />
+            <input aria-label="Alasan singkat" name="reason" placeholder="Alasan singkat" maxLength={500} required />
             <p className="small muted">Libur dan cuti diajukan paling lambat sehari sebelumnya. Izin dan sakit boleh untuk hari ini atau sampai 7 hari ke belakang. Maksimal 14 hari per pengajuan; kosongkan &quot;Sampai&quot; untuk satu hari.</p>
           </ActionForm>
         </section>

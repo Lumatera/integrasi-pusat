@@ -66,7 +66,7 @@ export default async function SayaTukar({ searchParams }: PageProps<'/saya/tukar
                 {preview ? null : (
                   <div className="row" style={{ gap: 8 }}>
                     {p.length ? null : <ActionForm action={takeShiftAction} submit={r.type === 'swap' ? 'Terima tukar' : 'Ambil shift'} inline><input type="hidden" name="id" value={r.id} /></ActionForm>}
-                    {directed ? <ActionForm action={declineShiftAction} submit="Tolak" inline danger><input type="hidden" name="id" value={r.id} /></ActionForm> : null}
+                    {directed ? <ActionForm action={declineShiftAction} submit="Tolak" inline danger confirmText="Tolak tawaran ini?"><input type="hidden" name="id" value={r.id} /></ActionForm> : null}
                   </div>
                 )}
               </div>
@@ -91,7 +91,7 @@ export default async function SayaTukar({ searchParams }: PageProps<'/saya/tukar
                           <ActionForm action={offerCoverAction} submit="Kirim">
                             <input type="hidden" name="date" value={m.date} /><input type="hidden" name="slot" value={m.slot_no} />
                             <select name="target" aria-label="Tawarkan ke" defaultValue=""><option value="">Semua host</option>{targets.map((t) => <option key={t}>{t}</option>)}</select>
-                            <input name="note" placeholder="Alasan (opsional)" maxLength={300} />
+                            <input aria-label="Alasan (opsional)" name="note" placeholder="Alasan (opsional)" maxLength={300} />
                           </ActionForm>
                         </details>
                         <details><summary className="small">Tukar dengan shift host lain</summary>
@@ -103,7 +103,7 @@ export default async function SayaTukar({ searchParams }: PageProps<'/saya/tukar
                                 <optgroup key={h} label={h}>{list.map((o) => <option key={`${o.date}|${o.slot_no}`} value={`${o.date}|${o.slot_no}`}>{shiftLabel(o.w)}</option>)}</optgroup>
                               ))}
                             </select>
-                            <input name="note" placeholder="Catatan (opsional)" maxLength={300} />
+                            <input aria-label="Catatan (opsional)" name="note" placeholder="Catatan (opsional)" maxLength={300} />
                           </ActionForm>
                         </details>
                       </div>

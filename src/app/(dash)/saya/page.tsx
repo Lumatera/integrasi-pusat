@@ -45,7 +45,7 @@ export default async function SayaBeranda({ searchParams }: PageProps<'/saya'>) 
             <span className="small portal-eyebrow">Sedang bertugas</span>
             <h2 className="portal-big">{jamWib(open.sched_start)}–{jamWib(open.sched_end)}</h2>
             <p className="small">Clock in {jamWib(open.clock_in)}{isLate(open.late_min) ? <b className="neg"> · telat {open.late_min} menit</b> : ' · tepat waktu'}. Jadwal selesai {jamWib(open.sched_end)}; bila lupa clock out, shift ditutup otomatis.</p>
-            {preview ? null : <ActionForm action={clockOutAction} submit="Clock Out" />}
+            {preview ? null : <ActionForm action={clockOutAction} submit="Clock Out" confirmText={`Clock out sekarang? Jadwal selesai ${jamWib(open.sched_end)}.`} />}
           </>
         ) : cand ? (
           <>
@@ -54,7 +54,7 @@ export default async function SayaBeranda({ searchParams }: PageProps<'/saya'>) 
             <p className="small muted">{hariTanggal(cand.date)}. Clock in dibuka {CLOCK_IN_EARLY_MIN} menit sebelum mulai; lewat 5 menit dari jam mulai dihitung telat.</p>
             {preview ? null : (
               <ActionForm action={clockInAction} submit="Clock In">
-                <input name="note" placeholder="Catatan (opsional), mis. alasan telat" maxLength={300} />
+                <input aria-label="Catatan (opsional), mis. alasan telat" name="note" placeholder="Catatan (opsional), mis. alasan telat" maxLength={300} />
               </ActionForm>
             )}
           </>

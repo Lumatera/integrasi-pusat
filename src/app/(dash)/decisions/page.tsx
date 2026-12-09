@@ -39,7 +39,7 @@ export default async function DecisionsPage() {
             {open.length ? (
               <div className="table-wrap">
                 <table className="t">
-                  <thead><tr><th>Severity</th><th>Modul</th><th>Alert</th><th>Muncul</th><th /></tr></thead>
+                  <thead><tr><th>Severity</th><th>Modul</th><th>Alert</th><th>Muncul</th><th><span className="sr-only">Aksi</span></th></tr></thead>
                   <tbody>
                     {open.map((a) => (
                       <tr key={a.id}>

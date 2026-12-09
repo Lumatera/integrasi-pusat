@@ -11,7 +11,7 @@ export interface SingleRow {
 
 function Msg({ s }: { s?: ActionState }) {
   if (!s) return null;
-  return s.error ? <span className="small neg" role="alert">{s.error}</span> : s.ok ? <span className="small pos">{s.ok}</span> : null;
+  return s.error ? <span className="small neg" role="alert">{s.error}</span> : s.ok ? <span className="small pos" role="status">{s.ok}</span> : null;
 }
 
 function SingleEditRow({ r }: { r: SingleRow }) {
@@ -24,13 +24,13 @@ function SingleEditRow({ r }: { r: SingleRow }) {
       <td>{r.status === 'AKTIF' ? <span className="tag ok">Aktif</span> : <span className="tag">Non aktif</span>}</td>
       <td className="num">{r.stock_tracked ? int(available) : <span className="muted" title="Tidak ada di file stok gudang">tidak dilacak</span>}</td>
       <td className="num">{int(r.allocated)}</td>
-      <td colSpan={4}>
+      <td>
         <form action={action} className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
           <input type="hidden" name="id" value={r.id} />
           <input className="input num" name="stock" defaultValue={r.stock} aria-label={`Stok ${r.sku_code}`} style={{ width: 80 }} inputMode="numeric" />
           <input className="input num" name="hpp" data-format="decimal-id" defaultValue={r.hpp} aria-label={`HPP ${r.sku_code}`} style={{ width: 96 }} inputMode="decimal" />
           <input className="input num" name="price" data-format="decimal-id" defaultValue={r.price ?? ''} placeholder="harga" aria-label={`Harga ${r.sku_code}`} style={{ width: 104 }} inputMode="decimal" />
-          <button className="btn ghost" type="submit" disabled={pending}>{pending ? '…' : 'Simpan'}</button>
+          <button className="btn ghost" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan'}</button>
           <Msg s={state} />
         </form>
       </td>
@@ -50,7 +50,7 @@ export function SingleTable({ rows }: { rows: SingleRow[] }) {
         <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
           <option value="AKTIF">Aktif</option><option value="NON AKTIF">Non aktif</option><option value="all">Semua</option>
         </select>
-        <span className="muted small">{shown.length} SKU · edit stok, HPP, atau harga lalu Simpan. Setiap perubahan tercatat di log.</span>
+        <span className="muted small">{int(shown.length)} SKU · edit stok, HPP, atau harga lalu Simpan. Setiap perubahan tercatat di log.</span>
       </div>
       <div className="table-wrap">
         <table className="t">
@@ -60,7 +60,7 @@ export function SingleTable({ rows }: { rows: SingleRow[] }) {
               <th>Stok · HPP · Harga</th>
             </tr>
           </thead>
-          <tbody>{shown.map((r) => <SingleEditRow key={r.id} r={r} />)}</tbody>
+          <tbody>{shown.length ? shown.map((r) => <SingleEditRow key={r.id} r={r} />) : <tr><td colSpan={6} className="empty">Tidak ada SKU yang cocok. Ubah kata kunci atau pilih status &quot;Semua&quot;.</td></tr>}</tbody>
         </table>
       </div>
     </div>
@@ -78,7 +78,7 @@ function BundlePriceForm({ r }: { r: BundleRow }) {
     <form action={action} className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
       <input type="hidden" name="id" value={r.id} />
       <input className="input num" name="price" data-format="decimal-id" defaultValue={r.price ?? ''} placeholder="harga" style={{ width: 104 }} aria-label={`Harga ${r.bundle_code}`} />
-      <button className="btn ghost" type="submit" disabled={pending}>{pending ? '…' : 'Simpan'}</button>
+      <button className="btn ghost" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan'}</button>
       <Msg s={state} />
     </form>
   );
@@ -91,7 +91,7 @@ export function BundleTable({ rows }: { rows: BundleRow[] }) {
     <div className="stack">
       <div className="row">
         <input className="input" placeholder="Cari kode bundling, nama, atau komponen…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari bundling" />
-        <span className="muted small">{shown.length} bundling · HPP = jumlah HPP komponen × qty · stok = min(stok komponen ÷ qty)</span>
+        <span className="muted small">{int(shown.length)} bundling · HPP = jumlah HPP komponen × qty · stok = min(stok komponen ÷ qty)</span>
       </div>
       <div className="table-wrap">
         <table className="t">
@@ -118,7 +118,12 @@ export function BundleTable({ rows }: { rows: BundleRow[] }) {
   );
 }
 
-export function MappingForm({ codes, preset }: { codes: string[]; preset?: { platform: string; platform_sku_id: string; seller_sku?: string } }) {
+// Daftar kode untuk isian target cukup dirender sekali per halaman (lihat SkuCodeList), tidak di setiap baris.
+export function SkuCodeList({ codes }: { codes: string[] }) {
+  return <datalist id="sku-codes">{codes.map((c) => <option key={c} value={c} />)}</datalist>;
+}
+
+export function MappingForm({ preset }: { codes?: string[]; preset?: { platform: string; platform_sku_id: string; seller_sku?: string } }) {
   const [state, action, pending] = useActionState(saveMapping, undefined);
   return (
     <form action={action} className="row" style={{ gap: 6 }}>
@@ -128,7 +133,6 @@ export function MappingForm({ codes, preset }: { codes: string[]; preset?: { pla
       <input className="input" name="platform_sku_id" defaultValue={preset?.platform_sku_id} placeholder="SKU ID marketplace" required aria-label="SKU ID marketplace" style={{ width: 190 }} />
       <input type="hidden" name="seller_sku" value={preset?.seller_sku ?? ''} />
       <input className="input" name="target_code" list="sku-codes" placeholder="Kode SKU internal / bundling" required aria-label="Kode SKU internal" style={{ width: 230 }} />
-      <datalist id="sku-codes">{codes.map((c) => <option key={c} value={c} />)}</datalist>
       <button className="btn" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Petakan'}</button>
       <Msg s={state} />
     </form>
@@ -154,7 +158,7 @@ export function ImportForm() {
         Urutan untuk data baru: SKU tunggal → HPP → stok → bundling. Satu error saja membuat seluruh file ditolak (tidak ada import sebagian).
         Import stok menjadi titik cutoff: pengurangan stok dari order hanya untuk order setelah import stok.
       </p>
-      {state?.message ? <div className={state.ok ? 'notice' : 'notice'} role="status"><b>{state.ok ? 'Berhasil' : 'Ditolak'}:</b> {state.message}</div> : null}
+      {state?.message ? <div className={state.ok ? 'notice' : 'notice neg'} role={state.ok ? 'status' : 'alert'}><b>{state.ok ? 'Berhasil' : 'Ditolak'}:</b> {state.message}</div> : null}
       {state?.errors?.length ? (
         <div className="table-wrap" style={{ maxHeight: 280 }}>
           <table className="t"><thead><tr><th>Baris</th><th>Error</th></tr></thead>

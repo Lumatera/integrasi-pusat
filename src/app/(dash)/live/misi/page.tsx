@@ -135,7 +135,7 @@ export default async function MisiHostPage({ searchParams }: PageProps<'/live/mi
                       {canEdit ? (
                         <td>
                           {r.completed_at ? (
-                            <ActionForm action={markPaidAction} submit={r.paid_at ? 'Batalkan dibayar' : 'Tandai dibayar'} inline>
+                            <ActionForm action={markPaidAction} submit={r.paid_at ? 'Batalkan dibayar' : 'Tandai dibayar'} inline label={`${r.paid_at ? 'Batalkan dibayar' : 'Tandai dibayar'} ${r.host_code}`} confirmText={r.paid_at ? `Batalkan status dibayar untuk ${r.host_code}?` : undefined}>
                               <input type="hidden" name="mission_id" value={m.id} /><input type="hidden" name="host" value={r.host_code} /><input type="hidden" name="paid" value={r.paid_at ? '0' : '1'} />
                             </ActionForm>
                           ) : <span className="small muted">belum tercapai</span>}

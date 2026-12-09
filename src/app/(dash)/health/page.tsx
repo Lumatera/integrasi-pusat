@@ -56,7 +56,7 @@ export default async function HealthPage() {
           <h2>Rekonsiliasi (14 hari)</h2>
           <p>Integritas: dashboard harus sama dengan sumbernya. Pembanding platform: selisih karena definisi berbeda ditampilkan apa adanya.</p>
         </div>
-        {bad.length ? <div className="notice" role="alert">{bad.length} pemeriksaan integritas berselisih lebih dari 0,5%. Lihat baris bertanda.</div>
+        {bad.length ? <div className="notice" role="alert">{bad.length} pemeriksaan integritas berselisih lebih dari 0,5%: {bad.map((r) => String(r.check_name)).join(', ')}. Cek baris tersebut di tabel di bawah.</div>
           : <p className="small pos" style={{ marginBottom: 8 }}>Semua pemeriksaan integritas cocok (selisih ≤ 0,5%).</p>}
         <DataTable rows={recon} initialSort={{ key: 'date' }} cols={[
           { key: 'date', label: 'Tanggal', fmt: 'date' }, { key: 'module', label: 'Modul' }, { key: 'platform', label: 'Platform', fmt: 'platform' },

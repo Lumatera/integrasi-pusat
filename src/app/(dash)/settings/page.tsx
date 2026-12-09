@@ -45,7 +45,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
           </p>
           <div className="table-wrap">
             <table className="t">
-              <thead><tr><th>Marketplace</th><th>Aplikasi</th><th>Status</th><th>Token sampai</th><th>Scope diberikan</th><th>Scope wajib belum ada</th><th>Otorisasi terakhir</th><th>Kunci</th><th /></tr></thead>
+              <thead><tr><th>Marketplace</th><th>Aplikasi</th><th>Status</th><th>Token sampai</th><th>Scope diberikan</th><th>Scope wajib belum ada</th><th>Otorisasi terakhir</th><th>Kunci</th><th><span className="sr-only">Aksi</span></th></tr></thead>
               <tbody>
                 {(conns ?? []).map((c) => {
                   const granted: string[] = Array.isArray(c.granted_scopes) ? c.granted_scopes.map(String) : [];
@@ -91,12 +91,12 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
           </p>
           <div className="table-wrap">
             <table className="t">
-              <thead><tr><th>Username</th><th>Email</th><th>Akses</th><th>Dibuat</th><th /></tr></thead>
+              <thead><tr><th>Username</th><th>Email</th><th>Akses</th><th>Dibuat</th><th><span className="sr-only">Aksi</span></th></tr></thead>
               <tbody>
                 {(users ?? []).map((u) => (
                   <tr key={u.id}>
                     <td>{u.username}{u.id === session.adminId ? <span className="small muted"> (kamu)</span> : null}</td><td>{u.email ?? '–'}</td><td><UserAccessForm id={u.id} role={u.role} division={u.division} divisionRole={u.division_role} divisions={divisions ?? []} canDev={canDev} /></td><td className="nowrap small">{dateTime(u.created_at)}</td>
-                    <td><DeleteButton kind="user" id={u.id} name={u.username} /></td>
+                    <td>{u.id === session.adminId ? <span className="small muted">akun aktif</span> : <DeleteButton kind="user" id={u.id} name={u.username} />}</td>
                   </tr>
                 ))}
               </tbody>
@@ -124,7 +124,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
           <p className="small muted">Isi dengan service role (secret) key proyek Supabase wacommerce-kol: Dashboard Supabase → proyek wacommerce-kol → Project Settings → API Keys. Kunci disimpan di Vault dan tidak ditampilkan lagi.</p>
           <ActionForm action={saveExtSecretAction} submit="Simpan kunci & sinkron" inline>
             <input type="hidden" name="name" value="ext_kol_service_key" />
-            <input name="value" type="password" placeholder="Service role key wacommerce-kol" autoComplete="off" size={40} required />
+            <input aria-label="Service role key wacommerce-kol" name="value" type="password" placeholder="Service role key wacommerce-kol" autoComplete="off" size={40} required />
           </ActionForm>
           <ActionForm action={extSyncNowAction} submit="Sinkron sekarang" inline />
         </section>

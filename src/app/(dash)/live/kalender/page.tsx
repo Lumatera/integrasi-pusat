@@ -118,13 +118,13 @@ export default async function KalenderPage({ searchParams }: PageProps<'/live/ka
           <section className="panel stack">
             <h2>Tambah campaign</h2>
             <ActionForm action={saveCampaignAction} submit="Tambah campaign" inline>
-              <input name="name" placeholder="Nama campaign, mis. 12.12 Birthday Sale" required />
+              <input aria-label="Nama campaign, mis. 12.12 Birthday Sale" name="name" placeholder="Nama campaign, mis. 12.12 Birthday Sale" required />
               <select name="marketplace" defaultValue="semua" aria-label="Marketplace"><option value="semua">Semua</option><option value="tiktok">TikTok</option><option value="shopee">Shopee</option></select>
-              <input name="kind" placeholder="Jenis, mis. Twin date / Payday" />
+              <input aria-label="Jenis, mis. Twin date / Payday" name="kind" placeholder="Jenis, mis. Twin date / Payday" />
               <input type="date" name="start_date" aria-label="Mulai" required />
               <input type="date" name="end_date" aria-label="Selesai" required />
               <select name="status" defaultValue="rencana" aria-label="Status">{STATUS.map((s) => <option key={s} value={s}>{s}</option>)}</select>
-              <input name="note" placeholder="Catatan" />
+              <input aria-label="Catatan" name="note" placeholder="Catatan" />
             </ActionForm>
           </section>
         ) : null}
@@ -132,7 +132,7 @@ export default async function KalenderPage({ searchParams }: PageProps<'/live/ka
           <h2>Campaign manual</h2>
           <div className="table-wrap">
             <table className="t">
-              <thead><tr><th>Campaign</th><th>Marketplace</th><th>Jenis</th><th>Periode</th><th>Status</th><th>Catatan</th>{canEdit ? <th /> : null}</tr></thead>
+              <thead><tr><th>Campaign</th><th>Marketplace</th><th>Jenis</th><th>Periode</th><th>Status</th><th>Catatan</th>{canEdit ? <th><span className="sr-only">Aksi</span></th> : null}</tr></thead>
               <tbody>
                 {rows.length === 0 ? <tr><td colSpan={7} className="muted">Belum ada campaign. {canEdit ? 'Tambahkan lewat form di atas.' : ''}</td></tr> : null}
                 {rows.map((r) => (

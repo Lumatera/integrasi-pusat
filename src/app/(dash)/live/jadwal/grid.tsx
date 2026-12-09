@@ -16,12 +16,17 @@ export function ScheduleGrid({ days, slots, cells, hosts, canEdit, colors }: {
   const [pending, start] = useTransition();
   const change = (date: string, slot: number, host: string) => {
     setLocal((x) => ({ ...x, [`${date}|${slot}`]: host }));
-    start(async () => { const r = await setSlot(date, slot, host); setMsg(r.error ?? null); });
+    start(async () => {
+      const r = await setSlot(date, slot, host);
+      setMsg(r.error ?? null);
+      // Gagal simpan: kembalikan sel ke nilai server supaya tidak menampilkan host yang tidak tersimpan
+      if (r.error) setLocal((x) => { const n = { ...x }; delete n[`${date}|${slot}`]; return n; });
+    });
   };
   return (
     <div className="stack" style={{ gap: 6 }}>
       {msg ? <span className="small neg" role="alert">{msg}</span> : null}
-      {pending ? <span className="small muted">Menyimpan…</span> : null}
+      <span className="small muted" role="status">{pending ? 'Menyimpan…' : ''}</span>
       <div className="table-wrap">
         <table className="t sched">
           <thead>
@@ -38,11 +43,12 @@ export function ScheduleGrid({ days, slots, cells, hosts, canEdit, colors }: {
                   return (
                     <td key={s.slot_no} className={`cell ${flag}`} title={c?.note || undefined} style={!flag && val ? { background: colors[val] } : undefined}>
                       {canEdit ? (
-                        <select value={val} onChange={(e) => change(d.date, s.slot_no, e.target.value)} aria-label={`${d.label} ${s.label}`}>
+                        <select value={val} onChange={(e) => change(d.date, s.slot_no, e.target.value)} aria-label={`${d.label} ${s.label}${flag && flag !== 'kosong' ? `, ${flag}` : ''}`}>
                           <option value="">—</option>
                           {hosts.map((h) => <option key={h} value={h}>{h === 'PART_TIME' ? 'PART TIME' : h}</option>)}
                         </select>
                       ) : (val === 'PART_TIME' ? 'PART TIME' : val || '—')}
+                      {flag && flag !== 'kosong' ? <span className="cell-flag">⚠ {flag}</span> : null}
                     </td>
                   );
                 })}

@@ -273,7 +273,7 @@ export default async function WildReport({ searchParams }: PageProps<'/wild/repo
                 <input type="hidden" name="from" value={from} />
                 <input type="hidden" name="to" value={to} />
                 {month ? <input type="hidden" name="month" value={month} /> : null}
-                <input className="input" name="note" placeholder={finalRow ? 'Alasan revisi (wajib)' : 'Catatan (opsional)'} required={!!finalRow} />
+                <input className="input" aria-label={finalRow ? 'Alasan revisi (wajib)' : 'Catatan laporan'} name="note" placeholder={finalRow ? 'Alasan revisi (wajib)' : 'Catatan (opsional)'} required={!!finalRow} />
               </ActionForm>
             ) : <p className="small muted">Periode belum selesai. Laporan Final hanya untuk periode yang sudah lewat.</p>}
           </section>

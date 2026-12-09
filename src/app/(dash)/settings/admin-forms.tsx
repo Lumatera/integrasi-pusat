@@ -51,9 +51,9 @@ export function AddUserForm({ divisions, canDev }: { divisions: Div[]; canDev: b
   return (
     <form action={act} className="stack" style={{ gap: 8 }}>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <input name="username" placeholder="Username (min. 3 karakter)" autoComplete="off" required />
-        <input name="email" type="email" placeholder="Email (opsional)" autoComplete="off" />
-        <input name="password" type="password" placeholder="Password awal (min. 8 karakter)" autoComplete="new-password" required />
+        <input aria-label="Username (min. 3 karakter)" name="username" placeholder="Username (min. 3 karakter)" autoComplete="off" required />
+        <input aria-label="Email (opsional)" name="email" type="email" placeholder="Email (opsional)" autoComplete="off" />
+        <input aria-label="Password awal (min. 8 karakter)" name="password" type="password" placeholder="Password awal (min. 8 karakter)" autoComplete="new-password" required />
         <AccessFields divisions={divisions} canDev={canDev} />
         <button className="btn" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Tambah akun'}</button>
       </div>
@@ -132,9 +132,9 @@ export function AddConnectionForm() {
           <option value="production">Production</option>
           <option value="sandbox">Sandbox</option>
         </select>
-        <input name="label" placeholder="Label aplikasi" />
-        <input name="partner_id" placeholder="Partner ID" />
-        <input name="app_key" placeholder="App Key (opsional)" />
+        <input aria-label="Label aplikasi" name="label" placeholder="Label aplikasi" />
+        <input aria-label="Partner ID" name="partner_id" placeholder="Partner ID" />
+        <input aria-label="App Key (opsional)" name="app_key" placeholder="App Key (opsional)" />
         <button className="btn" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Tambah koneksi'}</button>
       </div>
       <Msg s={s} />
@@ -151,8 +151,8 @@ export function SecretForm({ conns }: { conns: { id: string; name: string }[] })
           <option value="" disabled>Pilih koneksi</option>
           {conns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
-        <input name="secret" type="password" placeholder="Partner Key / App Secret / API key WhatsApp" autoComplete="off" size={34} />
-        <input name="service_id" placeholder="Service ID (TikTok, opsional)" autoComplete="off" />
+        <input aria-label="Partner Key / App Secret / API key WhatsApp" name="secret" type="password" placeholder="Partner Key / App Secret / API key WhatsApp" autoComplete="off" size={34} />
+        <input aria-label="Service ID (TikTok, opsional)" name="service_id" placeholder="Service ID (TikTok, opsional)" autoComplete="off" />
         <button className="btn" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan ke Vault'}</button>
       </div>
       <Msg s={s} />
@@ -165,7 +165,7 @@ export function PushKeyForm() {
   return (
     <form action={act} className="stack" style={{ gap: 8 }}>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <input name="secret" type="password" placeholder="Push Key" autoComplete="off" size={30} required />
+        <input aria-label="Push Key" name="secret" type="password" placeholder="Push Key" autoComplete="off" size={30} required />
         <button className="btn" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan Push Key'}</button>
       </div>
       <Msg s={s} />
@@ -178,8 +178,8 @@ export function ApiClientForm() {
   return (
     <form action={act} className="stack" style={{ gap: 8 }}>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <input name="name" placeholder="Nama sistem, mis. Dashboard KOL" required />
-        <input name="scopes" defaultValue="connections:read" placeholder="Scope, pisahkan dengan koma" size={40} />
+        <input aria-label="Nama sistem, mis. Dashboard KOL" name="name" placeholder="Nama sistem, mis. Dashboard KOL" required />
+        <input aria-label="Scope, pisahkan dengan koma" name="scopes" defaultValue="connections:read" placeholder="Scope, pisahkan dengan koma" size={40} />
         <button className="btn" type="submit" disabled={pending}>{pending ? 'Membuat…' : 'Buat kunci API'}</button>
       </div>
       <Msg s={s} />
@@ -203,9 +203,9 @@ export function ChangePasswordForm() {
   return (
     <form action={act} className="stack" style={{ gap: 8 }}>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <input name="old" type="password" placeholder="Password lama" autoComplete="current-password" required />
-        <input name="new" type="password" placeholder="Password baru (min. 8 karakter)" autoComplete="new-password" required />
-        <input name="again" type="password" placeholder="Ulangi password baru" autoComplete="new-password" required />
+        <input aria-label="Password lama" name="old" type="password" placeholder="Password lama" autoComplete="current-password" required />
+        <input aria-label="Password baru (min. 8 karakter)" name="new" type="password" placeholder="Password baru (min. 8 karakter)" autoComplete="new-password" required />
+        <input aria-label="Ulangi password baru" name="again" type="password" placeholder="Ulangi password baru" autoComplete="new-password" required />
         <button className="btn" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Ganti password'}</button>
       </div>
       <Msg s={s} />

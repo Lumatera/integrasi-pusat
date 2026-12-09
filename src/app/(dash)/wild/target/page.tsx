@@ -176,9 +176,9 @@ export default async function WildTarget({ searchParams }: PageProps<'/wild/targ
                     {Object.entries(PARAM_KEYS).map(([k, v]) => <option key={k} value={k}>{v.label}{v.perProduct ? ' (per produk)' : ''}</option>)}
                   </select>
                   <ProductSelect all required={false} />
-                  <input className="input" name="value" placeholder="Nilai (formula: sales_only / sales_minus_return_plus_comp)" required />
+                  <input aria-label="Nilai (formula: sales_only / sales_minus_return_plus_comp)" className="input" name="value" placeholder="Nilai (formula: sales_only / sales_minus_return_plus_comp)" required />
                   <input className="input" type="date" name="effective_from" aria-label="Berlaku mulai" required />
-                  <input className="input" name="note" placeholder="Dasar perubahan (no. PKS/adendum)" required />
+                  <input aria-label="Dasar perubahan (no. PKS/adendum)" className="input" name="note" placeholder="Dasar perubahan (no. PKS/adendum)" required />
                 </div>
               </ActionForm>
             </section>

@@ -148,9 +148,9 @@ export function WeekEditor(p: WeekProps) {
     <div className="stack" style={{ gap: 10 }}>
       <div className="wk-bar">
         <div className="row" style={{ gap: 6 }}>
-          <Link className="btn ghost" href={p.prevHref}>‹</Link>
+          <Link className="btn ghost" href={p.prevHref} aria-label="Minggu sebelumnya">‹</Link>
           <b className="wk-range">{Number(p.days[0].slice(8))}/{Number(p.days[0].slice(5, 7))} – {Number(p.days[6].slice(8))}/{Number(p.days[6].slice(5, 7))}/{p.days[6].slice(0, 4)}</b>
-          <Link className="btn ghost" href={p.nextHref}>›</Link>
+          <Link className="btn ghost" href={p.nextHref} aria-label="Minggu berikutnya">›</Link>
           <Link className="small" href={p.todayHref}>Minggu ini</Link>
         </div>
         <span className={`tag ${p.published ? 'ok' : 'warn'}`} title={p.publishedInfo ?? undefined}>{p.published ? 'Terbit' : 'Draft · belum terlihat host'}</span>
@@ -172,7 +172,7 @@ export function WeekEditor(p: WeekProps) {
                   </div>
                 )) : <p className="small muted">Belum ada template.</p>}
                 <div className="row" style={{ gap: 6, borderTop: '1px solid var(--line)', paddingTop: 8 }}>
-                  <input value={tplName} onChange={(e) => setTplName(e.target.value)} placeholder="Nama template baru" maxLength={60} />
+                  <input aria-label="Nama template baru" value={tplName} onChange={(e) => setTplName(e.target.value)} placeholder="Nama template baru" maxLength={60} />
                   <button className="btn" disabled={pending || !tplName.trim()} onClick={() => run(() => saveTemplateAction(tplName, p.weekStart).then((r) => { if (r.ok) setTplName(''); return r; }))}>Simpan minggu ini</button>
                 </div>
               </div>
@@ -292,7 +292,7 @@ export function WeekEditor(p: WeekProps) {
               <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
                 {LEAVE_KINDS.filter((k) => k !== p.leaves[`${pop.date}|${pop.host}`]).map((k) => <button key={k} type="button" className="btn ghost" onClick={() => setLeave(pop.date, pop.host!, k)}>{k}</button>)}
               </div>
-              <button type="button" className="btn ghost neg" onClick={() => setLeave(pop.date, pop.host!, null)}>Hapus libur (host masuk)</button>
+              <button type="button" className="btn ghost neg" onClick={() => { if (confirm(`Hapus libur ${pop.host} tanggal ${pop.date}? Host akan diberi tahu.`)) setLeave(pop.date, pop.host!, null); }}>Hapus libur (host masuk)</button>
               <span className="small muted">Host diberi tahu lewat notifikasi.</span>
             </>
           ) : pop.kind === 'empty' && pop.slot ? (
@@ -328,7 +328,7 @@ export function WeekEditor(p: WeekProps) {
                 );
               })}
               <span className="small muted">Pindah ke host</span>
-              <select defaultValue="" onChange={(e) => { if (e.target.value) assignTo(pop.date, pop.slot!, e.target.value); }}>
+              <select aria-label="Pindah ke host" defaultValue="" onChange={(e) => { if (e.target.value) assignTo(pop.date, pop.slot!, e.target.value); }}>
                 <option value="" disabled>Pilih host</option>
                 {p.hosts.filter((h) => h.code !== pop.host).map((h) => { const pr = problems(h.code, pop.date, pop.slot!); return <option key={h.code} value={h.code}>{h.label}{pr.length ? ` ⚠ ${pr.join(', ')}` : ''}</option>; })}
               </select>

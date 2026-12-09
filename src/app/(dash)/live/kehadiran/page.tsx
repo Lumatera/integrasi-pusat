@@ -103,7 +103,7 @@ export default async function KehadiranHostPage({ searchParams }: PageProps<'/li
                               <input type="hidden" name="id" value={e.id} />
                               <input name="clock_in" defaultValue={jamWib(e.clock_in)} aria-label="Jam masuk" style={{ width: 70 }} />
                               <input name="clock_out" defaultValue={jamWib(e.clock_out)} aria-label="Jam keluar" style={{ width: 70 }} />
-                              <input name="note" placeholder="Catatan" />
+                              <input aria-label="Catatan" name="note" placeholder="Catatan" />
                             </ActionForm>
                           </details>
                         ) : !e && !off ? (
@@ -112,7 +112,7 @@ export default async function KehadiranHostPage({ searchParams }: PageProps<'/li
                               <input type="hidden" name="host" value={r.host_code} /><input type="hidden" name="date" value={r.date} /><input type="hidden" name="slot" value={r.slot_no} />
                               <input name="clock_in" defaultValue={w.startLabel} aria-label="Jam masuk" style={{ width: 70 }} />
                               <input name="clock_out" defaultValue={w.endLabel} aria-label="Jam keluar" style={{ width: 70 }} />
-                              <input name="note" placeholder="Alasan, mis. HP mati" />
+                              <input aria-label="Alasan, mis. HP mati" name="note" placeholder="Alasan, mis. HP mati" />
                             </ActionForm>
                           </details>
                         ) : null}
@@ -153,7 +153,7 @@ export default async function KehadiranHostPage({ searchParams }: PageProps<'/li
                         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                           <ActionForm action={approveEntriesAction} submit={clean ? 'Setujui' : 'Setujui tetap'} inline><input type="hidden" name="ids" value={e.id} /></ActionForm>
                           <details><summary className="small">Tolak</summary>
-                            <ActionForm action={rejectEntryAction} submit="Tolak" inline danger><input type="hidden" name="id" value={e.id} /><input name="note" placeholder="Alasan" required /></ActionForm>
+                            <ActionForm action={rejectEntryAction} submit="Tolak" inline danger><input type="hidden" name="id" value={e.id} /><input aria-label="Alasan" name="note" placeholder="Alasan" required /></ActionForm>
                           </details>
                         </div>
                       </td>

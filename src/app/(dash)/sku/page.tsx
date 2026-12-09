@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db, rpc } from '@/lib/db';
-import { int, rp } from '@/lib/format';
-import { BundleTable, ImportForm, MappingForm, SingleTable, type BundleRow, type SingleRow } from './forms';
+import { int, platformLabel, rp } from '@/lib/format';
+import { BundleTable, ImportForm, MappingForm, SingleTable, SkuCodeList, type BundleRow, type SingleRow } from './forms';
 
 const TABS = [
   { id: 'single', label: 'SKU tunggal' },
@@ -51,6 +51,7 @@ export default async function SkuPage({ searchParams }: PageProps<'/sku'>) {
           <section className="panel stack">
             <h2>Petakan SKU marketplace</h2>
             <p className="small muted">Mapping memakai SKU ID marketplace (Shopee model_id, TikTok sku_id). WhatsApp memakai kode SKU di order. Mapping otomatis dibuat bila seller SKU sama persis dengan kode master; mapping manual tidak ditimpa.</p>
+            <SkuCodeList codes={codes} />
             <MappingForm codes={codes} />
           </section>
           <section className="panel stack">
@@ -62,7 +63,7 @@ export default async function SkuPage({ searchParams }: PageProps<'/sku'>) {
                   <tbody>
                     {health.unmapped.map((u) => (
                       <tr key={`${u.platform}:${u.platform_sku_id}`}>
-                        <td><span className={`tag ${u.platform}`}>{u.platform}</span></td>
+                        <td><span className={`tag ${u.platform}`}>{platformLabel(u.platform)}</span></td>
                         <td className="nowrap">{u.platform_sku_id}</td>
                         <td>{u.seller_sku ?? <span className="muted">–</span>}</td>
                         <td><span className="clip" title={u.name}>{u.name}</span></td>

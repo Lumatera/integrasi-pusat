@@ -118,7 +118,7 @@ export default async function CrmKomisiPage({ searchParams }: PageProps<'/crm'>)
           </p>
           <div className="stack" style={{ gap: 10 }}>
             {c.rows.map((r) => (
-              <ActionForm key={r.id} action={saveCrmCheck} submit="Simpan" inline>
+              <ActionForm key={r.id} action={saveCrmCheck} submit="Simpan" inline label={`Simpan pemeriksaan ${r.name}`}>
                 <input type="hidden" name="month" value={month} />
                 <input type="hidden" name="user_id" value={r.id} />
                 <b style={{ minWidth: 90 }}>{r.name}</b>
@@ -156,7 +156,7 @@ export default async function CrmKomisiPage({ searchParams }: PageProps<'/crm'>)
                       <td>{a.crm_user_id == null ? <span className="muted">belum</span> : csName.get(a.crm_user_id) ?? `CS ${a.crm_user_id}`}</td>
                       <td>{a.crm_user_id == null ? '–' : <a className="small" href={`/crm/saya?sebagai=${a.crm_user_id}`}>Lihat portal</a>}</td>
                       <td>
-                        <ActionForm action={linkCrmAccount} submit="Simpan" inline>
+                        <ActionForm action={linkCrmAccount} submit="Simpan" inline label={`Simpan tautan akun ${a.username}`}>
                           <input type="hidden" name="admin_id" value={a.id} />
                           <select name="crm_user_id" defaultValue={a.crm_user_id ?? ''} aria-label={`CS untuk akun ${a.username}`}>
                             <option value="">Tidak terhubung</option>
