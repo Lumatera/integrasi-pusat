@@ -66,8 +66,10 @@ export default async function ReportCetak({ searchParams }: { searchParams: Prom
     const kindLabel = p.kind === 'daily' ? 'Harian' : p.kind === 'weekly' ? 'Mingguan' : 'Bulanan';
     const prods = ORDER.map((c) => p.products.find((x) => x.code === c)!).filter(Boolean);
     const t = p.totals;
-    const nai = p.naiPct ?? 0.65;
-    const naiTxt = `${Math.round(nai * 100)}%`;
+    // Hak NAI hanya dari parameter. Bila kosong, tidak ada angka bawaan: tampil "–" dan masuk daftar perlu verifikasi.
+    const nai = p.naiPct;
+    const naiTxt = nai == null ? '–' : `${Math.round(nai * 100)}%`;
+    const naiRp = (v: number | null | undefined) => (v == null || nai == null ? '–' : rp(Math.round(v * nai)));
     const tarif = Object.fromEntries(prods.map((x) => [x.code, x.hargaDasar]));
     const days = p.dailyBy ?? p.daily.map((r) => ({ d: r.d, total: r.qty, DOMW50: 0, SIDEFW50: 0, DOMW100: 0, SIDEFW100: 0 }));
     const daysWithData = days.filter((r) => r.total > 0).length;
@@ -144,9 +146,9 @@ export default async function ReportCetak({ searchParams }: { searchParams: Prom
           <table className="doc-table doc-compact">
             <thead><tr><th>Jenis</th><th className="num">Qty</th><th className="num">Acuan 100%</th><th className="num">Acuan {naiTxt}</th><th>Perlakuan</th></tr></thead>
             <tbody>
-              <tr><td>Retur</td><td className="num">{int(ret.q)}</td><td className="num">{ret.v == null ? '–' : rp(ret.v)}</td><td className="num">{ret.v == null ? '–' : rp(Math.round(ret.v * nai))}</td>
+              <tr><td>Retur</td><td className="num">{int(ret.q)}</td><td className="num">{ret.v == null ? '–' : rp(ret.v)}</td><td className="num">{naiRp(ret.v)}</td>
                 <td>{p.formula === 'sales_only' ? 'Dilampirkan, bukan kewajiban (barang kembali dari customer)' : 'Mengurangi basis periode'}</td></tr>
-              <tr><td>Complimentary</td><td className="num">{int(comp.q)}</td><td className="num">{comp.v == null ? '–' : rp(comp.v)}</td><td className="num">{comp.v == null ? '–' : rp(Math.round(comp.v * nai))}</td>
+              <tr><td>Complimentary</td><td className="num">{int(comp.q)}</td><td className="num">{comp.v == null ? '–' : rp(comp.v)}</td><td className="num">{naiRp(comp.v)}</td>
                 <td>{p.formula === 'sales_only' ? (t.compDue !== undefined ? 'Kewajiban ke NAI, ditagihkan bulan ini' : 'Kewajiban ke NAI, ditagihkan di report bulanan') : 'Menambah basis periode'}</td></tr>
             </tbody>
           </table>
@@ -155,7 +157,7 @@ export default async function ReportCetak({ searchParams }: { searchParams: Prom
               <div className="doc-hero-side"><b>Rekap sales {t.invoice == null ? '–' : rp(t.invoice)}</b><span>+ complimentary {t.compDue == null ? '–' : rp(t.compDue)}</span></div></div>
           ) : null}
           <p className="doc-p">REKAP OPERASIONAL - BELUM DIREKONSILIASI PKS. Juni-Juli: basis = sales - retur + complimentary. Mulai Agustus: basis = sales saja (mingguan dan bulanan); retur dilampirkan dan bukan kewajiban; complimentary menjadi kewajiban ke NAI sebesar nilai acuan {naiTxt} dan ditagihkan di report bulanan. Tarif acuan pemilik: 50 ml {rp(tarif.DOMW50)}; 100 ml {rp(tarif.DOMW100)}.</p>
-          <p className="doc-p">Alokasi {Math.round((1 - nai) * 100)}% acuan: {alloc35 == null ? '–' : rp(alloc35)}. PKS: Gross Revenue penerimaan customer - biaya penjualan aktual = Net Revenue hak NAI; tidak dikalikan {naiTxt} lagi. HPP sudah termasuk hak NAI. Alokasi biaya AKN bukan laba otomatis.</p>
+          <p className="doc-p">Alokasi {nai == null ? '–' : `${Math.round((1 - nai) * 100)}%`} acuan: {alloc35 == null ? '–' : rp(alloc35)}. PKS: Gross Revenue penerimaan customer - biaya penjualan aktual = Net Revenue hak NAI; tidak dikalikan {naiTxt} lagi. HPP sudah termasuk hak NAI. Alokasi biaya AKN bukan laba otomatis.</p>
           <p className="doc-p">Gross Revenue, biaya penjualan aktual, progres kewajiban, dan pembayaran terverifikasi: menunggu rekonsiliasi Finance.</p>
           <h2 className="doc-h2">HPP Produksi sales - 50 ml {rp(prods.find((x) => x.code === 'DOMW50')?.hpp)} / 100 ml {rp(prods.find((x) => x.code === 'DOMW100')?.hpp)}</h2>
           <table className="doc-table doc-plain"><tbody>
@@ -192,12 +194,12 @@ export default async function ReportCetak({ searchParams }: { searchParams: Prom
                           <td>{r.label}</td>
                           <td className="num">{int(r.qty)}</td>
                           <td className="num">{v == null ? '–' : rp(v)}</td>
-                          <td className="num">{v == null ? '–' : rp(Math.round(v * nai))}</td>
+                          <td className="num">{naiRp(v)}</td>
                         </tr>
                       );
                     })}
                     <tr className="doc-total"><td colSpan={3}>TOTAL {k === 'retur' ? 'RETUR' : 'COMPLIMENTARY'}</td><td className="num">{int(g.q)}</td>
-                      <td className="num">{g.v == null ? '–' : rp(g.v)}</td><td className="num">{g.v == null ? '–' : rp(Math.round(g.v * nai))}</td></tr>
+                      <td className="num">{g.v == null ? '–' : rp(g.v)}</td><td className="num">{naiRp(g.v)}</td></tr>
                   </tbody>
                 </table>
               ) : <p className="doc-p">{empty}</p>}

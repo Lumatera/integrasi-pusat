@@ -32,7 +32,8 @@ export default async function WildGuide() {
         <section className="panel stack">
           <h2>Laporan</h2>
           <ul className="small stack" style={{ paddingLeft: 18 }}>
-            <li><b>Daily</b> = sales saja. <b>Weekly</b> = jumlah Daily. <b>Monthly</b> = Sales − Retur + Complimentary (sumber Barang In/Out), ditampilkan terpisah.</li>
+            <li><b>Daily</b> = sales saja. <b>Weekly</b> = jumlah Daily. <b>Monthly</b> mulai Agustus = sales saja (sama seperti Weekly), ditambah kewajiban complimentary yang ditagihkan bulan itu; retur hanya dilampirkan dan bukan kewajiban (sumber Barang In/Out).</li>
+            <li>Juni–Juli memakai metode lama: Sales − Retur + Complimentary. Metode yang dipakai mengikuti formula invoice di parameter pada tanggal periode.</li>
             <li>Laporan diterbitkan dengan status Final (snapshot tetap). Koreksi = versi revisi baru; versi lama berstatus Digantikan dan tetap tersimpan.</li>
             <li>Laporan pertama paling lambat 14 hari sejak launching, berikutnya tiap 7 hari.</li>
             <li>PDF: buka laporan di Report History, klik Cetak / Simpan PDF.</li>
@@ -50,7 +51,8 @@ export default async function WildGuide() {
           <h2>Revenue & hak NAI</h2>
           <ul className="small stack" style={{ paddingLeft: 18 }}>
             <li>Net Revenue = Gross − biaya penjualan. Hak NAI ≈ 65%. Porsi AKN 35% bukan laba bersih AKN.</li>
-            <li>Invoice Jun–Jul = (Sales − Retur + Comp) × 65%. Mulai Agustus = Sales × 65%, retur/comp dicatat terpisah. Berlaku sesuai tanggal di parameter.</li>
+            <li>Invoice Jun–Jul = (Sales − Retur + Comp) × hak NAI. Mulai Agustus = Sales × hak NAI; complimentary ditagihkan terpisah di report bulanan, retur dilampirkan dan bukan kewajiban. Berlaku sesuai tanggal di parameter.</li>
+            <li>Persentase hak NAI diambil dari parameter. Bila parameter kosong, nilai rekap NAI tampil “–” dan laporan memberi tanda perlu verifikasi; tidak ada angka bawaan.</li>
             <li>HPP tidak dipotong ulang. HPP 50ml Rp49.100, 100ml Rp73.000; HPP pengadaan = qty diterima × HPP.</li>
             <li><Verify>Perlu verifikasi</Verify> Harga dasar per pcs untuk nilai invoice belum ada di dokumen. Selama kosong, nilai invoice tidak dihitung.</li>
           </ul>

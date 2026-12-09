@@ -115,7 +115,8 @@ export interface ReportPayload {
 }
 
 // Susun isi laporan. Daily & Weekly: hanya sales (retur & complimentary tidak ikut).
-// Monthly: Sales − Retur + Complimentary. Nilai invoice mengikuti formula yang berlaku di periode.
+// Monthly: mengikuti formula periode — Juni–Juli (sales_minus_return_plus_comp) Sales − Retur + Complimentary;
+// mulai Agustus (sales_only) sales saja seperti weekly, complimentary jadi kewajiban terpisah dan retur hanya dilampirkan.
 export function buildReport(kind: ReportPayload['kind'], from: string, to: string, agg: AggRow[], adj: AdjRow[], p: ReportParams, now = new Date()): ReportPayload {
   const issues: string[] = [];
   const rows = agg.filter((r) => r.d >= from && r.d <= to);
@@ -129,6 +130,7 @@ export function buildReport(kind: ReportPayload['kind'], from: string, to: strin
   const channels = [...new Set(rows.map((r) => r.channel))].sort((a, b) => CHANNELS.indexOf(a as never) - CHANNELS.indexOf(b as never));
 
   if (!p.formula) issues.push('Formula invoice untuk periode ini belum ada di parameter.');
+  if (p.naiPct == null) issues.push('Persentase hak NAI belum diisi di parameter. Nilai rekap NAI tampil – sampai parameter diverifikasi.');
   if (p.formula && p.formulaAtEnd && p.formula !== p.formulaAtEnd) issues.push('Periode melewati perubahan formula invoice. Pisahkan laporan di tanggal perubahan formula.');
   if (p.naiPct == null) issues.push('Persentase hak NAI belum diisi di parameter.');
   const missingPrice = PRODUCT_CODES.filter((c) => p.hargaDasar[c] == null);
