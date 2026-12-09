@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { dateOnly, dateTime, platformLabel } from '@/lib/format';
 import type { Filters } from '@/lib/filters';
 
@@ -20,7 +21,8 @@ export function PageHead({ title, desc, f, updated, source, bare }: { title: str
 export function ErrorPanel({ error }: { error: unknown }) {
   return (
     <div className="notice" role="alert">
-      Data gagal dimuat: {error instanceof Error ? error.message : String(error)}. Cek halaman Sync &amp; Data Health.
+      Data gagal dimuat. Muat ulang halaman; bila masih gagal, cek <Link href="/health">Sync &amp; Data Health</Link>.
+      <details className="small muted"><summary>Detail teknis</summary>{error instanceof Error ? error.message : String(error)}</details>
     </div>
   );
 }

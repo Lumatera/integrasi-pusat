@@ -52,9 +52,11 @@ export function NumberInputs() {
     const onInput = (e: Event) => { const t = e.target; if (t instanceof HTMLInputElement && t.matches(SELECTOR)) reformatInput(t); };
     document.addEventListener('input', onInput, true);
     // Input yang muncul belakangan (pindah halaman, popover, form yang dibuka)
-    const mo = new MutationObserver(() => scan());
+    // Dibatasi sekali per frame: grafik & tabel memicu banyak mutasi DOM
+    let raf = 0;
+    const mo = new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; scan(); }); });
     mo.observe(document.body, { childList: true, subtree: true });
-    return () => { document.removeEventListener('input', onInput, true); mo.disconnect(); };
+    return () => { document.removeEventListener('input', onInput, true); mo.disconnect(); cancelAnimationFrame(raf); };
   }, []);
   return null;
 }

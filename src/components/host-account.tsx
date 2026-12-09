@@ -9,9 +9,12 @@ export function HostAccount({ code, logout }: { code: string; logout: () => Prom
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    const close = (e: Event) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); box.current?.querySelector<HTMLElement>('button')?.focus(); } };
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    document.addEventListener('focusin', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('focusin', close); document.removeEventListener('keydown', esc); };
   }, [open]);
   return (
     <div className="notif-bell" ref={box}>
@@ -19,7 +22,7 @@ export function HostAccount({ code, logout }: { code: string; logout: () => Prom
         {code.slice(0, 2)}
       </button>
       {open ? (
-        <div className="notif-pop host-menu" role="menu">
+        <div className="notif-pop host-menu">
           <b>Host {code}</b>
           <Link href="/akun" onClick={() => setOpen(false)}>Akun & ganti password</Link>
           <form action={logout}><button type="submit" className="btn ghost">Keluar</button></form>

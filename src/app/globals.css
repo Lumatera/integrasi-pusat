@@ -1,84 +1,87 @@
-/* Pusat Integrasi: sistem visual v3 (Des 2026). Mode terang: palet "Deep Ocean Serenity" pilihan pemilik (mode gelap: "Misty Rosewood", lihat di bawah):
-   Dark Slate Grey #283D3B (tombol utama, teks, KPI utama) · Stormy Teal #197278 (aksen: menu aktif, data, tautan) ·
-   Powder Petal #EDDDD4 (lembar konten). Latar luar putih, konten berada di lembar petal yang mengapung, panel/kartu putih
-   di dalamnya. Kedalaman dari lapisan nada + bayangan netral halus; tanpa gradien/glow. Huruf Geist, angka tabular.
-   Warna platform (TikTok, Shopee, WhatsApp) dan warna status (naik/turun/peringatan) tetap terpisah dari palet. */
+/* Pusat Integrasi: sistem visual v4 "Vice City" (9 Des 2026, pilihan pemilik). Palet senja Miami: malam ungu #2B1752
+   (tombol utama, KPI utama), pink Vice #C2185B (aksen: menu aktif, tautan), gradien senja pink→oranye→kuning (--vice)
+   hanya untuk elemen dekoratif (logo, penanda menu aktif, garis atas KPI utama). Mode gelap = malam Vice: latar ungu tua,
+   aksen pink neon. Semua pasangan teks divalidasi WCAG AA (>= 4,5:1), tepi isian >= 3:1. Warna platform & status terpisah. */
 :root {
   color-scheme: light dark;
   --canvas: #ffffff;            /* latar luar, di belakang menu samping */
-  --sheet: #f3e9e3;             /* lembar konten (Powder Petal, sedikit lebih muda dari #EDDDD4) */
-  --sheet-line: #e6d6cc;
+  --sheet: #f8edf4;             /* lembar konten (lilac senja) */
+  --sheet-line: #ebd8e6;
   --surface: #ffffff;           /* panel, kartu, tabel */
-  --surface-2: #fbf7f4;
-  --surface-3: #efe4dd;         /* isian tersegmentasi, hover */
-  --ink: #1f2e2c;
-  --ink-2: #3f504d;
-  --muted: #687673;
-  --line: #ebe1da;
-  --line-strong: #d8c7bc;
-  --primary: #283d3b;           /* tombol utama & KPI utama */
+  --surface-2: #fdf7fb;
+  --surface-3: #f1e2ee;         /* isian tersegmentasi, hover */
+  --ink: #23123a;
+  --ink-2: #45305e;
+  --muted: #5c4a70;
+  --line: #efe0eb;
+  --line-strong: #d9c3d5;
+  --line-ctl: #9a82a0;
+  --tag-shade: #000000;          /* tepi isian form, >= 3:1 vs panel */
+  --vice: linear-gradient(120deg, #ff4f9a 0%, #ff7a59 48%, #ffb547 100%); /* senja Vice: aksen dekoratif saja, tidak untuk teks */
+  --primary: #2b1752;           /* tombol utama & KPI utama */
   --primary-ink: #ffffff;
-  --accent: #197278;
+  --accent: #c2185b;
   --accent-ink: #ffffff;
-  --accent-soft: #e2efef;
-  --accent-line: #a8cdcf;
-  --pos: #237a4e;
-  --pos-soft: #e2f2e8;
-  --neg: #b4381c;
-  --neg-soft: #fbe9e3;
-  --warn: #9a5d0d;
-  --warn-soft: #f9eedb;
+  --accent-soft: #fce3ee;
+  --accent-line: #f0a6c6;
+  --pos: #1e7a4c;
+  --pos-soft: #e2f4ea;
+  --neg: #b3261e;
+  --neg-soft: #fde8e6;
+  --warn: #8a5508;
+  --warn-soft: #fbefd9;
   --shopee: #ee4d2d;
   --tiktok: #0f9aa0;
   --whatsapp: #1fa855;
-  --manual: #197278;
+  --manual: #c2185b;
   --nav: transparent;
-  --nav-ink: #3f504d;
-  --nav-active: #f3e9e3;
+  --nav-ink: #45305e;
+  --nav-active: #f8edf4;
   --radius-s: 8px;
   --radius-m: 10px;
   --radius-l: 12px;
-  --shadow-1: 0 1px 2px rgba(40, 61, 59, 0.06);
-  --shadow-2: 0 1px 2px rgba(40, 61, 59, 0.06), 0 8px 22px -6px rgba(40, 61, 59, 0.14);
-  --shadow-sheet: 0 1px 2px rgba(40, 61, 59, 0.05), 0 10px 30px -10px rgba(40, 61, 59, 0.16);
-  --shadow-pop: 0 18px 44px -8px rgba(31, 46, 44, 0.28);
+  --shadow-1: 0 1px 2px rgba(43, 23, 82, 0.06);
+  --shadow-2: 0 1px 2px rgba(43, 23, 82, 0.06), 0 8px 22px -6px rgba(43, 23, 82, 0.14);
+  --shadow-sheet: 0 1px 2px rgba(43, 23, 82, 0.05), 0 10px 30px -10px rgba(43, 23, 82, 0.16);
+  --shadow-pop: 0 18px 44px -8px rgba(35, 18, 58, 0.28);
   --font: var(--font-geist), system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: var(--font-geist-mono), ui-monospace, 'SF Mono', Menlo, monospace;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-/* Mode gelap: palet "Misty Rosewood" pilihan pemilik — Charcoal #5A5353 (garis, isian, bar) · Dusty Mauve #A07178
-   (aksen; dicerahkan agar terbaca) · Almond Silk #E6CCBE (tombol utama, KPI utama, teks). Lapisan latar diturunkan
-   dari Charcoal yang lebih gelap supaya teks tetap kontras dan lapisan tetap terbedakan. */
+/* Mode gelap: malam Vice — latar ungu tua berlapis (#120A22 → #1B1032 → #24163D), aksen pink neon #FF7AB3,
+   tombol utama pink #FF5FA2 dengan teks ungu tua. Kontras teks >= 4,5:1 di semua lapisan. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --canvas: #1f1c1c;
-    --sheet: #2a2626;
-    --sheet-line: #3a3434;
-    --surface: #363030;
-    --surface-2: #3b3535;
-    --surface-3: #443d3d;
-    --ink: #f2e6df;
-    --ink-2: #d9cbc4;
-    --muted: #b0a29d;
-    --line: #4a4242;
-    --line-strong: #5a5353;
-    --primary: #e6ccbe;
-    --primary-ink: #2a2626;
-    --accent: #d2a1a8;
-    --accent-ink: #1f1c1c;
-    --accent-soft: #4a383b;
-    --accent-line: #7a5a5f;
-    --pos: #8fd0a6;
-    --pos-soft: #29382f;
-    --neg: #ff9a80;
-    --neg-soft: #48302a;
-    --warn: #e9bd6e;
-    --warn-soft: #463a24;
-    --manual: #d2a1a8;
+    --canvas: #120a22;
+    --sheet: #1b1032;
+    --sheet-line: #2e1f4a;
+    --surface: #24163d;
+    --surface-2: #2a1b45;
+    --surface-3: #33234f;
+    --ink: #fbeff7;
+    --ink-2: #e2cfe6;
+    --muted: #bba8ce;
+    --line: #3a2a57;
+    --line-strong: #4f3c70;
+    --line-ctl: #8670a3;
+    --tag-shade: #ffffff;
+    --primary: #ff5fa2;
+    --primary-ink: #1b1032;
+    --accent: #ff7ab3;
+    --accent-ink: #1b1032;
+    --accent-soft: #45204f;
+    --accent-line: #8a3c76;
+    --pos: #6fe3b0;
+    --pos-soft: #173a33;
+    --neg: #ff8f80;
+    --neg-soft: #4a1f2e;
+    --warn: #ffc56b;
+    --warn-soft: #3f2f22;
+    --manual: #ff7ab3;
     --nav: transparent;
-    --nav-ink: #d9cbc4;
-    --nav-active: #2a2626;
+    --nav-ink: #e2cfe6;
+    --nav-active: #1b1032;
     --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(230, 204, 190, 0.04);
     --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 24px -8px rgba(0, 0, 0, 0.55);
     --shadow-sheet: inset 0 1px 0 rgba(230, 204, 190, 0.05), 0 14px 34px -10px rgba(0, 0, 0, 0.6);
@@ -104,7 +107,7 @@ a:not([class]):hover { text-decoration-color: currentColor; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 a, button, select, summary, [role='button'] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.notif-pop, .cal-pop, .host-menu, .wk-pop, .wk-menu-body { overscroll-behavior: contain; }
+.notif-pop, .cal-pop, .host-menu, .wk-pop, .wk-menu-body, .nav { overscroll-behavior: contain; }
 .skip-link { position: absolute; left: 12px; top: -60px; z-index: 100; background: var(--accent); color: var(--accent-ink); padding: 8px 14px; border-radius: var(--radius-s); font-weight: 600; text-decoration: none; transition: top 0.15s; }
 .skip-link:focus-visible { top: 12px; }
 main:focus { outline: none; }
@@ -121,7 +124,7 @@ code, .mono { font-family: var(--mono); font-size: 0.92em; }
 .pos { color: var(--pos); }
 .neg { color: var(--neg); }
 .nowrap { white-space: nowrap; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* ===== Shell & menu samping ===== */
 /* minmax(0, 1fr): kolom konten selalu = sisa layar (1fr biasa bisa membesar mengikuti isi terlebar lalu meluber ke kanan) */
@@ -191,7 +194,7 @@ code, .mono { font-family: var(--mono); font-size: 0.92em; }
 .seg [aria-pressed='true'], .seg [aria-current='true'] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); font-weight: 600; }
 .field { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
 .field input, .field select, .input {
-  border: 1px solid var(--line-strong); background: var(--surface); border-radius: var(--radius-s); padding: 5px 9px; font-size: 12.5px; color: var(--ink);
+  border: 1px solid var(--line-ctl); background: var(--surface); border-radius: var(--radius-s); padding: 5px 9px; font-size: 12.5px; color: var(--ink);
   color-scheme: light dark; transition: border-color 0.15s, box-shadow 0.15s;
 }
 .field input:hover, .field select:hover, .input:hover { border-color: var(--muted); }
@@ -223,7 +226,7 @@ code, .mono { font-family: var(--mono); font-size: 0.92em; }
   display: flex; flex-direction: column; gap: 6px; min-width: 0; box-shadow: var(--shadow-1); overflow: hidden;
   transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s var(--ease);
 }
-.kpi:hover { border-color: var(--line-strong); box-shadow: var(--shadow-2); transform: translateY(-1px); }
+.kpi:hover { border-color: var(--line-strong); }
 .kpi .label { font-size: 12.5px; font-weight: 500; color: var(--muted); }
 .kpi .value { font-size: 25px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi .sub { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: auto; }
@@ -261,9 +264,9 @@ table.t tbody tr { transition: background-color 0.12s; }
 table.t tbody tr:hover { background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
 table.t td .clip { display: block; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 500; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong); white-space: nowrap; background: var(--surface); }
-.tag.shopee, .tag.shopee_ads { color: var(--shopee); border-color: transparent; background: color-mix(in srgb, var(--shopee) 11%, var(--surface)); }
-.tag.tiktok_shop, .tag.tiktok_ads { color: var(--tiktok); border-color: transparent; background: color-mix(in srgb, var(--tiktok) 12%, var(--surface)); }
-.tag.whatsapp { color: var(--whatsapp); border-color: transparent; background: color-mix(in srgb, var(--whatsapp) 12%, var(--surface)); }
+.tag.shopee, .tag.shopee_ads { color: color-mix(in srgb, var(--shopee) 72%, var(--tag-shade)); border-color: transparent; background: color-mix(in srgb, var(--shopee) 11%, var(--surface)); }
+.tag.tiktok_shop, .tag.tiktok_ads { color: color-mix(in srgb, var(--tiktok) 72%, var(--tag-shade)); border-color: transparent; background: color-mix(in srgb, var(--tiktok) 12%, var(--surface)); }
+.tag.whatsapp { color: color-mix(in srgb, var(--whatsapp) 68%, var(--tag-shade)); border-color: transparent; background: color-mix(in srgb, var(--whatsapp) 12%, var(--surface)); }
 .tag.shopee::before, .tag.shopee_ads::before, .tag.tiktok_shop::before, .tag.tiktok_ads::before, .tag.whatsapp::before { content: ''; width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
 .tag.ok { color: var(--pos); background: var(--pos-soft); border-color: transparent; }
 .tag.bad { color: var(--neg); background: var(--neg-soft); border-color: transparent; }
@@ -276,7 +279,7 @@ table.t td .clip { display: block; max-width: 360px; overflow: hidden; text-over
 .notice[role='alert'] { border-color: color-mix(in srgb, var(--neg) 35%, transparent); background: var(--neg-soft); }
 .notice[role='alert']::before { content: '!'; font-style: normal; background: var(--neg); }
 .notice[role='status'] { border-color: color-mix(in srgb, var(--warn) 35%, transparent); background: var(--warn-soft); }
-.notice[role='status']::before { content: '!'; font-style: normal; background: var(--warn); color: #fff; }
+.notice[role='status']::before { content: '!'; font-style: normal; background: var(--warn); color: var(--surface); }
 .empty { padding: 32px; text-align: center; color: var(--muted); font-size: 13px; border: 1px dashed var(--line-strong); border-radius: var(--radius-m); background: var(--surface-2); }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink);
@@ -311,7 +314,7 @@ table.t td .clip { display: block; max-width: 360px; overflow: hidden; text-over
 }
 .login form { width: min(400px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); padding: 32px; display: flex; flex-direction: column; gap: 16px; box-shadow: var(--shadow-2); }
 .login label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; }
-.login input { border: 1px solid var(--line-strong); border-radius: var(--radius-s); padding: 10px 12px; background: var(--surface); transition: border-color 0.15s, box-shadow 0.15s; }
+.login input { border: 1px solid var(--line-ctl); border-radius: var(--radius-s); padding: 10px 12px; background: var(--surface); transition: border-color 0.15s, box-shadow 0.15s; }
 .login input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 .login .err { color: var(--neg); font-size: 13px; }
 
@@ -350,12 +353,12 @@ fieldset { min-width: 0; max-width: 100%; }
   .grid-2 { grid-template-columns: minmax(0, 1fr); }
   h1 { font-size: 22px; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 .chart-tip { display: flex; flex-direction: column; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font-size: 12px; color: var(--ink); box-shadow: var(--shadow-pop); }
 .chart-tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
 /* Input di area konten (form pengaturan, filter bulan) mengikuti tema */
 .content input:not([type='checkbox']):not([type='radio']):not([type='hidden']), .content select, .content textarea {
-  border: 1px solid var(--line-strong); background: var(--surface); border-radius: var(--radius-s); padding: 6px 9px; font-size: 13px; color: var(--ink); color-scheme: light dark;
+  border: 1px solid var(--line-ctl); background: var(--surface); border-radius: var(--radius-s); padding: 6px 9px; font-size: 13px; color: var(--ink); color-scheme: light dark;
 }
 .content input:disabled, .content select:disabled { opacity: 0.6; }
 .content fieldset:disabled { opacity: 0.85; }
@@ -432,7 +435,8 @@ button.dcal-d:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 /* Grid jadwal host */
 .t.sched th, .t.sched td { padding: 3px 4px; text-align: center; font-size: 12px; }
 .t.sched th.tiktok { color: var(--tiktok); } .t.sched th.shopee { color: var(--shopee); }
-.t.sched td.cell { min-width: 58px; color: #1d1d1d; }
+.t.sched td.cell { min-width: 58px; color: var(--ink); }
+.t.sched td.cell:is(.libur, .bentrok, .nonstop, .kosong) { color: #1d1d1d; }
 .t.sched { table-layout: auto; } .t.sched td.cell select { appearance: none; -webkit-appearance: none; text-align: center; }
 .t.sched td.cell select option { color: var(--ink); background: var(--surface); }
 .t.sched td.cell select { width: 100%; background: transparent !important; border: 0 !important; padding: 2px !important; font-size: 12px !important; color: inherit !important; }
@@ -514,7 +518,7 @@ button.dcal-d:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .notif-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
 .notif-btn:hover { background: var(--line); }
 .notif-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.notif-count { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--neg); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.notif-count { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--neg); color: var(--surface); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .notif-pop { position: absolute; right: 0; top: calc(100% + 8px); width: min(380px, calc(100vw - 32px)); max-height: min(70vh, 560px); overflow: auto; z-index: 50; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .notif-head { display: flex; justify-content: space-between; align-items: baseline; }
 details.panel > summary { cursor: pointer; list-style: none; display: flex; gap: 10px; align-items: baseline; }
@@ -595,7 +599,7 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-s); paddin
 .seg button, .seg a { display: inline-flex; align-items: center; padding: 0 10px; }
 .fb-range {
   display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-h); padding: 0 8px 0 10px; flex: none;
-  border: 1px solid var(--line-strong); border-radius: var(--radius-s); background: var(--surface); color: var(--muted);
+  border: 1px solid var(--line-ctl); border-radius: var(--radius-s); background: var(--surface); color: var(--muted);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .fb-range:hover { border-color: var(--muted); }
@@ -604,7 +608,7 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-s); paddin
 .fb-range input:focus-visible { outline: none; }
 .fb-tz { font-size: 10.5px; font-weight: 600; color: var(--muted); background: var(--surface-3); border-radius: 4px; padding: 1px 5px; }
 .fb-select {
-  height: var(--ctl-h); flex: none; appearance: none; -webkit-appearance: none; border: 1px solid var(--line-strong); border-radius: var(--radius-s);
+  height: var(--ctl-h); flex: none; appearance: none; -webkit-appearance: none; border: 1px solid var(--line-ctl); border-radius: var(--radius-s);
   background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23646b77' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center;
   color: var(--ink); padding: 0 28px 0 10px; font-size: 12.5px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; color-scheme: light dark;
 }
@@ -643,12 +647,12 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-s); paddin
 }
 
 /* ===== Warna seri grafik (divalidasi skill dataviz 8 Des 2026: lightness, chroma, CVD, kontras; terang vs #fff, gelap vs #1a2928) =====
-   Urutan tetap, tidak diputar: 1 teal · 2 amber · 3 biru baja · 4 oranye · 5 magenta. Seri ke-6 dilipat ke "Lainnya" (abu).
+   Urutan tetap, tidak diputar (v4 Vice, divalidasi ulang 9 Des): 1 pink · 2 amber · 3 ungu · 4 toska · 5 oranye. Seri ke-6 dilipat ke "Lainnya" (abu).
    Amber terang di bawah 3:1 terhadap putih: selalu disertai legenda + tooltip. Platform tetap --tiktok / --shopee. */
-:root { --s1: #00939d; --s2: #c48a14; --s3: #3a6ee0; --s4: #e8502f; --s5: #b8327a; --s-other: #a3a9a8; --chart-grid: #f0e8e3; }
+:root { --s1: #d6337a; --s2: #b37d10; --s3: #6a5ae0; --s4: #00939d; --s5: #e8502f; --s-other: #86808c; --chart-grid: #f3e6ef; }
 @media (prefers-color-scheme: dark) {
-  /* Gelap (Misty Rosewood): 1 mawar · 2 biru · 3 amber · 4 teal · 5 oranye, divalidasi vs kartu #363030 */
-  :root { --s1: #d0708a; --s2: #5f8fe0; --s3: #bf8a2b; --s4: #2aa39a; --s5: #e0633e; --s-other: #7a706d; --chart-grid: #443d3d; }
+  /* Gelap (malam Vice): urutan sama, divalidasi vs kartu #24163d */
+  :root { --s1: #e8508f; --s2: #c98a1e; --s3: #7d78e6; --s4: #1fa3ae; --s5: #e2603f; --s-other: #8f839f; --chart-grid: #33234f; }
 }
 .legend span { display: inline-flex; align-items: center; color: var(--ink-2); }
 .legend i.line { width: 14px; height: 2px; border-radius: 2px; }
@@ -680,7 +684,7 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-s); paddin
   transition: width 0.2s var(--ease), box-shadow 0.2s var(--ease), border-radius 0.2s; }
 .nav-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
 .nav-top .brand { padding: 2px 6px; min-width: 0; }
-.brand-mark { width: 32px; height: 32px; border-radius: 9px; background: var(--primary); color: var(--primary-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(31, 46, 44, 0.2); }
+.brand-mark { width: 32px; height: 32px; border-radius: 9px; background: var(--primary); color: var(--primary-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(35, 18, 58, 0.2); }
 .brand-text { overflow: hidden; } .brand b, .brand-text > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rail-toggle { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; transition: background-color 0.15s, color 0.15s; }
 .rail-toggle:hover { background: color-mix(in srgb, var(--sheet) 70%, var(--canvas)); color: var(--ink); }
@@ -744,14 +748,13 @@ h1 { font-weight: 600; letter-spacing: -0.03em; }
 .panel { box-shadow: var(--shadow-1); }
 .panel-head h2::before { display: none; }
 .kpi { box-shadow: var(--shadow-1); }
-.kpi:hover { box-shadow: var(--shadow-2); }
 .kpi.lead { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); box-shadow: var(--shadow-2); }
 .kpi.lead::after { display: none; }
 .kpi.lead .label, .kpi.lead .sub { color: color-mix(in srgb, var(--primary-ink) 76%, transparent); }
 .kpi.lead .delta { background: color-mix(in srgb, var(--primary-ink) 16%, transparent); color: var(--primary-ink); }
 .btn { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); border-radius: var(--radius-s);
-  box-shadow: 0 1px 2px rgba(31, 46, 44, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
-.btn:hover { background: color-mix(in srgb, var(--primary) 88%, var(--ink)); box-shadow: 0 2px 8px -2px rgba(31, 46, 44, 0.3); }
+  box-shadow: 0 1px 2px rgba(35, 18, 58, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+.btn:hover { background: color-mix(in srgb, var(--primary) 88%, var(--ink)); box-shadow: 0 2px 8px -2px rgba(35, 18, 58, 0.3); }
 .btn.ghost { border-radius: var(--radius-s); }
 .seg, .tabs { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .login { background: var(--sheet); }
@@ -761,3 +764,32 @@ h1 { font-weight: 600; letter-spacing: -0.03em; }
 .brand-mark { font-size: 0; position: relative; }
 .brand-mark::before { content: ''; position: absolute; inset: 5px; background: var(--primary-ink);
   -webkit-mask: url('/brand/scentplus-mark.png') center / contain no-repeat; mask: url('/brand/scentplus-mark.png') center / contain no-repeat; }
+
+/* ===================================================================================================
+   v4 "Vice City" — sentuhan senja (gradien --vice) hanya di elemen dekoratif + perbaikan audit aksesibilitas 9 Des
+   =================================================================================================== */
+html { scroll-padding-top: 72px; }
+.host-shell { scroll-padding-bottom: 96px; }
+.brand-mark { background: var(--vice); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 14px -4px rgba(255, 79, 154, 0.55); }
+.brand-mark::before { background: #ffffff; }
+.nav-subs a[aria-current='page']::before { background: var(--vice); width: 3px; }
+.host-tabs a[aria-current='page'] { box-shadow: inset 0 2px 0 0 #ff4f9a; }
+.kpi.lead { position: relative; overflow: hidden; }
+.kpi.lead::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--vice); }
+.btn:hover { background: color-mix(in srgb, var(--primary) 86%, var(--canvas)); box-shadow: 0 2px 10px -2px color-mix(in srgb, var(--primary) 45%, transparent); }
+.btn { box-shadow: 0 1px 2px rgba(35, 18, 58, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+a:not(.btn):not(.nav-link) { text-underline-offset: 2px; }
+::selection { background: color-mix(in srgb, #ff4f9a 30%, transparent); }
+@media (prefers-color-scheme: dark) {
+  .content { background-image: radial-gradient(900px 420px at 100% -10%, color-mix(in srgb, #ff4f9a 9%, transparent), transparent 65%); }
+}
+/* Portal host (dibuka di ponsel): isian & tombol mengikuti tema, 16px agar iOS tidak zoom, target sentuh 44px */
+.host-content :is(input:not([type='checkbox']):not([type='radio']):not([type='hidden']), select, textarea) {
+  font: inherit; font-size: 16px; min-height: 44px; border: 1px solid var(--line-ctl); border-radius: var(--radius-s);
+  padding: 8px 10px; background: var(--surface); color: var(--ink); color-scheme: light dark; max-width: 100%;
+}
+.host-content :is(input, select, textarea):focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); }
+.host-content .btn { min-height: 44px; }
+.host-content summary { padding: 10px 0; }
+.pager { justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

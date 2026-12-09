@@ -14,7 +14,7 @@ export async function loginAction(_prev: { error?: string } | undefined, form: F
   }).catch(() => null);
   if (!res) return { error: 'Server login tidak bisa dihubungi. Coba lagi.' };
   const body = await res.json().catch(() => ({}));
-  if (!res.ok || !body.token) return { error: 'Login atau password salah.' };
+  if (!res.ok || !body.token) return { error: 'Login atau password salah. Periksa huruf besar/kecil, atau minta admin mengatur ulang password.' };
   const store = await cookies();
   store.set(SESSION_COOKIE, body.token, {
     httpOnly: true, secure: true, sameSite: 'lax', path: '/', expires: new Date(body.expires_at),

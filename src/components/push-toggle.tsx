@@ -46,25 +46,28 @@ export function PushToggle({ vapidKey }: { vapidKey: string | null }) {
       const r = await subscribePushAction(sub.toJSON() as { endpoint: string; keys?: { p256dh?: string; auth?: string } }, navigator.userAgent);
       if (r.error) { setMsg(r.error); setSt('mati'); return; }
       setSt('aktif'); setMsg('Notifikasi aktif di perangkat ini.');
-    } catch (e) { setMsg(`Gagal mengaktifkan: ${(e as Error).message}`); setSt('mati'); }
+    } catch (e) { setMsg(`Gagal mengaktifkan: ${(e as Error).message}. Coba lagi, atau periksa izin notifikasi di pengaturan browser.`); setSt('mati'); }
   };
   const disable = async () => {
     setSt('proses');
-    const reg = await navigator.serviceWorker.getRegistration('/');
-    const sub = reg ? await reg.pushManager.getSubscription() : null;
-    if (sub) { await unsubscribePushAction(sub.endpoint); await sub.unsubscribe(); }
-    setSt('mati'); setMsg('Notifikasi di perangkat ini dimatikan.');
+    try {
+      const reg = await navigator.serviceWorker.getRegistration('/');
+      const sub = reg ? await reg.pushManager.getSubscription() : null;
+      if (sub) { await unsubscribePushAction(sub.endpoint); await sub.unsubscribe(); }
+      setSt('mati'); setMsg('Notifikasi di perangkat ini dimatikan.');
+    } catch (e) { setSt('aktif'); setMsg(`Gagal mematikan: ${(e as Error).message}. Coba lagi, atau matikan izin notifikasi di pengaturan browser.`); }
   };
 
   return (
     <div className="push-toggle">
-      {st === 'cek' || st === 'proses' ? <span className="small muted">Memeriksa perangkat…</span>
-        : st === 'aktif' ? <><span className="small pos">Notifikasi ponsel aktif di perangkat ini.</span><button type="button" className="btn ghost" onClick={disable}>Matikan</button></>
+      {st === 'cek' ? <span className="small muted">Memeriksa perangkat…</span>
+        : st === 'proses' ? <span className="small muted">Memproses…</span>
+        : st === 'aktif' ? <><span className="small pos">Notifikasi ponsel aktif di perangkat ini.</span><button type="button" className="btn ghost" onClick={disable}>Matikan notifikasi</button></>
         : st === 'mati' ? <button type="button" className="btn" onClick={enable}>Aktifkan notifikasi di ponsel</button>
         : st === 'ditolak' ? <span className="small">Izin notifikasi diblokir. Buka pengaturan browser untuk situs ini, izinkan Notifikasi, lalu muat ulang.</span>
         : st === 'pasang-dulu' ? <span className="small">Di iPhone: ketuk tombol Bagikan lalu <b>Tambah ke Layar Utama</b>, buka Pusat Integrasi dari ikon itu, lalu aktifkan notifikasi di sini.</span>
         : <span className="small muted">Browser ini belum mendukung notifikasi push.</span>}
-      {msg ? <span className="small muted">{msg}</span> : null}
+      <span className="small muted" aria-live="polite">{msg ?? ''}</span>
     </div>
   );
 }

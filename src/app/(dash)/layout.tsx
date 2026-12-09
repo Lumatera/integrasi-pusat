@@ -42,7 +42,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
         <a className="skip-link" href="#konten">Lompat ke konten</a>
         <NumberInputs />
         <header className="host-header">
-          <h1 className="host-title">Live Commerce - My Performance</h1>
+          <p className="host-title">Live Commerce – My Performance</p>
           <div className="row" style={{ gap: 8 }}>
             <NotifBell unread={me.unread ?? 0}><PushToggle vapidKey={process.env.VAPID_PUBLIC_KEY ?? null} /></NotifBell>
             <HostAccount code={me.hostCode} logout={logoutAction} />

@@ -19,6 +19,9 @@ export interface ShopOption { id: string; label: string; platform: string }
 // Halaman tanpa filter tanggal (master data & operasional)
 const NO_FILTER = ['/sku', '/health', '/settings', '/decisions'];
 
+// Mengetik tahun lewat keyboard menghasilkan 0002 → 0020 → 0202 → 2026; muat ulang data hanya untuk tahun yang masuk akal.
+const okDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && Number(v.slice(0, 4)) >= 2000;
+
 export function FilterBar({ shops }: { shops: ShopOption[] }) {
   const router = useRouter();
   const path = usePathname();
@@ -49,9 +52,9 @@ export function FilterBar({ shops }: { shops: ShopOption[] }) {
       </select>
       <div className="fb-range" role="group" aria-label="Rentang tanggal kustom (WIB)" title="Tanggal dalam WIB">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /></svg>
-        <input type="date" aria-label="Dari tanggal" value={f.from} max={f.to} onChange={(e) => e.target.value && update({ preset: 'custom', from: e.target.value, to: f.to })} />
+        <input type="date" aria-label="Dari tanggal" value={f.from} max={f.to} onChange={(e) => okDate(e.target.value) && update({ preset: 'custom', from: e.target.value, to: f.to })} />
         <span aria-hidden="true">–</span>
-        <input type="date" aria-label="Sampai tanggal" value={f.to} min={f.from} onChange={(e) => e.target.value && update({ preset: 'custom', from: f.from, to: e.target.value })} />
+        <input type="date" aria-label="Sampai tanggal" value={f.to} min={f.from} onChange={(e) => okDate(e.target.value) && update({ preset: 'custom', from: f.from, to: e.target.value })} />
         <span className="fb-tz" aria-hidden="true">WIB</span>
       </div>
       <select className="fb-select" aria-label="Platform" value={f.platform} onChange={(e) => update({ platform: e.target.value === 'all' ? null : e.target.value, shop: null })}>
@@ -66,7 +69,7 @@ export function FilterBar({ shops }: { shops: ShopOption[] }) {
           <option key={s.id} value={s.id}>{s.label}</option>
         ))}
       </select>
-      {pending ? <span className="fb-pending" role="status">Memuat…</span> : null}
+      <span className={pending ? 'fb-pending' : 'sr-only'} role="status">{pending ? 'Memuat…' : ''}</span>
     </div>
   );
 }

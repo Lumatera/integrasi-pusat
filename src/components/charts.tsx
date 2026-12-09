@@ -3,7 +3,14 @@
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
+import { useSyncExternalStore } from 'react';
 import { int, pct, rp } from '@/lib/format';
+
+// Animasi Recharts digerakkan JavaScript (tidak ikut reset CSS); matikan bila pengguna memilih kurangi gerakan.
+const RM = '(prefers-reduced-motion: reduce)';
+const useReducedMotion = () => useSyncExternalStore(
+  (cb) => { const m = window.matchMedia(RM); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); },
+  () => window.matchMedia(RM).matches, () => false);
 
 export interface Series { key: string; label: string; color: string; dash?: string }
 type VF = 'rp' | 'int' | 'pct';
@@ -75,8 +82,10 @@ export function TrendChart({ data, series, x = 'date', kind = 'line', format = '
   data: Record<string, unknown>[]; series: Series[]; x?: string; kind?: 'line' | 'bar' | 'area'; format?: VF; height?: number; stacked?: boolean;
   hint?: Hint; xInterval?: number;
 }) {
-  if (!data.length) return <div className="empty">Belum ada data pada rentang ini.</div>;
-  const common = { data, margin: { top: 10, right: 12, bottom: 0, left: 0 } };
+  const still = useReducedMotion();
+  if (!data.length) return <div className="empty">Belum ada data pada rentang ini. Coba perluas rentang tanggal di atas.</div>;
+  const anim = still ? { isAnimationActive: false } : { animationDuration: 450 };
+  const common = { data, margin: { top: 10, right: 12, bottom: 0, left: 0 }, accessibilityLayer: true };
   const tick = { fontSize: 11.5, fill: 'var(--muted)' };
   const cursor = kind === 'bar'
     ? { fill: 'color-mix(in srgb, var(--accent) 7%, transparent)', radius: 6 }
@@ -100,7 +109,7 @@ export function TrendChart({ data, series, x = 'date', kind = 'line', format = '
             <BarChart {...common} barGap={4} barCategoryGap="22%">
               {axes}
               {series.map((s, i) => (
-                <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} maxBarSize={24} animationDuration={450}
+                <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} maxBarSize={24} {...anim}
                   stackId={stacked ? 'a' : undefined}
                   radius={stacked ? undefined : [4, 4, 0, 0]} shape={stacked ? stackShape(keys, i) : undefined}
                   stroke={stacked ? 'var(--surface)' : undefined} strokeWidth={stacked ? 2 : 0}
@@ -113,7 +122,7 @@ export function TrendChart({ data, series, x = 'date', kind = 'line', format = '
               {series.map((s) => (
                 <Area key={s.key} dataKey={s.key} name={s.label} stroke={s.color} fill={s.color} fillOpacity={0.1} strokeWidth={2}
                   strokeLinecap="round" strokeLinejoin="round" stackId={stacked ? 'a' : undefined} type="monotone" dot={false}
-                  activeDot={activeDot(s.color)} animationDuration={450} />
+                  activeDot={activeDot(s.color)} {...anim} />
               ))}
             </AreaChart>
           ) : (
@@ -121,7 +130,7 @@ export function TrendChart({ data, series, x = 'date', kind = 'line', format = '
               {axes}
               {series.map((s) => (
                 <Line key={s.key} dataKey={s.key} name={s.label} stroke={s.color} strokeWidth={2} strokeDasharray={s.dash} strokeLinecap="round"
-                  strokeLinejoin="round" dot={false} activeDot={s.dash ? false : activeDot(s.color)} type="monotone" connectNulls={false} animationDuration={450} />
+                  strokeLinejoin="round" dot={false} activeDot={s.dash ? false : activeDot(s.color)} type="monotone" connectNulls={false} {...anim} />
               ))}
             </LineChart>
           )}
