@@ -4708,7 +4708,7 @@ async function waProbe(req: Request, h: Record<string, string>): Promise<Respons
   const cid = typeof body?.connection_id === 'string' ? body.connection_id : '';
   const path = typeof body?.path === 'string' ? body.path : '';
   if (!/^[0-9a-f-]{36}$/.test(cid)) return json({ error: 'connection_id tidak valid' }, 400, h);
-  if (!['/me', '/chats', '/orders'].includes(path) && !/^\/chats\/[^/]+$/.test(path)) {
+  if (!['/me', '/chats', '/orders'].includes(path) && !/^\/chats\/[^/]+$/.test(path) && !/^\/metrics\/(cs-points|cs-breakdown|outbound|closing|total-leads)$/.test(path)) {
     return json({ error: 'Path tidak diizinkan' }, 400, h);
   }
   const { data: conn } = await db.from('marketplace_connections').select('*').eq('id', cid).eq('marketplace', 'wacommerce').maybeSingle();
@@ -4805,10 +4805,62 @@ async function runWaSync(conn: any): Promise<Record<string, unknown>> {
   const chats = await waFetch(conn, '/chats');
   const cRows = chats.filter((c) => c?.waId).map((c) => waChatRow(conn.id, c));
   await upsertLive('wa_chats', cRows, 'connection_id,wa_id');
-  const result = { orders: oRows.length, chats: cRows.length, finished_at: new Date().toISOString() };
+  const metrics = await runWaMetricsSync(conn).catch((e) => ({ error: (e as Error).message }));
+  const result = { orders: oRows.length, chats: cRows.length, metrics, finished_at: new Date().toISOString() };
   await setState(`wa:${conn.id}:last_sync`, JSON.stringify(result));
   await db.from('marketplace_connections').update({ last_error: null }).eq('id', conn.id);
   return result;
+}
+
+// Metrik CS per bulan kalender WIB (endpoint /metrics/*, periode [from,to)) untuk modul CRM › Komisi CS.
+// Tiap sinkron: bulan berjalan dan bulan lalu. Sekali di awal: semua bulan sejak WA_METRICS_START.
+const WA_METRICS_START = '2026-07';
+
+async function waMetric(key: string, conn: any, metric: string, month: string): Promise<any> {
+  const [y, m] = month.split('-').map(Number);
+  const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+  const path = `/metrics/${metric}?from=${month}-01&to=${next}-01`;
+  const res = await fetch(`${WA_BASE}${path}`, { headers: { authorization: `Bearer ${key}`, accept: 'application/json' } });
+  const j: any = await res.json().catch(() => null);
+  rawLog('whatsapp', conn.id, path, {}, res.status, j ?? { error: `HTTP ${res.status}` });
+  if (!res.ok || !j?.ok || !j?.data) throw new Error(`Wacommerce ${path}: HTTP ${res.status}`);
+  return j.data;
+}
+
+async function waMetricsMonth(key: string, conn: any, month: string): Promise<number> {
+  const [bd, ob, cl, tl] = await Promise.all(['cs-breakdown', 'outbound', 'closing', 'total-leads'].map((mt) => waMetric(key, conn, mt, month)));
+  const outBy = new Map<number, number>((ob.byCs ?? []).map((r: any) => [Number(r.userId), Number(r.count) || 0]));
+  const fetched_at = new Date().toISOString();
+  const rows = (bd.pipeline ?? []).filter((r: any) => r?.userId != null).map((r: any) => ({
+    month, user_id: Number(r.userId), name: r.name ?? null, role: r.role ?? null, counts: r.counts ?? null, points: r.points ?? null,
+    total_points: waNum(r.totalPoints), outbound: outBy.get(Number(r.userId)) ?? 0, fetched_at,
+  }));
+  // CS yang mengirim outbound tetapi tidak muncul di pipeline tetap dicatat (poin 0)
+  for (const [uid, cnt] of outBy) if (!rows.some((r: any) => r.user_id === uid)) rows.push({ month, user_id: uid, name: null, role: null, counts: null, points: null, total_points: 0, outbound: cnt, fetched_at });
+  if (rows.length) await upsertLive('crm_cs_metrics', rows, 'month,user_id');
+  await upsertLive('crm_team_metrics', [{ month, closing: waNum(cl.count), total_leads: waNum(tl.count), outbound: waNum(ob.count), conversations: waNum(ob.conversations), weights: bd.weights ?? null, fetched_at }], 'month');
+  return rows.length;
+}
+
+async function runWaMetricsSync(conn: any): Promise<Record<string, number>> {
+  const key = await readSecret(conn.app_secret_vault_name ?? secretName(conn.id, 'partner_key'));
+  if (!key) throw new Error('API key Wacommerce belum diisi');
+  const wib = new Date(Date.now() + 7 * 3600_000);
+  const cur = wib.toISOString().slice(0, 7);
+  const months: string[] = [];
+  const backfilled = (await getState(`wa:${conn.id}:metrics_backfill`)) === 'done';
+  for (let d = new Date(`${backfilled ? cur : WA_METRICS_START}-01T00:00:00Z`); ; d.setUTCMonth(d.getUTCMonth() + 1)) {
+    const mo = d.toISOString().slice(0, 7);
+    if (mo > cur) break;
+    months.push(mo);
+  }
+  const prev = new Date(`${cur}-01T00:00:00Z`); prev.setUTCMonth(prev.getUTCMonth() - 1);
+  const prevMo = prev.toISOString().slice(0, 7);
+  if (prevMo >= WA_METRICS_START && !months.includes(prevMo)) months.unshift(prevMo);
+  const out: Record<string, number> = {};
+  for (const mo of months) out[mo] = await waMetricsMonth(key, conn, mo);
+  if (!backfilled) await setState(`wa:${conn.id}:metrics_backfill`, 'done');
+  return out;
 }
 
 // onlyIfDue = true saat dipanggil dari job terjadwal: hanya jalan jika sudah lewat WA_SYNC_EVERY_MS.
