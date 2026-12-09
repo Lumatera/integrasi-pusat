@@ -111,7 +111,11 @@ export default async function CrmKomisiPage({ searchParams }: PageProps<'/crm'>)
       </section>
       {canEdit && !lock ? (
         <section className="panel">
-          <div className="panel-head"><h2>Pemeriksaan CS</h2><p>Tandai pelanggaran atau komplain bulan ini. CS yang ditandai tidak lolos syarat komisi omzet.</p></div>
+          <div className="panel-head"><h2>Pemeriksaan CS</h2></div>
+          <p className="small muted" style={{ marginTop: -6, marginBottom: 14 }}>
+            Centang hanya bila ada masalah bulan ini. Komisi omzet CS yang dicentang jadi 0; bonus conversion dan growth tetap dihitung.
+            Catatan terlihat oleh CS di portal Performa Saya.
+          </p>
           <div className="stack" style={{ gap: 10 }}>
             {c.rows.map((r) => (
               <ActionForm key={r.id} action={saveCrmCheck} submit="Simpan" inline>
