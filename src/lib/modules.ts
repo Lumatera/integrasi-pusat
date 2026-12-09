@@ -45,7 +45,12 @@ export const MODULES: Module[] = [
       { key: 'crm', label: 'CRM KOL', href: '/kol/crm' },
     ],
   },
-  { key: 'crm', label: 'CRM', subs: [{ key: 'komisi', label: 'Komisi CS', href: '/crm', leaderOnly: true }] },
+  {
+    key: 'crm', label: 'CRM', subs: [
+      { key: 'komisi', label: 'Komisi CS', href: '/crm', leaderOnly: true },
+      { key: 'saya', label: 'Performa Saya', href: '/crm/saya' },
+    ],
+  },
   {
     key: 'ads', label: 'Ads', subs: [
       { key: 'performa', label: 'Performa Ads', href: '/ads' },

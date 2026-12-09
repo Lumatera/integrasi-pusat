@@ -73,3 +73,26 @@ export async function unlockCrmMonth(_: State, form: FormData): Promise<State> {
   revalidatePath('/crm');
   return { ok: `Kunci periode ${month} dibuka. Angka kembali mengikuti data terbaru.` };
 }
+
+// Hubungkan akun staff divisi CRM ke ID CS Wacommerce (portal Performa Saya). Kosongkan untuk melepas.
+// Akun dibuat lewat Settings › Akun (divisi CRM, peran Staff); di sini hanya penautan.
+export async function linkCrmAccount(_: State, form: FormData): Promise<State> {
+  const g = await editGuard('crm'); if ('error' in g) return { error: g.error };
+  const adminId = String(form.get('admin_id') ?? '');
+  const raw = String(form.get('crm_user_id') ?? '').trim();
+  if (!/^[0-9a-f-]{36}$/.test(adminId)) return { error: 'Akun tidak valid.' };
+  const csId = raw === '' ? null : Number(raw);
+  if (csId != null && (!Number.isInteger(csId) || csId <= 0)) return { error: 'Pilih CS.' };
+  const sb = db();
+  const { data: acc } = await sb.from('admin_users').select('id, username, role, division, division_role').eq('id', adminId).maybeSingle();
+  if (!acc || acc.role !== 'member' || acc.division !== 'crm' || acc.division_role !== 'staff') return { error: 'Hanya akun staff divisi CRM yang bisa dihubungkan.' };
+  if (csId != null) {
+    const { data: taken } = await sb.from('admin_users').select('username').eq('crm_user_id', csId).neq('id', adminId).maybeSingle();
+    if (taken) return { error: `CS ini sudah terhubung ke akun ${taken.username}.` };
+  }
+  const { error } = await sb.from('admin_users').update({ crm_user_id: csId }).eq('id', adminId);
+  if (error) return { error: 'Gagal menyimpan.' };
+  await sb.from('ops_action_log').insert({ action: 'crm_account_link', source: 'manual', details: { admin: acc.username, crm_user_id: csId, by: g.me.username } });
+  revalidatePath('/crm');
+  return { ok: csId == null ? `Akun ${acc.username} dilepas.` : `Akun ${acc.username} terhubung.` };
+}

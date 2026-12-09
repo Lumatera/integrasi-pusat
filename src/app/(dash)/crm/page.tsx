@@ -7,7 +7,8 @@ import { dateTime, int, pct, rp } from '@/lib/format';
 import { parseFilters } from '@/lib/filters';
 import { RULES, crmCommission } from '@/lib/crm-commission';
 import { monthLabel, monthOf } from '../live/_lib/data';
-import { lockCrmMonth, saveCrmCheck, saveCrmTarget, unlockCrmMonth } from './actions';
+import { db } from '@/lib/db';
+import { linkCrmAccount, lockCrmMonth, saveCrmCheck, saveCrmTarget, unlockCrmMonth } from './actions';
 import { loadCrmMonth } from './_data';
 
 const rp2 = (v: number) => `Rp${v.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -28,6 +29,13 @@ export default async function CrmKomisiPage({ searchParams }: PageProps<'/crm'>)
   const rows = c.rows.map((r) => ({ ...r, lolosTxt: r.lolos ? 'Lolos' : 'Belum' }));
   const payout = [...c.rows.map((r) => ({ name: r.name, bruto: r.bruto, pph: r.pph, bersih: r.bersih })),
     { name: `${c.leader.name} (leader)`, bruto: c.leader.bruto, pph: c.leader.pph, bersih: c.leader.bersih }];
+  // Akun staff divisi CRM dan daftar CS (dari metrik Wacommerce) untuk penautan portal Performa Saya
+  const { data: accounts } = canEdit
+    ? await db().from('admin_users').select('id, username, crm_user_id').eq('role', 'member').eq('division', 'crm').eq('division_role', 'staff').order('username')
+    : { data: [] as { id: string; username: string; crm_user_id: number | null }[] };
+  const csOptions = [...new Map([...d.metrics.filter((m) => m.role === 'cs' && m.name).map((m) => [m.user_id, m.name as string] as const),
+    ...c.rows.map((r) => [r.id, r.name] as const)]).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const csName = new Map(csOptions);
   return (
     <>
       <PageHead title="Komisi CS" desc={`Komisi tim CRM WhatsApp Commerce ${monthLabel(month)}: komisi omzet berjenjang (syarat poin, lead baru, outbound, dan pemeriksaan), bonus conversion, dan bonus growth, dipotong PPh 21 5%.`} bare />
@@ -125,6 +133,39 @@ export default async function CrmKomisiPage({ searchParams }: PageProps<'/crm'>)
             <input type="month" name="month" defaultValue={month} aria-label="Bulan" required />
             <input name="target" inputMode="numeric" defaultValue={t.target ?? ''} placeholder="Target omzet (Rp)" aria-label="Target omzet" required />
           </ActionForm>
+        </section>
+      ) : null}
+      {canEdit ? (
+        <section className="panel" id="akun-cs">
+          <div className="panel-head">
+            <h2>Akun CS (portal Performa Saya)</h2>
+            <p>CS login dan hanya melihat performa serta perkiraan komisinya sendiri. Buat akun di Settings › Akun (peran Member, divisi CRM / Customer Care, Staff), lalu hubungkan ke CS-nya di sini.</p>
+          </div>
+          {(accounts ?? []).length === 0 ? <p className="small muted">Belum ada akun staff divisi CRM.</p> : (
+            <div className="table-wrap">
+              <table className="t">
+                <thead><tr><th>Akun</th><th>Terhubung ke</th><th>Portal</th><th>Ubah</th></tr></thead>
+                <tbody>
+                  {(accounts ?? []).map((a) => (
+                    <tr key={a.id}>
+                      <td><b>{a.username}</b></td>
+                      <td>{a.crm_user_id == null ? <span className="muted">belum</span> : csName.get(a.crm_user_id) ?? `CS ${a.crm_user_id}`}</td>
+                      <td>{a.crm_user_id == null ? '–' : <a className="small" href={`/crm/saya?sebagai=${a.crm_user_id}`}>Lihat portal</a>}</td>
+                      <td>
+                        <ActionForm action={linkCrmAccount} submit="Simpan" inline>
+                          <input type="hidden" name="admin_id" value={a.id} />
+                          <select name="crm_user_id" defaultValue={a.crm_user_id ?? ''} aria-label={`CS untuk akun ${a.username}`}>
+                            <option value="">Tidak terhubung</option>
+                            {csOptions.map(([id, nm]) => <option key={id} value={id}>{nm}</option>)}
+                          </select>
+                        </ActionForm>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       ) : null}
     </>

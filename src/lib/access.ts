@@ -10,7 +10,7 @@ export interface Me {
   id: string; username: string; role: 'developer' | 'superadmin' | 'member';
   division: string | null; divisionRole: 'leader' | 'staff' | null; full: boolean; modules: Set<string>;
   shops: { id: string; label: string; shop_id: string | null }[];
-  hostCode: string | null; unread: number;
+  hostCode: string | null; crmUserId: number | null; unread: number;
 }
 
 // Sesi + akun + modul divisi + daftar toko dalam SATU panggilan database, dibaca sekali per request.
@@ -28,7 +28,7 @@ export const getMe = cache(async (): Promise<Me | null> => {
   return {
     id: u.id, username: u.username, role: u.role, division: u.division, divisionRole: u.division_role, full,
     modules: new Set(full || isHost ? [] : (data.modules as string[])), shops: isHost ? [] : data.shops ?? [],
-    hostCode: u.host_code ?? null, unread: Number(data.unread ?? 0),
+    hostCode: u.host_code ?? null, crmUserId: u.crm_user_id ?? null, unread: Number(data.unread ?? 0),
   };
 });
 
