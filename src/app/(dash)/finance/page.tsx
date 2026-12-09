@@ -81,7 +81,7 @@ export default async function FinancePage({ searchParams }: PageProps<'/finance'
           { key: 'adjustment', label: 'Penyesuaian', fmt: 'rp' },
           { key: 'shipping_cost', label: 'Ongkir', fmt: 'rp' },
           { key: 'settlement', label: 'Settlement', fmt: 'rp' },
-          { key: 'status', label: 'Status' },
+          { key: 'status', label: 'Status', fmt: 'tag' },
         ]} />
       </section>
       <section className="panel">
@@ -89,7 +89,7 @@ export default async function FinancePage({ searchParams }: PageProps<'/finance'
         <DataTable search={false} rows={d.withdrawals} initialSort={{ key: 'create_time' }} cols={[
           { key: 'create_time', label: 'Waktu', fmt: 'datetime' },
           { key: 'amount', label: 'Jumlah', fmt: 'rp' },
-          { key: 'status', label: 'Status' },
+          { key: 'status', label: 'Status', fmt: 'tag' },
         ]} />
       </section>
     </>

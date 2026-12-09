@@ -5,7 +5,7 @@ import {
 } from '@tanstack/react-table';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { dateOnly, dateTime, int, pct, platformLabel, ratio, rp } from '@/lib/format';
+import { dateOnly, dateTime, int, pct, platformLabel, ratio, rp, statusLabel, statusTone } from '@/lib/format';
 
 export type ColFmt = 'text' | 'clip' | 'rp' | 'int' | 'pct' | 'ratio' | 'date' | 'datetime' | 'platform' | 'tag' | 'bool';
 export interface Col { key: string; label: string; fmt?: ColFmt; title?: string; link?: string }  // link: nama field berisi URL; sel jadi tautan
@@ -20,7 +20,7 @@ function render(v: unknown, f: ColFmt = 'text') {
     case 'date': return dateOnly(v);
     case 'datetime': return dateTime(v);
     case 'platform': return <span className={`tag ${String(v)}`}>{platformLabel(v)}</span>;
-    case 'tag': return <span className="tag">{String(v)}</span>;
+    case 'tag': return <span className={`tag ${statusTone(v)}`.trim()}>{statusLabel(v)}</span>;
     case 'bool': return v ? 'Ya' : 'Tidak';
     case 'clip': return <span className="clip" title={String(v)}>{String(v)}</span>;
     default: return String(v);

@@ -5,7 +5,7 @@ import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { rpc } from '@/lib/db';
 import { parseFilters } from '@/lib/filters';
-import { dateOnly, num, pct, rp, safeDiv } from '@/lib/format';
+import { dateOnly, dateTime, int, num, pct, rp, safeDiv } from '@/lib/format';
 import { diagnose, halves, swings, type Camp, type DayRow } from '@/lib/ads-analytic';
 import { rangeDays } from '@/lib/filters';
 import Link from 'next/link';
@@ -97,7 +97,7 @@ export default async function AdsPage({ searchParams }: PageProps<'/ads'>) {
       </section>
       {anomalies.length ? (
         <div className="notice">
-          Anomali spend: {anomalies.map((a) => String(a.date)).join(', ')} (spend lebih dari 1,5x rata-rata harian rentang ini).
+          Anomali spend: {anomalies.map((a) => dateOnly(a.date)).join(', ')} (spend lebih dari 1,5x rata-rata harian rentang ini).
         </div>
       ) : null}
       <section className="panel stack">
@@ -109,7 +109,7 @@ export default async function AdsPage({ searchParams }: PageProps<'/ads'>) {
           <Kpi lead label="Spend semua kanal" cur={total.spend} f="rp" />
           <Kpi label="GMV iklan semua kanal" cur={total.revenue} f="rp" />
           <Kpi label="Blended ROAS" cur={safeDiv(total.revenue, total.spend)} f="ratio" />
-          <Kpi label="Spend per order" cur={safeDiv(total.spend, total.orders)} f="rp" note={`${total.orders.toLocaleString('id-ID')} order`} />
+          <Kpi label="Spend per order" cur={safeDiv(total.spend, total.orders)} f="rp" note={`${int(total.orders)} order`} />
         </div>
         <DataTable search={false} rows={channels} initialSort={{ key: 'spend' }} cols={[
           { key: 'kanal', label: 'Kanal' },
@@ -125,7 +125,7 @@ export default async function AdsPage({ searchParams }: PageProps<'/ads'>) {
           { key: 'ach_gmv', label: 'Capaian GMV', fmt: 'pct' },
           { key: 'cakupan', label: 'Cakupan target' },
         ]} />
-        {x.ext_synced_at ? <p className="small muted">Meta & target disalin dari Performance Ads tiap jam, terakhir {dateOnly(x.ext_synced_at)}.</p> : null}
+        {x.ext_synced_at ? <p className="small muted">Meta & target disalin dari Performance Ads tiap jam, terakhir {dateTime(x.ext_synced_at)}.</p> : null}
       </section>
       <section className="panel stack">
         <div className="panel-head"><h2>Analisa</h2><p>Gabungan semua kanal (termasuk Meta bila filter Semua platform)</p></div>

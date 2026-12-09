@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useDialogFocus } from '@/components/use-dialog-focus';
 
 export interface BPromo { platform: string; kind: string; promo_id: string; name: string | null; start_at: string; end_at: string; status: string | null; is_live: boolean }
 export interface BManual { id: number | string; name: string; marketplace: string; kind: string | null; start_date: string; end_date: string; status: string; note: string | null }
@@ -33,6 +34,8 @@ export function CalendarBoard({ months, promos, manual, slots, sessions, leaves,
   initialDay?: string; today: string; scheduleMonths: string[];
 }) {
   const [day, setDay] = useState<string | null>(null);
+  const dlg = useRef<HTMLDivElement>(null);
+  useDialogFocus(day != null, dlg, true);
   const slotSet = new Set(slots.map((s) => s.slot_no));
   const timeline = [...slots].sort((a, b) => a.start.localeCompare(b.start) || a.platform.localeCompare(b.platform));
   const promosOn = (d: string) => promos.filter((p) => wib(p.start_at) <= d && wib(p.end_at) >= d);
@@ -80,7 +83,7 @@ export function CalendarBoard({ months, promos, manual, slots, sessions, leaves,
                   ].sort((a, b) => a.rank - b.rank || a.t - b.t);
                   const prob = probOn(d);
                   return (
-                    <button key={d} type="button" className={`dcal-d${i % 7 >= 5 ? ' we' : ''}${d === today ? ' today' : ''}${d === day ? ' sel' : ''}`} onClick={() => setDay(d)} aria-haspopup="dialog" aria-label={`${fmtDay(d)}: ${ses.length} sesi, ${items.length} promo`}>
+                    <button key={d} type="button" className={`dcal-d${i % 7 >= 5 ? ' we' : ''}${d === today ? ' today' : ''}${d === day ? ' sel' : ''}`} onClick={() => setDay(d)} aria-haspopup="dialog" aria-label={`${fmtDay(d)}: ${ses.length} sesi, ${items.length} promo${prob.length ? `, ${prob.length} masalah jadwal` : ''}`}>
                       <span className="dcal-top">
                         <span className="dcal-n">{Number(d.slice(8))}</span>
                         {prob.length ? <span className="dcal-warn" title={`${prob.length} masalah jadwal`}>⚠ {prob.length}</span> : null}
@@ -111,7 +114,7 @@ export function CalendarBoard({ months, promos, manual, slots, sessions, leaves,
         const hasSched = scheduleMonths.includes(day.slice(0, 7));
         return (
           <div className="cal-pop-bg" onClick={() => setDay(null)}>
-            <div className="cal-pop panel" role="dialog" aria-modal="true" aria-label={`Detail ${fmtDay(day)}`} onClick={(e) => e.stopPropagation()}>
+            <div ref={dlg} className="cal-pop panel" role="dialog" aria-modal="true" aria-label={`Detail ${fmtDay(day)}`} onClick={(e) => e.stopPropagation()}>
               <div className="cal-pop-head">
                 <div>
                   <h2>{fmtDay(day)}</h2>

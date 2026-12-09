@@ -107,9 +107,9 @@ export default async function LiveHostPage({ searchParams }: PageProps<'/live/ho
         <Kpi label={`Target ${targetLabel}`} cur={hasDiv ? tDiv : null} f="rp" note={!hasDiv ? 'target divisi belum diisi' : lintasBulan ? 'rentang lintas bulan: dibanding target bulan terakhir' : 'target divisi TikTok + Shopee'} />
         <Kpi label="Capaian" cur={hasDiv ? safeDiv(total, tDiv) : null} f="pct" note="omzet total ÷ target" />
         <Kpi label="Omzet TikTok" cur={ttTotal} f="rp" note={`porsi omzet ${Math.round((safeDiv(ttTotal, ttTotal + spTotal) ?? 0) * 100)}%`} />
-        <Kpi label="Target TikTok" cur={hasTT ? tTT : null} f="rp" note={hasTT ? `capaian ${Math.round((safeDiv(ttTotal, tTT) ?? 0) * 1000) / 10}%`.replace('.', ',') : 'belum diisi'} />
+        <Kpi label="Target TikTok" cur={hasTT ? tTT : null} f="rp" note={hasTT ? `capaian ${pct(safeDiv(ttTotal, tTT) ?? 0)}` : 'belum diisi'} />
         <Kpi label="Omzet Shopee" cur={spTotal} f="rp" note={`porsi omzet ${Math.round((safeDiv(spTotal, ttTotal + spTotal) ?? 0) * 100)}%`} />
-        <Kpi label="Target Shopee" cur={hasSP ? tSP : null} f="rp" note={hasSP ? `capaian ${Math.round((safeDiv(spTotal, tSP) ?? 0) * 1000) / 10}%`.replace('.', ',') : 'belum diisi'} />
+        <Kpi label="Target Shopee" cur={hasSP ? tSP : null} f="rp" note={hasSP ? `capaian ${pct(safeDiv(spTotal, tSP) ?? 0)}` : 'belum diisi'} />
       </section>
       {below.length ? <div className="notice" role="status">Host di bawah 50% dari target yang semestinya sudah tercapai sampai {f.to.slice(8, 10)}/{f.to.slice(5, 7)}: {below.map((r) => `${r.host} (${Math.round((r.laju ?? 0) * 100)}%)`).join(', ')}.</div> : null}
       <section className="panel stack">

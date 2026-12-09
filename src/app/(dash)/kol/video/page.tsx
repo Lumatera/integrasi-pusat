@@ -1,3 +1,4 @@
+import { int } from '@/lib/format';
 import { requirePage } from '@/lib/access';
 import { Kpi } from '@/components/kpi';
 import { TrendChart } from '@/components/charts';
@@ -33,9 +34,9 @@ export default async function KolVideoPage({ searchParams }: PageProps<'/kol/vid
       <PageHead title="Video Toko TikTok" desc="Performa per video TikTok yang memajang produk toko, dipisah antara video brand (akun toko sendiri) dan video affiliate (kreator). Shopee tidak menyediakan data per video."
         f={f} source="tiktok shop_videos performance → video_metrics_daily" />
       <section className="kpis">
-        <Kpi lead label="GMV video brand" cur={b.gmv as number} prev={bp.gmv as number} f="rp" note={`${Number(b.videos ?? 0).toLocaleString('id-ID')} video, ${Number(b.videos_with_sales ?? 0).toLocaleString('id-ID')} laku`} />
+        <Kpi lead label="GMV video brand" cur={b.gmv as number} prev={bp.gmv as number} f="rp" note={`${int(b.videos ?? 0)} video, ${int(b.videos_with_sales ?? 0)} laku`} />
         <Kpi label="Views video brand" cur={b.views as number} prev={bp.views as number} f="int" />
-        <Kpi label="GMV video affiliate" cur={a.gmv as number} prev={ap.gmv as number} f="rp" note={`${Number(a.videos ?? 0).toLocaleString('id-ID')} video, ${Number(a.videos_with_sales ?? 0).toLocaleString('id-ID')} laku`} />
+        <Kpi label="GMV video affiliate" cur={a.gmv as number} prev={ap.gmv as number} f="rp" note={`${int(a.videos ?? 0)} video, ${int(a.videos_with_sales ?? 0)} laku`} />
         <Kpi label="Views video affiliate" cur={a.views as number} prev={ap.views as number} f="int" />
         <Kpi label="Engagement brand" cur={b.engagement_rate as number} prev={bp.engagement_rate as number} f="pct" ratioDelta />
         <Kpi label="Engagement affiliate" cur={a.engagement_rate as number} prev={ap.engagement_rate as number} f="pct" ratioDelta />

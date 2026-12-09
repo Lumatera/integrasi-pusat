@@ -4,6 +4,7 @@ import { useActionState } from 'react';
 import { logDecision, saveOutcome } from './actions';
 
 const MODULES = ['shop', 'live', 'video', 'kol', 'ads', 'sku', 'ops'];
+const MODULE_LABEL: Record<string, string> = { shop: 'Shop', live: 'Live', video: 'Video', kol: 'KOL & Affiliate', ads: 'Ads', sku: 'SKU & Bundling', ops: 'Operasional' };
 
 export function DecisionForm({ alertId, module, context }: { alertId?: number; module?: string; context?: string }) {
   const [state, action, pending] = useActionState(logDecision, undefined);
@@ -12,7 +13,7 @@ export function DecisionForm({ alertId, module, context }: { alertId?: number; m
       <input type="hidden" name="alert_id" value={alertId ?? ''} />
       <div className="row">
         <label className="field">Modul
-          <select name="module" defaultValue={module ?? 'shop'}>{MODULES.map((m) => <option key={m} value={m}>{m}</option>)}</select>
+          <select name="module" defaultValue={module ?? 'shop'}>{MODULES.map((m) => <option key={m} value={m}>{MODULE_LABEL[m]}</option>)}</select>
         </label>
         <input aria-label="Konteks / alasan" className="input" name="context" defaultValue={context} placeholder="Konteks / alasan" style={{ flex: 1, minWidth: 200 }} />
       </div>

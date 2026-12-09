@@ -104,14 +104,14 @@ export default async function ReportCetak({ searchParams }: { searchParams: Prom
         <div className="doc-line">DOMINANT WILD &amp; SIDE EFFECT WILD</div>
       </div>
     );
-    const foot = (n: number) => <div className="doc-foot"><span>Diunduh {now} WIB</span><span>Report NAI | {n} / 3</span></div>;
+    const foot = (n: number) => <div className="doc-foot"><span>Diunduh {now} WIB</span><span>Report NAI | Bagian {n} dari 3</span></div>;
 
     return (
       <div className="doc">
         <div className="row no-print" style={{ gap: 8, marginBottom: 12 }}>
           <Link className="btn ghost" href="/wild/report">← Report NAI</Link>
           <PrintButton label="Unduh PDF" />
-          <span className="small muted">Pilih &quot;Simpan sebagai PDF&quot; di dialog cetak. Nama file mengikuti judul report.</span>
+          <span className="small muted">Pilih “Simpan sebagai PDF” di dialog cetak. Nama file mengikuti judul report.</span>
         </div>
 
         <section className="doc-page">

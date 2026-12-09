@@ -2,7 +2,7 @@ import { requirePage } from '@/lib/access';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { rpc } from '@/lib/db';
-import { dateTime } from '@/lib/format';
+import { dateOnly, dateTime, int, statusLabel, statusTone } from '@/lib/format';
 
 interface Extra {
   scopes: Record<string, unknown>[]; permission_errors: Record<string, unknown>[];
@@ -42,7 +42,7 @@ export default async function HealthPage() {
                 <tr key={String(c.id)}>
                   <td>{String(c.marketplace)}</td>
                   <td>{String(c.label)}</td>
-                  <td><span className={`tag ${c.state === 'connected' ? 'ok' : 'bad'}`}>{String(c.state)}</span></td>
+                  <td><span className={`tag ${statusTone(c.state)}`}>{statusLabel(c.state)}</span>{c.state !== 'connected' ? <> <a className="small" href="/settings">Buka Settings</a></> : null}</td>
                   <td>{dateTime(c.token_expires_at)}</td>
                   <td><span className="clip small" title={String(c.last_error ?? '')}>{String(c.last_error ?? '–')}</span></td>
                 </tr>
@@ -91,7 +91,7 @@ export default async function HealthPage() {
             { key: 'label', label: 'Aplikasi' }, { key: 'endpoint', label: 'Endpoint', fmt: 'clip' }, { key: 'hits', label: 'Kali', fmt: 'int' },
             { key: 'message', label: 'Pesan', fmt: 'clip' }, { key: 'last_seen', label: 'Terakhir', fmt: 'datetime' },
           ]} />
-          <p className="small muted" style={{ marginTop: 8 }}>Log respons API mentah (append-only): {x.raw.rows_24h.toLocaleString('id-ID')} respons dalam 24 jam, terakhir {dateTime(x.raw.last)}.</p>
+          <p className="small muted" style={{ marginTop: 8 }}>Log respons API mentah (append-only): {int(x.raw.rows_24h)} respons dalam 24 jam, terakhir {dateTime(x.raw.last)}.</p>
         </section>
       </div>
       <div className="grid grid-2">
@@ -99,7 +99,7 @@ export default async function HealthPage() {
           <div className="panel-head"><h2>Kesegaran data</h2></div>
           <table className="t">
             <tbody>
-              {FRESH.map((x) => <tr key={x.key}><td>{x.label}</td><td className="num">{d.freshness[x.key] ? (x.key.includes('date') || ['ads', 'kol', 'video'].includes(x.key) ? String(d.freshness[x.key]) : dateTime(d.freshness[x.key])) : '–'}</td></tr>)}
+              {FRESH.map((x) => <tr key={x.key}><td>{x.label}</td><td className="num">{d.freshness[x.key] ? (x.key.includes('date') || ['ads', 'kol', 'video'].includes(x.key) ? dateOnly(d.freshness[x.key]) : dateTime(d.freshness[x.key])) : '–'}</td></tr>)}
             </tbody>
           </table>
         </section>

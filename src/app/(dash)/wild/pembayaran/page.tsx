@@ -4,7 +4,7 @@ import { Kpi } from '@/components/kpi';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { todayWib } from '@/lib/filters';
-import { pct, rp } from '@/lib/format';
+import { dateOnly, pct, rp } from '@/lib/format';
 import { loadFinance, loadMaster, loadParams, matchDebits, num, paramAt } from '@/lib/wild/data';
 import { SheetSources } from '../_ui';
 
@@ -88,7 +88,7 @@ export default async function WildPembayaran({ searchParams }: PageProps<'/wild/
         </section>
 
         <section className="panel stack">
-          <div className="panel-head"><h2>Kontrol pembayaran NAI</h2><p>Master: jadwal & proses pengajuan. Finance: invoice & alokasi. Debit bank: Mutasi Moota (data s.d. {lastDebit ?? '–'}).</p></div>
+          <div className="panel-head"><h2>Kontrol pembayaran NAI</h2><p>Master: jadwal & proses pengajuan. Finance: invoice & alokasi. Debit bank: Mutasi Moota (data s.d. {dateOnly(lastDebit)}).</p></div>
           <div className="kpis">
             <Kpi label="Pengajuan aktif" cur={active.length} f="int" note="Payment, masuk rekap di master" />
             <Kpi label="Menunggu approval" cur={waiting.length} f="int" note="Approval PENDING / perlu validasi, belum dibayar" />

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useDialogFocus } from '@/components/use-dialog-focus';
 import { useRouter } from 'next/navigation';
 import { applyPatternAction, changeSlotAction, clearWeekAction, deleteTemplateAction, publishWeekAction, restoreShiftsAction, saveTemplateAction, setLeaveAction, setShiftNoteAction, setSlot } from './actions';
 
@@ -53,6 +54,7 @@ export function WeekEditor(p: WeekProps) {
   const [drag, setDrag] = useState<{ date: string; slot: number } | null>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const noteRef = useRef<HTMLInputElement>(null);
+  useDialogFocus(!!pop, popRef);
   useEffect(() => setAssign(p.assign), [p.assign]);
   useEffect(() => {
     const close = (e: MouseEvent | KeyboardEvent) => {
@@ -262,7 +264,7 @@ export function WeekEditor(p: WeekProps) {
       <p className="small muted">Klik + untuk memilih jam atau menandai libur, klik label libur untuk mengganti/menghapusnya, klik kartu untuk ganti jam / pindah host / hapus, atau geser kartu ke kotak host lain. Kartu bergaris merah = bermasalah (libur, bentrok, 8 jam nonstop, lebih dari 2 shift sehari).</p>
 
       {pop ? (
-        <div ref={popRef} className="wk-pop" style={pop.pos} onMouseDown={(e) => e.stopPropagation()}>
+        <div ref={popRef} className="wk-pop" role="dialog" aria-label="Ubah shift" style={pop.pos} onMouseDown={(e) => e.stopPropagation()}>
           {pop.kind === 'add' && pop.host ? (
             <>
               <b className="small">Tambah shift {pop.host} · {HARI[p.days.indexOf(pop.date)]} {Number(pop.date.slice(8))}</b>

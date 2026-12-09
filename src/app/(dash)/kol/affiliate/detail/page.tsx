@@ -6,7 +6,7 @@ import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { rpc } from '@/lib/db';
 import { parseFilters } from '@/lib/filters';
-import { dateOnly, int, platformLabel, rp } from '@/lib/format';
+import { dateOnly, int, platformLabel, rp, statusLabel } from '@/lib/format';
 
 type Row = Record<string, unknown>;
 interface Detail {
@@ -29,10 +29,10 @@ export default async function AffiliateDetailPage({ searchParams }: PageProps<'/
   const back = new URLSearchParams(Object.fromEntries(Object.entries(sp).filter(([k, v]) => typeof v === 'string' && !['platform_kreator', 'kreator'].includes(k))) as Record<string, string>);
   return (
     <>
-      <PageHead title={`@${creator}`} desc={`${pr.name ?? ''} · ${platformLabel(platform)} · order pertama ${dateOnly(pr.first_order)}, terakhir ${dateOnly(pr.last_order)}. Sepanjang data: ${rp(pr.lifetime_gmv ?? 0, true)} dari ${int(pr.lifetime_orders)} order.`} f={f} />
+      <PageHead title={`@${creator}`} desc={`${pr.name ? `${pr.name} · ` : ''}${platformLabel(platform)} · order pertama ${dateOnly(pr.first_order)}, terakhir ${dateOnly(pr.last_order)}. Sepanjang data: ${rp(pr.lifetime_gmv ?? 0, true)} dari ${int(pr.lifetime_orders)} order.`} f={f} />
       <p className="small"><Link href={`/kol/affiliate?${back}`}>← Kembali ke Daftar Affiliate</Link></p>
       {d.crm ? (
-        <div className="notice" role="status">Terdaftar di CRM KOL: <b>{d.crm.creator_code}</b> · {d.crm.name} · status {d.crm.status}{d.crm.tier ? ` · tier ${d.crm.tier}` : ''}{d.crm.followers ? ` · ${int(d.crm.followers)} follower` : ''}{d.crm.next_action ? ` · aksi berikutnya: ${d.crm.next_action}${d.crm.next_action_deadline ? ` (${dateOnly(d.crm.next_action_deadline)})` : ''}` : ''}</div>
+        <div className="notice" role="status">Terdaftar di CRM KOL: <b>{d.crm.creator_code}</b> · {d.crm.name} · status {statusLabel(d.crm.status)}{d.crm.tier ? ` · tier ${d.crm.tier}` : ''}{d.crm.followers ? ` · ${int(d.crm.followers)} follower` : ''}{d.crm.next_action ? ` · aksi berikutnya: ${d.crm.next_action}${d.crm.next_action_deadline ? ` (${dateOnly(d.crm.next_action_deadline)})` : ''}` : ''}</div>
       ) : null}
       <section className="kpis">
         <Kpi lead label="GMV" cur={c.gmv} prev={p.gmv} f="rp" />

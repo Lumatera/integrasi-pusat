@@ -8,7 +8,7 @@ import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { rpc } from '@/lib/db';
 import { parseFilters } from '@/lib/filters';
-import { dateTime, num, safeDiv } from '@/lib/format';
+import { dateOnly, dateTime, num, safeDiv } from '@/lib/format';
 
 type Agg = Record<string, number> | null;
 interface Overview {
@@ -79,7 +79,7 @@ export default async function OverviewPage({ searchParams }: PageProps<'/'>) {
         <section className="panel">
           <div className="panel-head">
             <h2>Health score</h2>
-            <p>{d.health.total ? `per ${d.health.total.date}` : 'belum dihitung'}</p>
+            <p>{d.health.total ? `per ${dateOnly(d.health.total.date)}` : 'belum dihitung; terisi otomatis setiap 10 menit'}</p>
           </div>
           <div className="health">
             {MODULES.map((m) => {

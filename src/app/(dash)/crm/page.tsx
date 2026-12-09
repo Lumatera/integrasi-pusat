@@ -3,7 +3,7 @@ import { Kpi } from '@/components/kpi';
 import { DataTable } from '@/components/data-table';
 import { ActionForm } from '@/components/action-form';
 import { ErrorPanel, PageHead } from '@/components/page-head';
-import { dateTime, int, pct, rp } from '@/lib/format';
+import { dateTime, int, pct, rp, rp2 } from '@/lib/format';
 import { parseFilters } from '@/lib/filters';
 import { RULES, crmCommission } from '@/lib/crm-commission';
 import { monthLabel, monthOf } from '../live/_lib/data';
@@ -11,7 +11,6 @@ import { db } from '@/lib/db';
 import { linkCrmAccount, lockCrmMonth, saveCrmCheck, saveCrmTarget, unlockCrmMonth } from './actions';
 import { loadCrmMonth } from './_data';
 
-const rp2 = (v: number) => `Rp${v.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default async function CrmKomisiPage({ searchParams }: PageProps<'/crm'>) {
   const me = await requirePage('crm', 'komisi');

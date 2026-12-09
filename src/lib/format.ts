@@ -62,3 +62,31 @@ export const PLATFORM_LABEL: Record<string, string> = {
   shopee: 'Shopee', tiktok_shop: 'TikTok Shop', whatsapp: 'WhatsApp', shopee_ads: 'Shopee Ads', tiktok_ads: 'TikTok Ads', meta: 'Meta Ads', meta_ads: 'Meta Ads', all: 'Semua platform',
 };
 export const platformLabel = (p: unknown) => PLATFORM_LABEL[String(p)] ?? String(p ?? '–');
+
+// Rupiah dengan 2 desimal (komisi, PPh): Rp1.234.567,89
+export const rp2 = (v: unknown) => `Rp${num(v).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+// "2026-07" → "Juli 2026"
+const mf = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+export const monthName = (ym: unknown) => (/^\d{4}-\d{2}/.test(String(ym ?? '')) ? mf.format(new Date(`${String(ym).slice(0, 7)}-01T00:00:00Z`)) : String(ym ?? '–'));
+
+// Status mentah dari API/database → label Indonesia + nada warna tag. Nilai yang tidak dikenal tampil apa adanya.
+// Ekspor CSV tetap memakai nilai asli supaya bisa dicocokkan dengan sumbernya.
+type Tone = 'ok' | 'warn' | 'bad' | '';
+const S: Record<string, [string, Tone]> = {
+  connected: ['Terhubung', 'ok'], needs_reauth: ['Perlu otorisasi ulang', 'warn'], not_connected: ['Belum terhubung', 'bad'],
+  ok: ['OK', 'ok'], success: ['Berhasil', 'ok'], succeeded: ['Berhasil', 'ok'], done: ['Selesai', 'ok'], running: ['Berjalan', 'warn'],
+  failed: ['Gagal', 'bad'], error: ['Error', 'bad'], partial: ['Sebagian', 'warn'], skipped: ['Dilewati', ''],
+  active: ['Aktif', 'ok'], inactive: ['Tidak aktif', ''], ongoing: ['Berjalan', 'warn'], completed: ['Selesai', 'ok'], complete: ['Selesai', 'ok'],
+  pending: ['Menunggu', 'warn'], approved: ['Disetujui', 'ok'], rejected: ['Ditolak', 'bad'], cancelled: ['Dibatalkan', ''], canceled: ['Dibatalkan', ''],
+  paid: ['Dibayar', 'ok'], unpaid: ['Belum dibayar', 'warn'], processing: ['Diproses', 'warn'], settled: ['Cair', 'ok'],
+  open: ['Terbuka', 'warn'], closed: ['Selesai', ''], resolved: ['Selesai', 'ok'],
+  critical: ['Kritis', 'bad'], high: ['Tinggi', 'bad'], medium: ['Sedang', 'warn'], low: ['Rendah', ''],
+  created: ['Dibuat', ''], unpaid_order: ['Belum dibayar', 'warn'], ready_to_ship: ['Siap dikirim', 'warn'], shipped: ['Dikirim', 'warn'],
+  in_transit: ['Dalam pengiriman', 'warn'], delivered: ['Terkirim', 'ok'], to_return: ['Retur', 'bad'], returned: ['Diretur', 'bad'],
+  awaiting_shipment: ['Menunggu dikirim', 'warn'], awaiting_collection: ['Menunggu dijemput', 'warn'],
+  return_or_refund_request_pending: ['Pengajuan retur menunggu', 'warn'], refund_success: ['Refund berhasil', ''], return_success: ['Retur berhasil', ''],
+};
+const key = (v: unknown) => String(v ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+export const statusLabel = (v: unknown) => S[key(v)]?.[0] ?? String(v ?? '–');
+export const statusTone = (v: unknown): Tone => S[key(v)]?.[1] ?? '';

@@ -2,13 +2,12 @@ import Link from 'next/link';
 import { requirePage } from '@/lib/access';
 import { Kpi } from '@/components/kpi';
 import { ErrorPanel, PageHead } from '@/components/page-head';
-import { dateTime, int, pct, rp } from '@/lib/format';
+import { dateTime, int, pct, rp, rp2 } from '@/lib/format';
 import { parseFilters } from '@/lib/filters';
 import { RULES, crmCommission } from '@/lib/crm-commission';
 import { monthLabel, monthOf } from '../../live/_lib/data';
 import { loadCrmMonth, resolveCs } from '../_data';
 
-const rp2 = (v: number) => `Rp${v.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const TIERS = [15_000_000, 40_000_000, 65_000_000, 100_000_000];
 const TIER_RATE = ['1%', '1,5%', '2%', '2,5%'];
 const STAGE: [string, string][] = [['new_lead', 'Lead baru'], ['hot_lead', 'Hot lead'], ['order', 'Order'], ['paid', 'Paid'], ['after_sales', 'After-sales']];
@@ -124,7 +123,7 @@ export default async function CrmSayaPage({ searchParams }: PageProps<'/crm/saya
               <tbody>
                 {STAGE.map(([k, label]) => {
                   const cnt = Number(m.counts?.[k] ?? 0); const w = Number(d.team?.weights?.[k] ?? 0);
-                  return <tr key={k}><td>{label}</td><td className="num">{int(cnt)}</td><td className="num">{w || '–'}</td><td className="num">{int(cnt * w)}</td></tr>;
+                  return <tr key={k}><td>{label}</td><td className="num">{int(cnt)}</td><td className="num">{w ? int(w) : '–'}</td><td className="num">{int(cnt * w)}</td></tr>;
                 })}
                 <tr><td><b>Total</b></td><td /><td /><td className="num"><b>{int(m.total_points)}</b></td></tr>
               </tbody>

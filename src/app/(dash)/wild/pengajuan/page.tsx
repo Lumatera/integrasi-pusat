@@ -5,7 +5,7 @@ import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { todayWib } from '@/lib/filters';
-import { dateTime, int, rp } from '@/lib/format';
+import { dateOnly, dateTime, int, rp } from '@/lib/format';
 import { loadAgg, loadFinance, loadParams, num, paramAt, targetsAt, wildRole } from '@/lib/wild/data';
 import { ROLE_LABEL, STATUS_LABEL, STEPS, allowedTransitions, type Role, type Status } from '@/lib/wild/pengajuan';
 import { CHANNEL_LABEL, PRODUCTS, monthRange, productName, sumByProduct, total } from '@/lib/wild/rules';
@@ -66,7 +66,7 @@ export default async function WildPengajuan({ searchParams }: PageProps<'/wild/p
             <div className="stack" style={{ gap: 4 }}>
               <span className="small muted">Qty sales / target bulanan</span>
               <b style={{ fontSize: 20 }}>{int(qty)} / {int(target)} pcs</b>
-              <span className="small muted">Gabungan empat SKU Wild · seluruh sumber sales{lastSales ? ` · data sampai ${lastSales}` : ''}</span>
+              <span className="small muted">Gabungan empat SKU Wild · seluruh sumber sales{lastSales ? ` · data sampai ${dateOnly(lastSales)}` : ''}</span>
             </div>
             <div className="stack" style={{ gap: 4 }}>
               <span className="small muted">Pembayaran / target kewajiban</span>
@@ -113,7 +113,7 @@ export default async function WildPengajuan({ searchParams }: PageProps<'/wild/p
                 </summary>
                 <div className="stack" style={{ marginTop: 10 }}>
                   <p className="small">Harga normal {rp(r.normal_price)} → diajukan <b>{rp(r.proposed_price)}</b>{r.min_price != null ? ` (minimum PKS ${rp(r.min_price)}${r.proposed_price < r.min_price ? ', di bawah minimum' : ''})` : ''} ·
-                    periode {r.period_from ?? '–'} s.d. {r.period_to ?? '–'} · rencana qty {r.qty_plan == null ? '–' : int(r.qty_plan)} · evaluasi {r.eval_month ?? '–'} · oleh {r.created_by}</p>
+                    periode {dateOnly(r.period_from)} s.d. {dateOnly(r.period_to)} · rencana qty {r.qty_plan == null ? '–' : int(r.qty_plan)} · evaluasi {r.eval_month ?? '–'} · oleh {r.created_by}</p>
                   <p className="small">{r.rationale}</p>
                   {r.nai_decision_ref ? <p className="small">Bukti keputusan NAI: {r.nai_decision_ref}</p> : null}
                   {r.qty_actual != null || r.evaluation ? <p className="small">Realisasi qty {r.qty_actual == null ? '–' : int(r.qty_actual)}{r.evaluation ? ` · evaluasi: ${r.evaluation}` : ''}</p> : null}

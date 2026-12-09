@@ -3,7 +3,7 @@ import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db, rpc } from '@/lib/db';
 import { addDays, parseFilters, todayWib } from '@/lib/filters';
-import { int } from '@/lib/format';
+import { dateOnly, int, statusLabel } from '@/lib/format';
 import { lastRefresh, loadAgg } from '@/lib/wild/data';
 import { CHANNEL_LABEL, DATE_BASIS_LABEL, PRODUCTS, productName, sumByProduct, total, weeklyVsDaily, type ReportPayload } from '@/lib/wild/rules';
 import { SheetSources, SyncBar, Tabs } from '../_ui';
@@ -68,7 +68,7 @@ export default async function WildRecon({ searchParams }: PageProps<'/wild/rekon
           <section className="panel stack">
             <div className="panel-head"><h2>Pesanan COD WhatsApp</h2>
               <p>Dihitung sejak dikirim (resi pertama terlihat), walau belum dibayar. COD → PAID tidak menambah hitungan. Dibuat/batal/gagal kirim tidak dihitung.</p></div>
-            <p className="small">CREATED {int(count('CREATED'))} · SHIPPED {int(count('SHIPPED'))} · PAID {int(count('PAID'))} · CANCELLED {int(count('CANCELLED'))} · FAILED {int(count('FAILED'))}</p>
+            <p className="small">{['CREATED', 'SHIPPED', 'PAID', 'CANCELLED', 'FAILED'].map((k) => `${statusLabel(k)} ${int(count(k))}`).join(' · ')}</p>
             <DataTable rows={rows} empty="Belum ada pesanan COD." cols={[
               { key: 'order_id', label: 'Order ID' }, { key: 'status', label: 'Status', fmt: 'tag' }, { key: 'shipped_at', label: 'Dikirim', fmt: 'datetime' },
               { key: 'counted', label: 'Dihitung' }, { key: 'check', label: 'Perlu dicek' }, { key: 'updated_at', label: 'Status terakhir', fmt: 'datetime' },
@@ -93,7 +93,7 @@ export default async function WildRecon({ searchParams }: PageProps<'/wild/rekon
         const span = w.p.daily.length;
         const diff = cmp.reduce((t, c) => t + Math.abs(c.diff), 0);
         return {
-          period: `${w.period_from} – ${w.period_to}`, version: w.version, weekly: cmp.reduce((t, c) => t + c.weekly, 0), daily: cmp.reduce((t, c) => t + c.daily, 0),
+          period: `${dateOnly(w.period_from)} – ${dateOnly(w.period_to)}`, version: w.version, weekly: cmp.reduce((t, c) => t + c.weekly, 0), daily: cmp.reduce((t, c) => t + c.daily, 0),
           dailyCount: `${days}/${span}`, state: days < span ? 'Daily belum lengkap' : diff ? 'Selisih' : 'Konsisten',
           detail: cmp.filter((c) => c.diff).map((c) => `${productName(c.product)} ${c.diff > 0 ? '+' : ''}${c.diff}`).join(', '), href: `/wild/report?id=${w.id}`,
         };

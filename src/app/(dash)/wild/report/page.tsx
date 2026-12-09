@@ -125,7 +125,7 @@ export default async function WildReport({ searchParams }: PageProps<'/wild/repo
         <>
           <div className="row no-print" style={{ gap: 8 }}>
             <Link className="btn ghost" href="/wild/report?tab=riwayat">← Report History</Link>
-            <Link className="btn" href={`/wild/report/cetak?id=${data.id}`}>Unduh PDF (format CV NAI)</Link>
+            <Link className="btn" href={`/wild/report/cetak?id=${data.id}`}>Buka format cetak (PDF, CV NAI)</Link>
             <PrintButton />
           </div>
           <ReportView p={data.payload as ReportPayload} meta={data} />
@@ -255,10 +255,10 @@ export default async function WildReport({ searchParams }: PageProps<'/wild/repo
           ) : null}
           <p className="small">
             <Link className="btn" href={finalRow ? `/wild/report/cetak?id=${finalRow.id}` : `/wild/report/cetak?kind=${tab}&dari=${from}&sampai=${to}${month ? `&bulan=${month}` : ''}`}>
-              Unduh PDF {finalRow ? `Final v${finalRow.version}` : '(pratinjau)'}
+              Buka format cetak {finalRow ? `Final v${finalRow.version}` : '(pratinjau)'}
             </Link>
           </p>
-          {finalRow ? <p className="small">Periode ini sudah punya laporan Final v{finalRow.version} ({dateTime(finalRow.created_at)}). <Link href={`/wild/report?id=${finalRow.id}`}>Lihat</Link></p> : null}
+          {finalRow ? <p className="small">Periode ini sudah punya laporan Final v{finalRow.version} ({dateTime(finalRow.created_at)}). <Link href={`/wild/report?id=${finalRow.id}`}>Lihat Final v{finalRow.version}</Link></p> : null}
         </section>
 
         <ReportView p={payload} />
@@ -268,7 +268,7 @@ export default async function WildReport({ searchParams }: PageProps<'/wild/repo
             <div className="panel-head"><h2>{finalRow ? 'Terbitkan revisi' : 'Terbitkan Final'}</h2><p>Isi dihitung ulang di server saat diterbitkan.</p></div>
             {finished ? (
               <ActionForm action={finalizeReport} submit={finalRow ? `Terbitkan revisi v${finalRow.version + 1}` : 'Terbitkan Final'}
-                confirmText={`Terbitkan laporan ${KIND_LABEL[tab]} ${from}${from === to ? '' : ` – ${to}`}? Snapshot Final tidak bisa diubah.`}>
+                confirmText={`Terbitkan laporan ${KIND_LABEL[tab]} ${dateOnly(from)}${from === to ? '' : ` – ${dateOnly(to)}`}? Snapshot Final tidak bisa diubah.`}>
                 <input type="hidden" name="kind" value={tab} />
                 <input type="hidden" name="from" value={from} />
                 <input type="hidden" name="to" value={to} />

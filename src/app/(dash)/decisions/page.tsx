@@ -1,7 +1,7 @@
 import { requirePage } from '@/lib/access';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
-import { dateTime } from '@/lib/format';
+import { dateTime, statusLabel } from '@/lib/format';
 import { resolveAlert } from './actions';
 import { DecisionForm, OutcomeForm } from './forms';
 
@@ -43,11 +43,11 @@ export default async function DecisionsPage() {
                   <tbody>
                     {open.map((a) => (
                       <tr key={a.id}>
-                        <td className={`sev-${a.severity}`}><b>{a.severity}</b></td>
+                        <td className={`sev-${a.severity}`}><b>{statusLabel(a.severity)}</b></td>
                         <td>{a.module}</td>
                         <td>{a.link ? <a href={a.link}>{a.title}</a> : a.title}</td>
                         <td className="nowrap small">{dateTime(a.created_at)}</td>
-                        <td><form action={resolveAlert}><input type="hidden" name="id" value={a.id} /><button className="btn ghost" type="submit">Tutup</button></form></td>
+                        <td><form action={resolveAlert}><input type="hidden" name="id" value={a.id} /><button className="btn ghost" type="submit" aria-label={`Tandai selesai: ${a.title}`}>Tandai selesai</button></form></td>
                       </tr>
                     ))}
                   </tbody>
@@ -62,7 +62,7 @@ export default async function DecisionsPage() {
             <table className="t">
               <tbody>
                 {RULES.map((r) => (
-                  <tr key={r.rule}><td className={`sev-${r.sev}`}>{r.sev}</td><td>{r.desc(t)}</td><td className="num">{counts[r.rule] ?? 0}</td></tr>
+                  <tr key={r.rule}><td className={`sev-${r.sev}`}>{statusLabel(r.sev)}</td><td>{r.desc(t)}</td><td className="num">{counts[r.rule] ?? 0}</td></tr>
                 ))}
               </tbody>
             </table>

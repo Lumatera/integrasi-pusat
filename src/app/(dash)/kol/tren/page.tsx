@@ -5,7 +5,7 @@ import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { rpc } from '@/lib/db';
 import { parseFilters } from '@/lib/filters';
-import { safeDiv } from '@/lib/format';
+import { int, pct, safeDiv } from '@/lib/format';
 
 type Row = Record<string, unknown>;
 interface Trend { sources: Row[]; sources_by_platform: Row[]; daily: Row[]; rising: Row[] }
@@ -31,7 +31,7 @@ export default async function KolTrendPage({ searchParams }: PageProps<'/kol/tre
       <section className="kpis">
         {order.filter((k) => d.sources.some((s) => s.src === k)).map((k, i) => {
           const s = d.sources.find((x) => x.src === k)!;
-          return <Kpi key={k} lead={i === 0} label={k} cur={s.gmv} prev={s.gmv_prev} f="rp" note={`${Math.round((safeDiv(s.gmv, total) ?? 0) * 100)}% · ${Number(s.creators ?? 0).toLocaleString('id-ID')} kreator`} />;
+          return <Kpi key={k} lead={i === 0} label={k} cur={s.gmv} prev={s.gmv_prev} f="rp" note={`${pct(safeDiv(s.gmv, total) ?? 0, 0)} · ${int(s.creators ?? 0)} kreator`} />;
         })}
       </section>
       <section className="panel">

@@ -5,7 +5,7 @@ import { TrendChart } from '@/components/charts';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { parseFilters, todayWib } from '@/lib/filters';
-import { int, pct, rp } from '@/lib/format';
+import { dateOnly, int, pct, rp } from '@/lib/format';
 import { hppAt, lastRefresh, loadAdj, loadAgg, loadFinance, loadParams, loadPo, loadSheetParams, num, paramAt, tariffAt, targetsAt } from '@/lib/wild/data';
 import { CHANNEL_LABEL, PRODUCTS, PRODUCT_CODES, achievement, evaluationMonths, rekapValue, sumByProduct, total } from '@/lib/wild/rules';
 import { db } from '@/lib/db';
@@ -68,7 +68,7 @@ export default async function WildOverview({ searchParams }: PageProps<'/wild'>)
         <section className="panel stack">
           <div className="panel-head">
             <h2>Ringkasan transaksi</h2>
-            <p>{rentang ? `Rentang filter ${tFrom} – ${tTo}` : `Tanggal terbaru · ${latest}`} ·{' '}
+            <p>{rentang ? `Rentang filter ${dateOnly(tFrom)} – ${dateOnly(tTo)}` : `Tanggal terbaru · ${dateOnly(latest)}`} ·{' '}
               <Link href={rentang ? '/wild' : `/wild?ringkas=rentang&preset=${f.preset}${f.preset === 'custom' ? `&from=${f.from}&to=${f.to}` : ''}`}>{rentang ? 'Tanggal terbaru' : 'Tanggal ke tanggal (filter)'}</Link></p>
           </div>
           <div className="kpis">
@@ -117,7 +117,7 @@ export default async function WildOverview({ searchParams }: PageProps<'/wild'>)
         {cur && targets ? (
           <section className="panel stack">
             <div className="panel-head">
-              <h2>Target PKS bulan berjalan ({cur.from} – {cur.to})</h2>
+              <h2>Target PKS bulan berjalan ({dateOnly(cur.from)} – {dateOnly(cur.to)})</h2>
               <p>Target gabungan {int(tTot)} pcs · aktual {int(mTot)} pcs · {pct(ach.ratio)} · sisa {int(ach.remaining ?? 0)} pcs. <Link href="/wild/target">Detail</Link></p>
             </div>
             <Bar ratio={ach.ratio} />

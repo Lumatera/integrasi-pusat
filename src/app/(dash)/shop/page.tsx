@@ -5,7 +5,7 @@ import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { rpc } from '@/lib/db';
 import { parseFilters } from '@/lib/filters';
-import { num, pct, safeDiv } from '@/lib/format';
+import { int, num, pct, safeDiv } from '@/lib/format';
 
 type Agg = Record<string, number> | null;
 interface Shop { cur: Agg; prev: Agg; daily: Record<string, unknown>[]; by_platform: Record<string, unknown>[]; top_products: Record<string, unknown>[]; computed_at: string | null }
@@ -54,7 +54,7 @@ export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
 
       {num(c.unmapped_orders) > 0 ? (
         <div className="notice">
-          {num(c.unmapped_orders).toLocaleString('id-ID')} order punya item yang SKU-nya belum ter-mapping ke master SKU, jadi HPP-nya belum dihitung.
+          {int(c.unmapped_orders)} order punya item yang SKU-nya belum ter-mapping ke master SKU, jadi HPP-nya belum dihitung.
           Petakan di <a href="/sku?tab=mapping">SKU &amp; Bundling → Mapping</a>.
         </div>
       ) : null}
@@ -102,7 +102,7 @@ export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
         <section className="panel">
           <div className="panel-head"><h2>Retur TikTok Shop</h2><p>{returns.count} retur/refund diperbarui di rentang ini, menurut status terakhir</p></div>
           <DataTable search={false} rows={returnRows} initialSort={{ key: 'n' }} cols={[
-            { key: 'status', label: 'Status' },
+            { key: 'status', label: 'Status', fmt: 'tag' },
             { key: 'n', label: 'Jumlah', fmt: 'int' },
           ]} />
         </section>
