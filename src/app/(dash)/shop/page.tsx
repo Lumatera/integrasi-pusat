@@ -2,6 +2,7 @@ import { requirePage } from '@/lib/access';
 import { Kpi } from '@/components/kpi';
 import { TrendChart } from '@/components/charts';
 import { DataTable } from '@/components/data-table';
+import { TopProducts, type MarketGroup, type TopItem } from '@/components/top-products';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { rpc } from '@/lib/db';
 import { parseFilters } from '@/lib/filters';
@@ -31,9 +32,15 @@ export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
     ...r, aov: safeDiv(r.gmv, r.orders), cancel_rate: safeDiv(r.cancel_amount, r.gmv),
     margin: safeDiv(num(r.hpp_covered_revenue) - num(r.hpp), r.hpp_covered_revenue),
   }));
-  const top = d.top_products.map((r): Record<string, unknown> => ({
-    ...r, margin: r.hpp_unit != null && num(r.units) ? safeDiv(num(r.gmv) - num(r.hpp_unit) * num(r.units), r.gmv) : null,
-  }));
+  // 5 produk teratas per marketplace (query terpisah, supaya Wacommerce tidak tenggelam di peringkat gabungan)
+  const MARKETS: { platform: MarketGroup['platform']; label: string }[] = [
+    { platform: 'tiktok_shop', label: 'TikTok Shop' }, { platform: 'shopee', label: 'Shopee' }, { platform: 'whatsapp', label: 'Wacommerce' },
+  ];
+  const groups: MarketGroup[] = await Promise.all(MARKETS.filter((m) => f.platform === 'all' || f.platform === m.platform).map(async (m) => ({
+    ...m,
+    gmv: (() => { const r = d.by_platform.find((x) => x.platform === m.platform); return r ? num(r.gmv) : null; })(),
+    items: await rpc<TopItem[]>('shop_top_products', { p_from: f.from, p_to: f.to, p_platform: m.platform, p_limit: 5 }).catch(() => []),
+  })));
   return (
     <>
       <PageHead title="Shop" desc="Penjualan toko dari API order Shopee, TikTok Shop, dan WhatsApp Commerce."
@@ -85,18 +92,8 @@ export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
       </section>
 
       <section className="panel">
-        <div className="panel-head"><h2>Produk teratas</h2><p>Per seller SKU, order yang tidak batal. HPP dari modul SKU.</p></div>
-        <DataTable rows={top} initialSort={{ key: 'gmv' }} cols={[
-          { key: 'platform', label: 'Platform', fmt: 'platform' },
-          { key: 'seller_sku', label: 'Seller SKU' },
-          { key: 'name', label: 'Nama produk', fmt: 'clip' },
-          { key: 'sku_type', label: 'Mapping' },
-          { key: 'orders', label: 'Order', fmt: 'int' },
-          { key: 'units', label: 'Unit', fmt: 'int' },
-          { key: 'gmv', label: 'GMV', fmt: 'rp' },
-          { key: 'hpp_unit', label: 'HPP/unit', fmt: 'rp' },
-          { key: 'margin', label: 'Margin', fmt: 'pct' },
-        ]} />
+        <div className="panel-head"><h2>Produk teratas</h2><p>Per seller SKU, order yang tidak batal, mengikuti rentang tanggal. Klik produk untuk melihat performanya.</p></div>
+        <TopProducts groups={groups} />
       </section>
       {returns ? (
         <section className="panel">
