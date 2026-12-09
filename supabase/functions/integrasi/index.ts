@@ -1266,6 +1266,115 @@ async function shopeeLiveGet(conn: any, partnerKey: string, token: string, userI
 }
 
 
+// ---------- Shopee Video (app shopee_video): API level akun seller (sign dengan user_id, seperti livestream) ----------
+// Token: bila koneksi pernah diotorisasi lewat alur seller (auth_type=seller), pakai token seller-nya.
+// Bila belum, pakai token toko + user_id akun seller pemilik toko (dari respons token, atau dari koneksi Livestream
+// yang daftar tokonya memuat toko ini).
+async function shopeeVideoAuth(conn: any, partnerKey: string): Promise<{ token: string; userId: number; mode: 'seller' | 'shop' }> {
+  if (await getState(`shopee_live:${conn.id}:user_id`)) {
+    const t = await shopeeLiveToken(conn, partnerKey);
+    return { ...t, mode: 'seller' };
+  }
+  let uid = Number(await getState(`shopee:user_id:${conn.id}`)) || 0;
+  if (!uid && conn.shop_id) {
+    const { data: lives } = await db.from('marketplace_connections').select('id').eq('marketplace', 'shopee').eq('label', 'shopee_live');
+    for (const l of lives ?? []) {
+      const ids = JSON.parse((await getState(`shopee_live:${l.id}:shop_ids`)) ?? '[]') as number[];
+      if (ids.map(String).includes(String(conn.shop_id))) { uid = Number(await getState(`shopee_live:${l.id}:user_id`)) || 0; if (uid) break; }
+    }
+  }
+  if (!uid) throw new Error('user_id akun seller untuk Shopee Video tidak ditemukan. Otorisasi ulang koneksi Video.');
+  const token = await shopeeAccessToken(conn, partnerKey);
+  return { token, userId: uid, mode: 'shop' };
+}
+
+// Sinkronisasi Shopee Video (koneksi shopee_video), tiap jam. Semua hasil disimpan mentah di affiliate_api_data
+// (api shopee.video_*); harian per video dinormalisasi ke video_metrics_daily oleh video_normalize().
+// Data Shopee Video tertunda minimal 1 hari, jadi end_date selalu kemarin (WIB).
+const SV_EVERY_MS = 60 * 60 * 1000;
+const SV_BUDGET_MS = 110000;
+const svDay = (offset: number) => new Date(Date.now() + 7 * 3600 * 1000 - offset * 86400 * 1000).toISOString().slice(0, 10);
+
+async function shopeeVideoPull(conn: any): Promise<Record<string, unknown>> {
+  const started = Date.now();
+  const left = () => SV_BUDGET_MS - (Date.now() - started);
+  const key = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+  if (!key) throw new Error('Partner Key belum diisi');
+  const auth = await shopeeVideoAuth(conn, key);
+  const get = (path: string, params: Record<string, string | number>) => shopeeLiveGet(conn, key, auth.token, auth.userId, `/api/v2/video/${path}`, params);
+  const end = svDay(1);
+  const out: Record<string, unknown> = { auth_mode: auth.mode, end_date: end };
+  const pages = async (path: string, params: Record<string, string | number>, max: number) => {
+    const all: any[] = [];
+    for (let page = 1; page <= max && left() > 15000; page++) {
+      const r = await get(path, { ...params, page_no: page, page_size: 20 });
+      all.push(...(r?.list ?? []));
+      if (!r?.has_more) break;
+    }
+    return all;
+  };
+
+  // 1) Tingkat toko
+  for (const period of ['Last7d', 'Last30d']) {
+    const ov = await get('get_overview_performance', { period_type: period, end_date: end });
+    await affPullSave(conn.id, 'shopee.video_overview', period, { period, end_date: end, ...ov });
+  }
+  await affPullSave(conn.id, 'shopee.video_trend', 'Last30d', { period: 'Last30d', end_date: end, ...(await get('get_metric_trend', { period_type: 'Last30d', end_date: end })) });
+  await affPullSave(conn.id, 'shopee.video_demo', 'Last30d', { period: 'Last30d', end_date: end, ...(await get('get_user_demographics', { period_type: 'Last30d', end_date: end })) });
+  const perf = await pages('get_video_performance_list', { period_type: 'Last30d', end_date: end, order_by: 'Views', sort: 'desc' }, 10);
+  await affPullSave(conn.id, 'shopee.video_perf', 'Last30d', { period: 'Last30d', end_date: end, videos: perf });
+  const prods = await pages('get_prodcut_performance_list', { period_type: 'Last30d', end_date: end, order_by: 'PlacedSales', sort: 'desc' }, 5);
+  await affPullSave(conn.id, 'shopee.video_products', 'Last30d', { period: 'Last30d', end_date: end, products: prods });
+  const latest = await pages('get_video_list', { list_type: 2 }, 3);
+  await affPullSave(conn.id, 'shopee.video_list', 'latest', { videos: latest, total_count: null });
+  out.videos_30d = perf.length; out.products_30d = prods.length;
+
+  // 2) Video yang DIPOSTING per hari (period_type=Day mengembalikan video yang diposting pada tanggal itu, bukan
+  //    performa harian semua video). Dua hari terakhir diperbarui; arsip 60 hari sudah terisi sekali.
+  for (const off of [1, 2]) {
+    if (left() < 20000) break;
+    const d = svDay(off);
+    const vids = await pages('get_video_performance_list', { period_type: 'Day', end_date: d, order_by: 'Views', sort: 'desc' }, 15);
+    await affPullSave(conn.id, 'shopee.video_day', d, { day: d, videos: vids });
+  }
+
+  // 3) Detail + tren HARIAN per video untuk semua video yang punya performa 30 hari, bergilir selama waktu cukup.
+  //    Tren per metrik (get_video_detail_metric_trend) adalah sumber angka harian per video → video_metrics_daily.
+  const top = perf;
+  let cur = Number(await getState(`shopee_video:${conn.id}:detail_idx`)) || 0;
+  let done = 0;
+  while (top.length && done < top.length && left() > 15000) {
+    const v = top[cur % top.length]; cur++; done++;
+    const pid = String(v.post_id);
+    const [dperf, dprod, aud] = await Promise.all([
+      get('get_video_detail_performance', { post_id: pid, period_type: 'Last30d', end_date: end }).catch(() => null),
+      get('get_video_detail_product_performance', { post_id: pid, period_type: 'Last30d', end_date: end, page_no: 1, page_size: 20 }).catch(() => null),
+      get('get_video_detail_audience_distribution', { post_id: pid }).catch(() => null),
+    ]);
+    const METRICS = ['Views', 'Likes', 'Comments', 'Shares', 'PlacedSales', 'PlacedOrders', 'SoldItems', 'ProductClicks'];
+    const series = await Promise.all(METRICS.map((m) => get('get_video_detail_metric_trend', { post_id: pid, period_type: 'Last30d', end_date: end, metric_name: m }).catch(() => null)));
+    const trend: Record<string, unknown> = Object.fromEntries(METRICS.map((m, i) => [m, series[i]?.metric_trend ?? null]));
+    await affPullSave(conn.id, 'shopee.video_detail', pid, { post_id: pid, end_date: end, performance: dperf, products: dprod?.list ?? [], audience: aud?.response === null ? null : aud, trend });
+  }
+  await setState(`shopee_video:${conn.id}:detail_idx`, String(cur));
+  out.details = done;
+  out.finished_at = new Date().toISOString();
+  await setState(`shopee_video:${conn.id}:last_sync`, JSON.stringify(out));
+  await db.from('marketplace_connections').update({ last_error: null }).eq('id', conn.id);
+  return out;
+}
+
+async function shopeeVideoSafe(conn: any): Promise<void> {
+  try {
+    const next = Number(await getState(`shopee_video:${conn.id}:next_at`)) || 0;
+    if (Date.now() < next) return;
+    await setState(`shopee_video:${conn.id}:next_at`, String(Date.now() + SV_EVERY_MS));
+    await shopeeVideoPull(conn);
+  } catch (e) {
+    await db.from('marketplace_connections').update({ last_error: `Shopee Video: ${(e as Error).message}` }).eq('id', conn.id);
+  }
+}
+
 // Panggilan API livestream dengan metode POST (sesuai dokumen Shopee): parameter sesi di body JSON
 async function shopeeLivePost(conn: any, partnerKey: string, token: string, userId: number, path: string, body: Record<string, any> = {}): Promise<any> {
   const ts = Math.floor(Date.now() / 1000);
@@ -4514,6 +4623,7 @@ async function syncAll(req: Request, h: Record<string, string>): Promise<Respons
     const apJob = (c.label === 'shopee_affiliate' || (c.marketplace === 'tiktok' && c.label === 'tiktok_shop')) ? affiliateApiPull(c) : null;
     const tcJob = (c.marketplace === 'tiktok' && c.label === 'tiktok_shop') ? testCampaignProbe(c) : null;
     const slJob = c.label === 'shopee_live' ? shopeeLiveSafe(c) : null;
+    const svJob = c.label === 'shopee_video' ? shopeeVideoSafe(c) : null;
     const vpJob = (c.marketplace === 'tiktok' && c.label === 'tiktok_shop') ? videoPerfProbe(c) : null;
     const epJob = (c.label === 'shopee_ads' || (c.marketplace === 'tiktok' && c.label === 'tiktok_shop')) ? endpointProbe(c) : null;
     const vdJob = (c.marketplace === 'tiktok' && c.label === 'tiktok_shop') ? videoProductsSafe(c) : null;
@@ -4533,7 +4643,7 @@ async function syncAll(req: Request, h: Record<string, string>): Promise<Respons
     const finJob2 = (c.marketplace === 'tiktok' && c.label === 'tiktok_shop') ? finSafe(c) : null;
     const liveItemsJob = c.label === 'shopee_live' ? Promise.all([liveItemsSafe(c), liveExtrasProbe(c).catch((e) => setState(`probe9:${c.id}:fatal`, String((e as Error)?.message ?? e).slice(0, 300)))]) : null;
     const outreachJob = (c.marketplace === 'tiktok' && c.label === 'tiktok_shop') ? Promise.all([outreachSafe(c), outreachTimeProbe(c).catch((e) => setState(`probe8:${c.id}:fatal`, String((e as Error)?.message ?? e).slice(0, 300)))]) : null;
-    const extra = [liveMetJob, vidJob, logJob, bfJob, sampleJob, amsDayJob, liveJob, prodJob, retJob, affJob, finJob, adsJob, phJob, apJob, tcJob, slJob, vpJob, epJob, vdJob, apv6Job, affoJob, convJob, optJob, finJob2, outreachJob, liveItemsJob, adsCampJob].filter(Boolean) as Promise<unknown>[];
+    const extra = [liveMetJob, vidJob, logJob, bfJob, sampleJob, amsDayJob, liveJob, prodJob, retJob, affJob, finJob, adsJob, phJob, apJob, tcJob, slJob, vpJob, epJob, vdJob, apv6Job, affoJob, convJob, optJob, finJob2, outreachJob, liveItemsJob, adsCampJob, svJob].filter(Boolean) as Promise<unknown>[];
     if (typeof EdgeRuntime !== 'undefined') {
       EdgeRuntime.waitUntil(job);
       for (const x of extra) EdgeRuntime.waitUntil(x);
@@ -4554,6 +4664,8 @@ async function probeConnection(conn: any, body: any, h: Record<string, string>):
   if (!PROBE_PREFIXES.some((x) => path.startsWith(x))) {
     return json({ error: 'Path tidak diizinkan untuk probe' }, 400, h);
   }
+  // Probe hanya untuk membaca: endpoint tulis Video tidak pernah dipanggil dari sini
+  if (/\/api\/v2\/video\/(post_video|edit_video_info|delete_video)/.test(path)) return json({ error: 'Endpoint tulis tidak boleh dipanggil lewat probe' }, 400, h);
   if (!conn.app_secret_vault_name) return json({ error: 'Partner Key / App Secret belum diisi' }, 409, h);
   try {
     const secret = await readSecret(conn.app_secret_vault_name);
@@ -4564,8 +4676,16 @@ async function probeConnection(conn: any, body: any, h: Record<string, string>):
       const method = body?.method === 'POST' ? 'POST' : 'GET';
       data = await tiktokApi(conn, secret, token, path, params, method === 'POST' ? (body?.body ?? {}) : null, method);
     } else {
-      const token = await shopeeAccessToken(conn, secret);
-      data = await shopeeGet(conn, secret, token, path, params);
+      if (body?.user_level || conn.label === 'shopee_video') {
+        const auth = await shopeeVideoAuth(conn, secret);
+        data = body?.method === 'POST'
+          ? await shopeeLivePost(conn, secret, auth.token, auth.userId, path, body?.body ?? {})
+          : await shopeeLiveGet(conn, secret, auth.token, auth.userId, path, params);
+        data = { auth_mode: auth.mode, data };
+      } else {
+        const token = await shopeeAccessToken(conn, secret);
+        data = await shopeeGet(conn, secret, token, path, params);
+      }
     }
     const text = JSON.stringify(data);
     return json({ ok: true, path, response: text.length > 6000 ? text.slice(0, 6000) + '…(dipotong)' : data }, 200, h);

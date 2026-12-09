@@ -26,8 +26,11 @@ const PLATFORMS: Record<string, string> = { tiktok_shop: 'TikTok', shopee: 'Shop
 
 export default async function VideoDetailPage({ params, searchParams }: PageProps<'/video/[platform]/[id]'>) {
   await requirePage('marketplace', 'video');
-  const { platform, id } = await params;
-  if (!PLATFORMS[platform] || !/^[\w.-]{1,64}$/.test(id)) notFound();
+  const { platform, id: raw } = await params;
+  // post_id video brand Shopee berformat base64 (mengandung + / =), jadi didekode dan karakter itu diizinkan
+  let id = raw;
+  try { id = decodeURIComponent(raw); } catch { notFound(); }
+  if (!PLATFORMS[platform] || !/^[\w.+/=-]{1,64}$/.test(id)) notFound();
   const sp = await searchParams;
   const f = parseFilters(sp);
   const back = videoListHref(f);
