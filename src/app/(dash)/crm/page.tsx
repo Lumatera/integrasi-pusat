@@ -3,12 +3,12 @@ import { Kpi } from '@/components/kpi';
 import { DataTable } from '@/components/data-table';
 import { ActionForm } from '@/components/action-form';
 import { ErrorPanel, PageHead } from '@/components/page-head';
-import { db, rpc } from '@/lib/db';
 import { dateTime, int, pct, rp } from '@/lib/format';
 import { parseFilters } from '@/lib/filters';
-import { RULES, crmCommission, type CrmMonth } from '@/lib/crm-commission';
+import { RULES, crmCommission } from '@/lib/crm-commission';
 import { monthLabel, monthOf } from '../live/_lib/data';
 import { lockCrmMonth, saveCrmCheck, saveCrmTarget, unlockCrmMonth } from './actions';
+import { loadCrmMonth } from './_data';
 
 const rp2 = (v: number) => `Rp${v.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -16,14 +16,9 @@ export default async function CrmKomisiPage({ searchParams }: PageProps<'/crm'>)
   const me = await requirePage('crm', 'komisi');
   const f = parseFilters(await searchParams);
   const month = monthOf(f.to);
-  let d: CrmMonth;
-  let lock: { locked_by: string | null; locked_at: string } | null = null;
-  try {
-    const { data: l, error } = await db().from('crm_locks').select('snapshot, locked_by, locked_at').eq('month', month).maybeSingle();
-    if (error) throw new Error(error.message);
-    if (l) { d = l.snapshot as CrmMonth; lock = { locked_by: l.locked_by, locked_at: l.locked_at }; }
-    else d = await rpc<CrmMonth>('dash_crm_cs', { p_month: month });
-  } catch (e) { return <><PageHead title="Komisi CS" /><ErrorPanel error={e} /></>; }
+  let loaded: Awaited<ReturnType<typeof loadCrmMonth>>;
+  try { loaded = await loadCrmMonth(month); } catch (e) { return <><PageHead title="Komisi CS" /><ErrorPanel error={e} /></>; }
+  const { d, lock } = loaded;
   const c = crmCommission(d);
   const t = c.team;
   const canEdit = canEditModule(me, 'crm');
@@ -43,9 +38,12 @@ export default async function CrmKomisiPage({ searchParams }: PageProps<'/crm'>)
             ? <>Terkunci oleh <b>{lock.locked_by ?? '–'}</b> pada {dateTime(lock.locked_at)}; angka memakai salinan saat dikunci.</>
             : <>Angka live: omzet dari pesanan PAID dan COD Wacommerce, metrik dari API{d.synced_at ? ` (tersinkron ${dateTime(d.synced_at)})` : ''}. Kunci periode setelah diperiksa agar angka tidak berubah lagi.</>}
         </span>
-        {canEdit ? (lock
-          ? <ActionForm action={unlockCrmMonth} submit="Buka kunci" inline danger confirmText={`Buka kunci ${monthLabel(month)}? Angka akan kembali mengikuti data terbaru.`}><input type="hidden" name="month" value={month} /></ActionForm>
-          : <ActionForm action={lockCrmMonth} submit="Kunci periode" inline confirmText={`Kunci perhitungan ${monthLabel(month)}? Angka disalin dan tidak berubah lagi sampai kunci dibuka.`}><input type="hidden" name="month" value={month} /></ActionForm>) : null}
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <a className="btn ghost" href={`/crm/export?bulan=${month}`} download>Unduh hasil (CSV){lock ? '' : ' · draf'}</a>
+          {canEdit ? (lock
+            ? <ActionForm action={unlockCrmMonth} submit="Buka kunci" inline danger confirmText={`Buka kunci ${monthLabel(month)}? Angka akan kembali mengikuti data terbaru.`}><input type="hidden" name="month" value={month} /></ActionForm>
+            : <ActionForm action={lockCrmMonth} submit="Kunci periode" inline confirmText={`Kunci perhitungan ${monthLabel(month)}? Angka disalin dan tidak berubah lagi sampai kunci dibuka.`}><input type="hidden" name="month" value={month} /></ActionForm>) : null}
+        </div>
       </div>
       {missing.length ? <div className="notice" role="status">Data belum lengkap: {missing.join(', ')}. Angka yang bergantung pada data itu tampil 0 atau kosong.</div> : null}
       <section className="kpis">
