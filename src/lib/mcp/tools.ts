@@ -114,12 +114,19 @@ async function log(ctx: Ctx, tool: string, args: unknown) {
   await db().from('ops_action_log').insert({ action: 'mcp_tool', source: 'mcp', details: { client: ctx.http?.authInfo?.clientId ?? null, tool, args } });
 }
 
-// Teks error sinkronisasi bisa berisi detail internal (pesan provider, nama koneksi): tidak dikirim ke AI
-const ERROR_KEYS = new Set(['last_error', 'error', 'errors', 'error_message', 'message', 'details']);
-function stripErrors(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(stripErrors);
-  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !ERROR_KEYS.has(k)).map(([k, x]) => [k, stripErrors(x)]));
-  return v;
+// kesehatan_data memakai DAFTAR IZIN kolom (bukan penyaringan nama kunci): teks error, pesan provider, ID/label koneksi,
+// dan shop_id tidak pernah dikirim ke AI. Bagian lain dash_health (source_errors, failed_runs.error) tidak disertakan.
+type Row = Record<string, unknown>;
+const pick = (r: Row, keys: string[]) => Object.fromEntries(keys.filter((k) => k in r).map((k) => [k, r[k]]));
+function healthSafe(d: Row) {
+  const arr = (v: unknown) => (Array.isArray(v) ? (v as Row[]) : []);
+  return {
+    kesegaran_data: d.freshness ?? null,
+    koneksi: arr(d.connections).map((c) => pick(c, ['marketplace', 'environment', 'status', 'health', 'token_expires_at', 'updated_at'])),
+    sinkron_terakhir: arr(d.runs).map((r) => pick(r, ['source', 'module', 'job', 'mode', 'status', 'rows_ok', 'rows_failed', 'started_at', 'finished_at'])),
+    jumlah_sinkron_gagal: arr(d.failed_runs).length,
+    sku_belum_dipetakan: arr(d.unmapped).map((u) => pick(u, ['platform', 'seller_sku', 'name', 'units', 'last_order_date'])),
+  };
 }
 
 // Bungkus handler: log pemanggilan + ubah error jadi pesan yang bisa dibaca AI
@@ -255,7 +262,7 @@ export function registerTools(server: McpServer) {
     title: 'Kesehatan data',
     description: 'Status sinkronisasi & kesegaran data tiap sumber, koneksi marketplace, rekonsiliasi. Pakai untuk mengecek apakah data terbaru sudah masuk sebelum menyimpulkan.',
     inputSchema: z.object({}), annotations: ro,
-  }, wrap('kesehatan_data', async () => out(stripErrors(await rpc('dash_health')))));
+  }, wrap('kesehatan_data', async () => out(healthSafe(await rpc<Row>('dash_health')))));
 
   reg('daftar_tabel', {
     title: 'Daftar tabel',
