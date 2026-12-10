@@ -27,7 +27,8 @@ const TABLES: Record<string, { scope: Scope; desc: string }> = {
   mart_health_score_daily: { scope: 'mcp:read', desc: 'Skor kesehatan data harian' },
   promo_campaigns: { scope: 'mcp:read', desc: 'Promo & campaign toko Shopee/TikTok' },
   // Live
-  live_sessions: { scope: 'mcp:read', desc: 'Sesi live TikTok & Shopee (GMV, durasi, penonton)' },
+  live_sessions: { scope: 'mcp:read', desc: 'Sesi live TikTok & Shopee (GMV, durasi, penonton). Kolom host TIDAK dipakai: host ada di live_sessions_host. Shopee: kolom viewers tidak disediakan API (selalu 0) — pakai views/peak_viewers; sesi Shopee dengan views=0 dan peak_viewers kosong = metrik tidak tertarik, bukan sesi tanpa penjualan.' },
+  live_sessions_host: { scope: 'mcp:read', desc: 'Sesi live toko + host_code terpetakan (dari koreksi manual atau judul "W/ NAMA"). Pakai ini untuk analisis per host.' },
   live_session_host: { scope: 'mcp:read', desc: 'Pemetaan sesi live ke host' },
   live_hosts: { scope: 'mcp:read', desc: 'Daftar host live, tipe kerja' },
   live_targets: { scope: 'mcp:read', desc: 'Target omzet live per bulan, per host/divisi' },
