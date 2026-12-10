@@ -131,6 +131,18 @@ export async function testWaAction(_: AdminState | undefined, form: FormData): P
   return r.data?.ok ? { ok: 'Koneksi WhatsApp Commerce berhasil.' } : { error: `Gagal: HTTP ${r.data?.status ?? '-'}` };
 }
 
+export async function testMetaAction(_: AdminState | undefined, form: FormData): Promise<AdminState> {
+  { const g = await editGuard('sistem'); if ('error' in g) return { error: g.error }; }
+  const id = str(form, 'id');
+  if (!UUID.test(id)) return { error: 'Koneksi tidak valid.' };
+  const r = await call(`/admin/connections/${id}/sync`, 'POST');
+  if (!r.ok) return fail(r, 'Tes token Meta');
+  await log('meta_ads_test', { id, accounts: r.data?.data?.accounts ?? [] });
+  revalidatePath('/settings');
+  const accs: string[] = r.data?.data?.accounts ?? [];
+  return { ok: `${r.data?.data?.message ?? 'Token valid.'} Akun: ${accs.join('; ') || '-'}` };
+}
+
 export async function changePasswordAction(_: AdminState | undefined, form: FormData): Promise<AdminState> {
   const s = await getSession();
   if (!s) return { error: 'Sesi habis. Silakan masuk lagi.' };

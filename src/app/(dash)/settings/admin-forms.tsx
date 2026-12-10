@@ -3,7 +3,7 @@
 import { useActionState } from 'react';
 import {
   addConnectionAction, addUserAction, changePasswordAction, saveDivisionModulesAction, setUserAccessAction, createApiClientAction, deleteConnectionAction, deleteUserAction,
-  savePushKeyAction, saveSecretAction, testWaAction, type AdminState,
+  savePushKeyAction, saveSecretAction, testWaAction, testMetaAction, type AdminState,
 } from './admin-actions';
 
 type Action = (s: AdminState | undefined, f: FormData) => Promise<AdminState>;
@@ -127,6 +127,7 @@ export function AddConnectionForm() {
           <option value="shopee">Shopee</option>
           <option value="tiktok">TikTok Shop</option>
           <option value="wacommerce">WhatsApp Commerce</option>
+          <option value="meta_ads">Meta Ads (Facebook &amp; Instagram)</option>
         </select>
         <select name="environment" defaultValue="production" aria-label="Lingkungan">
           <option value="production">Production</option>
@@ -151,7 +152,7 @@ export function SecretForm({ conns }: { conns: { id: string; name: string }[] })
           <option value="" disabled>Pilih koneksi</option>
           {conns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
-        <input aria-label="Partner Key / App Secret / API key WhatsApp" name="secret" type="password" placeholder="Partner Key / App Secret / API key WhatsApp" autoComplete="off" size={34} />
+        <input aria-label="Partner Key / App Secret / API key WhatsApp / token Meta" name="secret" type="password" placeholder="Partner Key / App Secret / API key / token Meta" autoComplete="off" size={34} />
         <input aria-label="Service ID (TikTok, opsional)" name="service_id" placeholder="Service ID (TikTok, opsional)" autoComplete="off" />
         <button className="btn" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan ke Vault'}</button>
       </div>
@@ -212,6 +213,17 @@ export function ChangePasswordForm() {
         <input aria-label="Ulangi password baru" name="again" type="password" placeholder="Ulangi password baru" autoComplete="new-password" required />
         <button className="btn" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Ganti password'}</button>
       </div>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+export function MetaTestButton({ id }: { id: string }) {
+  const [s, act, pending] = useForm(testMetaAction);
+  return (
+    <form action={act} className="row" style={{ gap: 6 }}>
+      <input type="hidden" name="id" value={id} />
+      <button className="btn ghost" type="submit" disabled={pending}>{pending ? 'Mengetes…' : 'Tes token & tarik data'}</button>
       <Msg s={s} />
     </form>
   );

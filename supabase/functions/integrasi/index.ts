@@ -90,7 +90,7 @@ const SHOPEE_HOSTS: Record<string, string> = {
 const TIKTOK_AUTH_BASE = 'https://auth.tiktok-shops.com';
 const TIKTOK_API_BASE = 'https://open-api.tiktokglobalshop.com';
 const TIKTOK_AUTHORIZE = 'https://services.tiktokshop.com/open/authorize';
-const MARKETPLACES = ['shopee', 'tiktok', 'tokopedia', 'lazada', 'blibli', 'wacommerce'];
+const MARKETPLACES = ['shopee', 'tiktok', 'tokopedia', 'lazada', 'blibli', 'wacommerce', 'meta_ads'];
 // Label koneksi Shopee yang menjadi sumber pesanan dan produk (toko utama).
 const SHOPEE_DATA_LABEL = 'shopee_shop';
 const ENVIRONMENTS = ['sandbox', 'production'];
@@ -696,6 +696,129 @@ async function runAdsSafe(conn: any, onlyIfDue: boolean): Promise<void> {
   } catch (e) {
     await db.from('marketplace_connections').update({ last_error: `Ads: ${(e as Error).message}` }).eq('id', conn.id);
   }
+}
+
+// ---------- Meta Ads (Marketing API, token di Vault) ----------
+// Tidak lewat relay: Meta tidak membatasi IP. Token disimpan lewat form Kunci rahasia (slot app_secret_vault_name).
+// Tahap berdampingan: hasil masuk meta_ads_daily dan dibandingkan dengan Meta dari Performance Ads (meta_ads_compare).
+const META_GRAPH = 'https://graph.facebook.com/v24.0';
+const META_SYNC_EVERY_MS = 60 * 60 * 1000;
+const META_BACKFILL_DAYS = 90;
+const META_FIELDS = 'campaign_id,campaign_name,objective,spend,impressions,reach,clicks,actions,action_values,catalog_segment_actions,catalog_segment_value,date_start';
+
+async function metaFetch(url: string, logPath: string, params?: Record<string, unknown>): Promise<any> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
+  const j: any = await res.json().catch(() => ({}));
+  rawLog('meta_ads', null, logPath, params, res.status, j?.error ? j : { rows: j?.data?.length ?? null, has_next: !!j?.paging?.next });
+  if (j?.error) throw new Error(`Meta ${logPath}: ${j.error.code ?? res.status} ${j.error.message ?? ''}`.trim());
+  if (!res.ok) throw new Error(`Meta ${logPath}: HTTP ${res.status}`);
+  return j;
+}
+
+// Semua halaman (paging.next sudah berisi token, jadi URL-nya tidak pernah dicatat).
+async function metaAll(token: string, path: string, params: Record<string, string>, maxPages = 50): Promise<any[]> {
+  const qs = new URLSearchParams({ ...params, access_token: token });
+  let j = await metaFetch(`${META_GRAPH}${path}?${qs}`, path, params);
+  const out: any[] = [...(j.data ?? [])];
+  for (let i = 1; j.paging?.next && i < maxPages; i++) {
+    j = await metaFetch(j.paging.next, path, { page: i + 1 });
+    out.push(...(j.data ?? []));
+  }
+  return out;
+}
+
+// Nilai satu jenis aksi dari daftar actions / action_values Meta ([{action_type, value}]).
+function metaAction(list: any, types: string[]): number {
+  if (!Array.isArray(list)) return 0;
+  for (const t of types) {
+    const hit = list.find((x: any) => x?.action_type === t);
+    if (hit) return waNum(hit.value) ?? 0;
+  }
+  return 0;
+}
+
+// Penjualan marketplace dari iklan katalog kolaboratif (CPAS); sama dengan definisi Performance Ads.
+const META_CATALOG_TYPES = ['omni_purchase', 'purchase'];
+// Pembelian di website (Pixel / Conversions API).
+// Hanya Pixel website: purchase/omni_purchase bisa ikut berisi penjualan marketplace (CPAS) sehingga dobel dengan omzet katalog.
+const META_WEB_TYPES = ['offsite_conversion.fb_pixel_purchase'];
+
+async function metaAccounts(token: string): Promise<{ id: string; name: string; currency: string | null; status: number | null }[]> {
+  const list = await metaAll(token, '/me/adaccounts', { fields: 'account_id,name,currency,account_status', limit: '100' }, 10);
+  return list.map((a: any) => ({ id: String(a.account_id), name: String(a.name ?? a.account_id), currency: a.currency ?? null, status: a.account_status ?? null }));
+}
+
+async function metaInsights(conn: any, token: string, acc: { id: string; currency: string | null }, since: string, until: string): Promise<number> {
+  const params = { level: 'campaign', time_increment: '1', time_range: JSON.stringify({ since, until }), fields: META_FIELDS, limit: '500' };
+  const list = await metaAll(token, `/act_${acc.id}/insights`, params);
+  const now = new Date().toISOString();
+  const rows = list.filter((r: any) => r.campaign_id && r.date_start).map((r: any) => ({
+    connection_id: conn.id, account_id: acc.id, campaign_id: String(r.campaign_id), stat_date: String(r.date_start).slice(0, 10),
+    campaign_name: r.campaign_name ?? null, objective: r.objective ?? null, currency: acc.currency,
+    spend: waNum(r.spend) ?? 0, impressions: waNum(r.impressions) ?? 0, reach: waNum(r.reach) ?? 0, clicks: waNum(r.clicks) ?? 0,
+    catalog_purchases: metaAction(r.catalog_segment_actions, META_CATALOG_TYPES), catalog_value: metaAction(r.catalog_segment_value, META_CATALOG_TYPES),
+    web_purchases: metaAction(r.actions, META_WEB_TYPES), web_value: metaAction(r.action_values, META_WEB_TYPES),
+    raw: r, synced_at: now,
+  }));
+  if (rows.length) await upsertLive('meta_ads_daily', rows, 'account_id,campaign_id,stat_date');
+  return rows.length;
+}
+
+const ymdDash = (d: Date) => d.toISOString().slice(0, 10);
+
+async function runMetaAdsSync(conn: any): Promise<Record<string, unknown>> {
+  const token = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+  if (!token) throw new Error('Token Meta belum disimpan. Isi lewat form Kunci rahasia.');
+  const accounts = (await metaAccounts(token)).filter((a) => a.status === 1 || a.status == null);
+  if (!accounts.length) throw new Error('Token tidak punya akun iklan aktif (cek izin ads_read dan akses ke akun iklan).');
+  await setState(`meta:${conn.id}:accounts`, JSON.stringify(accounts));
+  const today = new Date(Date.now() + 7 * 3600 * 1000); // WIB
+  const day = (n: number) => ymdDash(new Date(today.getTime() - n * 86400000));
+  const done = await getState(`meta:${conn.id}:backfill_done`);
+  // Jendela 30 hari (batas aman per panggilan level=campaign harian); pertama kali mundur sampai META_BACKFILL_DAYS
+  const windows: [string, string][] = done ? [[day(7), day(0)]] : [];
+  if (!done) for (let s = 0; s < META_BACKFILL_DAYS; s += 30) windows.push([day(Math.min(s + 29, META_BACKFILL_DAYS)), day(s)]);
+  const perAccount: Record<string, number> = {};
+  for (const acc of accounts) {
+    let n = 0;
+    for (const [since, until] of windows) n += await metaInsights(conn, token, acc, since, until);
+    perAccount[acc.id] = n;
+  }
+  if (!done) await setState(`meta:${conn.id}:backfill_done`, new Date().toISOString());
+  const result = { accounts: accounts.map((a) => `${a.name} (${a.id}, ${a.currency ?? '-'})`), rows: perAccount, windows, finished_at: new Date().toISOString() };
+  await setState(`meta:${conn.id}:last_sync`, JSON.stringify(result));
+  await db.from('marketplace_connections').update({ last_error: null, status: 'aktif', shop_id: accounts[0].id }).eq('id', conn.id);
+  return result;
+}
+
+async function runMetaAdsSafe(conn: any, onlyIfDue: boolean): Promise<void> {
+  try {
+    const next = Number(await getState(`meta:${conn.id}:next_at`)) || 0;
+    if (onlyIfDue && Date.now() < next) return;
+    await setState(`meta:${conn.id}:next_at`, String(Date.now() + META_SYNC_EVERY_MS));
+    await runMetaAdsSync(conn);
+  } catch (e) {
+    await db.from('marketplace_connections').update({ last_error: `Meta Ads: ${(e as Error).message}`.slice(0, 500) }).eq('id', conn.id);
+  }
+}
+
+// Tes token dari Pengaturan: cek akun iklan yang bisa dibaca, aktifkan koneksi, lalu tarik data di background.
+async function metaAdsTest(conn: any, h: Record<string, string>): Promise<Response> {
+  const token = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+  if (!token) return json({ error: 'Token Meta belum disimpan. Isi lewat form Kunci rahasia.' }, 409, h);
+  let accounts;
+  try { accounts = await metaAccounts(token); } catch (e) {
+    const msg = (e as Error).message.slice(0, 300);
+    await db.from('marketplace_connections').update({ status: 'error', last_error: msg }).eq('id', conn.id);
+    return json({ error: msg }, 502, h);
+  }
+  const active = accounts.filter((a) => a.status === 1 || a.status == null);
+  if (!active.length) return json({ error: 'Token valid, tetapi tidak ada akun iklan aktif yang bisa dibaca.' }, 409, h);
+  await db.from('marketplace_connections').update({ status: 'aktif', last_error: null, authorized_at: new Date().toISOString(), shop_id: active[0].id }).eq('id', conn.id);
+  const job = runMetaAdsSafe({ ...conn, status: 'aktif' }, false);
+  if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(job); else await job;
+  return json({ data: { status: 'started', accounts: active.map((a) => `${a.name} (${a.id}, ${a.currency ?? '-'})`),
+    message: `Token valid. ${active.length} akun iklan ditemukan; penarikan ${META_BACKFILL_DAYS} hari terakhir berjalan di background.` } }, 202, h);
 }
 
 // ---------- Shopee Ads (laporan harian CPC) ----------
@@ -4262,6 +4385,7 @@ declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 async function syncConnection(id: string, h: Record<string, string>): Promise<Response> {
   const { data: conn } = await db.from('marketplace_connections').select('*').eq('id', id).maybeSingle();
   if (!conn) return json({ error: 'Koneksi tidak ditemukan' }, 404, h);
+  if (conn.marketplace === 'meta_ads') return metaAdsTest(conn, h);
   if (!['shopee', 'tiktok', 'wacommerce'].includes(conn.marketplace)) return json({ error: 'Sinkronisasi untuk marketplace ini belum tersedia' }, 400, h);
   if (conn.marketplace === 'shopee' && conn.label !== SHOPEE_DATA_LABEL) return json({ error: 'Koneksi ini hanya untuk aplikasi affiliate/ads. Data pesanan diambil dari shopee_shop.' }, 400, h);
   if (conn.marketplace === 'wacommerce') {
@@ -4610,17 +4734,17 @@ async function syncAll(req: Request, h: Record<string, string>): Promise<Respons
   const got = req.headers.get('x-cron-secret') ?? '';
   if (!expected || !safeEqual(got, expected)) return json({ error: 'Tidak diizinkan' }, 401, h);
   const { data: conns } = await db.from('marketplace_connections').select('*')
-    .in('marketplace', ['shopee', 'tiktok', 'tiktok_ads', 'wacommerce']).eq('status', 'aktif');
+    .in('marketplace', ['shopee', 'tiktok', 'tiktok_ads', 'wacommerce', 'meta_ads']).eq('status', 'aktif');
   const whJob = processWebhookEvents().catch(() => 0);
   if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(whJob);
   // Pesanan & produk Shopee hanya diambil dari toko utama (satu toko bisa diotorisasi ke beberapa aplikasi,
   // jadi tanpa filter ini data yang sama akan tersimpan berkali-kali).
   const isSecondaryShopee = (c: any) => c.marketplace === 'shopee' && c.label !== SHOPEE_DATA_LABEL;
   for (const c of conns ?? []) {
-    const job = isSecondaryShopee(c) || c.marketplace === 'tiktok_ads' ? Promise.resolve() : c.marketplace === 'wacommerce' ? runWaSyncSafe(c, true) : runJobSafe(c, 45000);
+    const job = isSecondaryShopee(c) || c.marketplace === 'tiktok_ads' ? Promise.resolve() : c.marketplace === 'meta_ads' ? runMetaAdsSafe(c, true) : c.marketplace === 'wacommerce' ? runWaSyncSafe(c, true) : runJobSafe(c, 45000);
     const adsJob = c.marketplace === 'tiktok_ads' ? runAdsSafe(c, true) : c.label === 'shopee_ads' ? runShopeeAdsSafe(c, true) : null;
     const liveJob = c.marketplace === 'tiktok' ? runLiveIncrementalSafe(c, 60000) : null;
-    const prodJob = c.marketplace === 'wacommerce' || c.marketplace === 'tiktok_ads' || isSecondaryShopee(c) ? null : runProductsSyncSafe(c, true);
+    const prodJob = c.marketplace === 'wacommerce' || c.marketplace === 'tiktok_ads' || c.marketplace === 'meta_ads' || isSecondaryShopee(c) ? null : runProductsSyncSafe(c, true);
     const retJob = c.marketplace === 'tiktok' ? runReturnsSafe(c, true) : null;
     const affJob = c.label === 'shopee_affiliate' ? runShopeeAffiliateSafe(c, true) : null;
     const finJob = c.marketplace === 'tiktok' ? runFinanceSafe(c, true) : null;

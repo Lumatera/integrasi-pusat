@@ -19,17 +19,23 @@ interface Extra {
 }
 const CH_LABEL: Record<string, string> = { shopee_ads: 'Shopee', tiktok_ads: 'TikTok', meta: 'Meta' };
 const CH_TARGET: Record<string, string> = { shopee_ads: 'shopee', tiktok_ads: 'tiktok', meta: 'meta' };
+interface MetaCompare {
+  days: Record<string, unknown>[]; accounts: string[]; synced_at: string | null;
+  total: { api_spend: number | null; ext_spend: number | null; api_catalog_value: number | null; api_web_value: number | null; ext_gmv: number | null } | null;
+}
 interface Ads { cur: Agg; prev: Agg; daily: Record<string, unknown>[]; by_platform: Record<string, unknown>[]; campaigns: Record<string, unknown>[]; computed_at: string | null }
 
 export default async function AdsPage({ searchParams }: PageProps<'/ads'>) {
   await requirePage('ads', 'performa');
   const f = parseFilters(await searchParams);
-  let d: Ads; let x: Extra;
+  let d: Ads; let x: Extra; let mcmp: MetaCompare | null = null;
   try {
     [d, x] = await Promise.all([
       rpc<Ads>('dash_ads', { p_from: f.from, p_to: f.to, p_platform: f.platform }),
       rpc<Extra>('dash_ads_extra', { p_from: f.from, p_to: f.to, p_platform: f.platform }),
     ]);
+    // Banding Meta (tahap berdampingan): gagal dibaca tidak menggagalkan halaman
+    mcmp = await rpc<MetaCompare>('meta_ads_compare', { p_from: f.from, p_to: f.to }).catch(() => null);
   } catch (e) {
     return <><PageHead title="Ads" f={f} /><ErrorPanel error={e} /></>;
   }
@@ -214,6 +220,30 @@ export default async function AdsPage({ searchParams }: PageProps<'/ads'>) {
           { key: 'days', label: 'Hari aktif', fmt: 'int' },
         ]} />
       </section>
+      {mcmp && mcmp.accounts.length ? (
+        <section className="panel">
+          <div className="panel-head">
+            <h2>Banding Meta: API langsung vs Performance Ads</h2>
+            <p>Masa uji. Angka Meta di atas masih dari Performance Ads; setelah selisihnya kecil, sumber dipindah ke API langsung. Diperbarui {dateTime(mcmp.synced_at)}.</p>
+          </div>
+          <div className="kpis">
+            <Kpi label="Spend API langsung" cur={mcmp.total?.api_spend} f="rp" note={`Performance Ads ${rp(mcmp.total?.ext_spend)} · selisih ${pct(safeDiv(num(mcmp.total?.api_spend) - num(mcmp.total?.ext_spend), mcmp.total?.ext_spend))}`} />
+            <Kpi label="Omzet katalog (CPAS)" cur={mcmp.total?.api_catalog_value} f="rp" note={`Performance Ads ${rp(mcmp.total?.ext_gmv)} · selisih ${pct(safeDiv(num(mcmp.total?.api_catalog_value) - num(mcmp.total?.ext_gmv), mcmp.total?.ext_gmv))}`} />
+            <Kpi label="Omzet website (pixel)" cur={mcmp.total?.api_web_value} f="rp" note="hanya dari API langsung" />
+          </div>
+          <DataTable search={false} rows={mcmp.days.map((r): Record<string, unknown> => ({ ...r, gap_spend: num(r.api_spend) - num(r.ext_spend), gap_gmv: num(r.api_catalog_value) - num(r.ext_gmv) }))} cols={[
+            { key: 'd', label: 'Tanggal', fmt: 'date' },
+            { key: 'acc', label: 'Akun' },
+            { key: 'api_spend', label: 'Spend API', fmt: 'rp' },
+            { key: 'ext_spend', label: 'Spend Perf. Ads', fmt: 'rp' },
+            { key: 'gap_spend', label: 'Selisih spend', fmt: 'rp' },
+            { key: 'api_catalog_value', label: 'Omzet katalog API', fmt: 'rp' },
+            { key: 'ext_gmv', label: 'Omzet Perf. Ads', fmt: 'rp' },
+            { key: 'gap_gmv', label: 'Selisih omzet', fmt: 'rp' },
+            { key: 'api_web_value', label: 'Omzet website', fmt: 'rp' },
+          ]} />
+        </section>
+      ) : null}
     </>
   );
 }

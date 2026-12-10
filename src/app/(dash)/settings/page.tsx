@@ -6,7 +6,7 @@ import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { SettingsForm } from './form';
 import { AuthorizeButton } from './connections';
-import { AddConnectionForm, AddUserForm, ApiClientForm, ChangePasswordForm, DeleteButton, DivisionModulesForm, UserAccessForm, PushKeyForm, SecretForm, WaTestButton } from './admin-forms';
+import { AddConnectionForm, AddUserForm, ApiClientForm, ChangePasswordForm, DeleteButton, DivisionModulesForm, UserAccessForm, PushKeyForm, SecretForm, WaTestButton, MetaTestButton } from './admin-forms';
 import { dateTime } from '@/lib/format';
 
 
@@ -41,7 +41,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
           <h2>Koneksi toko</h2>
           <p className="small muted">
             Hubungkan atau otorisasi ulang tiap aplikasi API. Koneksi yang sedang aktif tetap aktif selama proses. Setelah scope TikTok ditambah,
-            otorisasi ulang supaya scope baru ikut diberikan. WhatsApp Commerce memakai API key: simpan lewat form Kunci rahasia di bawah, lalu Tes koneksi.
+            otorisasi ulang supaya scope baru ikut diberikan. WhatsApp Commerce memakai API key: simpan lewat form Kunci rahasia di bawah, lalu Tes koneksi. Meta Ads memakai access token (disarankan token System User dengan izin ads_read): tambah koneksi Meta Ads, simpan token lewat Kunci rahasia, lalu klik Tes token &amp; tarik data.
           </p>
           <div className="table-wrap">
             <table className="t">
@@ -50,7 +50,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
                 {(conns ?? []).map((c) => {
                   const granted: string[] = Array.isArray(c.granted_scopes) ? c.granted_scopes.map(String) : [];
                   const missing = (required[c.label] ?? []).filter((x) => !granted.includes(x));
-                  const oauth = c.marketplace !== 'wacommerce';
+                  const oauth = c.marketplace !== 'wacommerce' && c.marketplace !== 'meta_ads';
                   return (
                     <tr key={c.id}>
                       <td>{c.marketplace}</td>
@@ -63,7 +63,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
                       <td className="small">{c.app_secret_vault_name ? 'tersimpan' : <span className="neg">belum ada</span>}</td>
                       <td>
                         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                          {oauth ? <AuthorizeButton id={c.id} label={c.status === 'aktif' ? 'Otorisasi ulang' : 'Hubungkan'} /> : <WaTestButton id={c.id} />}
+                          {oauth ? <AuthorizeButton id={c.id} label={c.status === 'aktif' ? 'Otorisasi ulang' : 'Hubungkan'} /> : c.marketplace === 'meta_ads' ? <MetaTestButton id={c.id} /> : <WaTestButton id={c.id} />}
                           <DeleteButton kind="connection" id={c.id} name={c.label || c.marketplace} />
                         </div>
                       </td>
