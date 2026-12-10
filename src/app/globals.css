@@ -897,3 +897,4 @@ a:not(.btn):not(.nav-link) { text-underline-offset: 2px; }
 .field-col .input { width: 100%; color: var(--ink); }
 .sku-comps { border: 1px solid var(--line); border-radius: var(--radius-m); padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; background: var(--surface-2); }
 .sku-comps legend { font-size: 13px; font-weight: 600; padding: 0 4px; color: var(--ink); }
+.sku-hint { margin: 0; padding: 6px 10px; border-radius: var(--radius-s); background: var(--accent-soft); color: var(--ink-2); }

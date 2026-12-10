@@ -62,7 +62,7 @@ export default async function SkuPage({ searchParams }: PageProps<'/sku'>) {
             </section>
             <section className="panel stack" id="form-bundle">
               <div className="panel-head"><h2>Bundling baru</h2><p>Paket dari beberapa SKU tunggal. HPP = jumlah HPP komponen × qty; stok = min(stok komponen ÷ qty).</p></div>
-              <CreateBundleForm defaultCode={jenis === 'bundle' ? kode : undefined} defaultName={jenis === 'bundle' ? nama : undefined} />
+              <CreateBundleForm defaultCode={jenis === 'bundle' ? kode : undefined} defaultName={jenis === 'bundle' ? nama : undefined} singleCodes={s.map((r) => r.sku_code)} />
             </section>
           </div>
           <section className="panel stack">
