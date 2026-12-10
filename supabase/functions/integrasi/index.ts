@@ -706,22 +706,32 @@ const META_SYNC_EVERY_MS = 60 * 60 * 1000;
 const META_BACKFILL_DAYS = 90;
 const META_FIELDS = 'campaign_id,campaign_name,objective,spend,impressions,reach,clicks,actions,action_values,catalog_segment_actions,catalog_segment_value,date_start';
 
-async function metaFetch(url: string, logPath: string, params?: Record<string, unknown>): Promise<any> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
+// Token dikirim lewat header (bukan query), dan pesan error disensor, supaya token tidak pernah masuk log atau last_error.
+const metaRedact = (m: string) => m.replace(/access_token=[^&\s)"']+/gi, 'access_token=[redacted]');
+
+async function metaFetch(url: string, token: string, logPath: string, params?: Record<string, unknown>): Promise<any> {
+  const u = new URL(url);
+  u.searchParams.delete('access_token');
+  let res: Response;
+  try {
+    res = await fetch(u, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30000) });
+  } catch (e) {
+    throw new Error(`Meta ${logPath}: gagal terhubung (${(e as Error).name})`);
+  }
   const j: any = await res.json().catch(() => ({}));
   rawLog('meta_ads', null, logPath, params, res.status, j?.error ? j : { rows: j?.data?.length ?? null, has_next: !!j?.paging?.next });
-  if (j?.error) throw new Error(`Meta ${logPath}: ${j.error.code ?? res.status} ${j.error.message ?? ''}`.trim());
+  if (j?.error) throw new Error(metaRedact(`Meta ${logPath}: ${j.error.code ?? res.status} ${j.error.message ?? ''}`.trim()));
   if (!res.ok) throw new Error(`Meta ${logPath}: HTTP ${res.status}`);
   return j;
 }
 
-// Semua halaman (paging.next sudah berisi token, jadi URL-nya tidak pernah dicatat).
+// Semua halaman; paging.next dari Meta berisi access_token, yang dibuang di metaFetch sebelum dipanggil.
 async function metaAll(token: string, path: string, params: Record<string, string>, maxPages = 50): Promise<any[]> {
-  const qs = new URLSearchParams({ ...params, access_token: token });
-  let j = await metaFetch(`${META_GRAPH}${path}?${qs}`, path, params);
+  const qs = new URLSearchParams(params);
+  let j = await metaFetch(`${META_GRAPH}${path}?${qs}`, token, path, params);
   const out: any[] = [...(j.data ?? [])];
   for (let i = 1; j.paging?.next && i < maxPages; i++) {
-    j = await metaFetch(j.paging.next, path, { page: i + 1 });
+    j = await metaFetch(j.paging.next, token, path, { page: i + 1 });
     out.push(...(j.data ?? []));
   }
   return out;
@@ -798,7 +808,7 @@ async function runMetaAdsSafe(conn: any, onlyIfDue: boolean): Promise<void> {
     await setState(`meta:${conn.id}:next_at`, String(Date.now() + META_SYNC_EVERY_MS));
     await runMetaAdsSync(conn);
   } catch (e) {
-    await db.from('marketplace_connections').update({ last_error: `Meta Ads: ${(e as Error).message}`.slice(0, 500) }).eq('id', conn.id);
+    await db.from('marketplace_connections').update({ last_error: metaRedact(`Meta Ads: ${(e as Error).message}`).slice(0, 500) }).eq('id', conn.id);
   }
 }
 
@@ -808,7 +818,7 @@ async function metaAdsTest(conn: any, h: Record<string, string>): Promise<Respon
   if (!token) return json({ error: 'Token Meta belum disimpan. Isi lewat form Kunci rahasia.' }, 409, h);
   let accounts;
   try { accounts = await metaAccounts(token); } catch (e) {
-    const msg = (e as Error).message.slice(0, 300);
+    const msg = metaRedact((e as Error).message).slice(0, 300);
     await db.from('marketplace_connections').update({ status: 'error', last_error: msg }).eq('id', conn.id);
     return json({ error: msg }, 502, h);
   }
