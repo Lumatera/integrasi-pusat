@@ -5,10 +5,12 @@ import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db, rpc } from '@/lib/db';
 import { int, platformLabel, rp } from '@/lib/format';
 import { BundleTable, ImportForm, MappingForm, SingleTable, SkuCodeList, type BundleRow, type SingleRow } from './forms';
+import { CreateBundleForm, CreateSingleForm } from './create-forms';
 
 const TABS = [
   { id: 'single', label: 'SKU tunggal' },
   { id: 'bundle', label: 'Bundling' },
+  { id: 'tambah', label: 'Tambah SKU' },
   { id: 'mapping', label: 'Mapping marketplace' },
   { id: 'import', label: 'Import CSV' },
   { id: 'log', label: 'Log stok & harga' },
@@ -37,6 +39,55 @@ export default async function SkuPage({ searchParams }: PageProps<'/sku'>) {
     if (tab === 'bundle') {
       const { data } = await sb.from('sku_bundle_view').select('id, bundle_code, name, status, price, hpp, stock, untracked_components, hpp_estimated, components').order('bundle_code').limit(5000);
       body = <BundleTable rows={(data ?? []) as BundleRow[]} />;
+    }
+    if (tab === 'tambah') {
+      const health = await rpc<{ unmapped: { platform: string; platform_sku_id: string; seller_sku: string | null; name: string; units: number; last_order_date: string }[] }>('dash_health');
+      const { data: bundles } = await sb.from('sku_bundle').select('bundle_code').limit(5000);
+      const known = new Set([...s.map((r) => r.sku_code.toUpperCase()), ...(bundles ?? []).map((b) => String(b.bundle_code).toUpperCase())]);
+      // SKU marketplace yang belum terpetakan DAN kodenya belum ada di master → kandidat SKU baru
+      const cands = [...new Map(health.unmapped.filter((u) => u.seller_sku && !known.has(u.seller_sku.toUpperCase()))
+        .map((u) => [u.seller_sku!.toUpperCase(), u])).values()].sort((a, b) => b.units - a.units);
+      const jenis = sp.jenis === 'bundle' ? 'bundle' : 'single';
+      const kode = typeof sp.kode === 'string' ? sp.kode.slice(0, 64) : undefined;
+      const nama = typeof sp.nama === 'string' ? sp.nama.slice(0, 200) : undefined;
+      const pre = (j: string, u: { seller_sku: string | null; name: string }) => `/sku?${new URLSearchParams({ tab: 'tambah', jenis: j, kode: u.seller_sku ?? '', nama: u.name ?? '' })}#form-${j}`;
+      body = (
+        <div className="stack">
+          {canEdit ? null : <div className="notice" role="status">Mode lihat saja. Menambah SKU hanya untuk leader divisi yang memegang modul Gudang.</div>}
+          <SkuCodeList codes={s.map((r) => r.sku_code)} />
+          <div className="grid grid-2">
+            <section className="panel stack" id="form-single">
+              <div className="panel-head"><h2>SKU tunggal baru</h2><p>Satu produk fisik. Stok awal kosong = stok tidak dilacak.</p></div>
+              <CreateSingleForm defaultCode={jenis === 'single' ? kode : undefined} defaultName={jenis === 'single' ? nama : undefined} />
+            </section>
+            <section className="panel stack" id="form-bundle">
+              <div className="panel-head"><h2>Bundling baru</h2><p>Paket dari beberapa SKU tunggal. HPP = jumlah HPP komponen × qty; stok = min(stok komponen ÷ qty).</p></div>
+              <CreateBundleForm defaultCode={jenis === 'bundle' ? kode : undefined} defaultName={jenis === 'bundle' ? nama : undefined} />
+            </section>
+          </div>
+          <section className="panel stack">
+            <div className="panel-head"><h2>SKU marketplace yang belum ada di master</h2><p>{int(cands.length)} seller SKU dari order 30 hari terakhir. Pilih jenisnya untuk mengisi form; setelah disimpan, order dengan seller SKU yang sama terpetakan otomatis.</p></div>
+            {cands.length ? (
+              <div className="table-wrap">
+                <table className="t">
+                  <thead><tr><th>Platform</th><th>Seller SKU</th><th>Nama di marketplace</th><th className="num">Unit</th><th><span className="sr-only">Aksi</span></th></tr></thead>
+                  <tbody>
+                    {cands.map((u) => (
+                      <tr key={`${u.platform}:${u.seller_sku}`}>
+                        <td><span className={`tag ${u.platform}`}>{platformLabel(u.platform)}</span></td>
+                        <td className="nowrap"><code>{u.seller_sku}</code></td>
+                        <td><span className="clip" title={u.name}>{u.name}</span></td>
+                        <td className="num">{int(u.units)}</td>
+                        <td className="nowrap"><Link className="btn ghost" href={pre('single', u)}>Jadikan SKU tunggal</Link> <Link className="btn ghost" href={pre('bundle', u)}>Jadikan bundling</Link></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : <div className="empty">Semua seller SKU dari order 30 hari terakhir sudah ada di master. Sisa yang belum ter-mapping bisa dipetakan di tab Mapping marketplace.</div>}
+          </section>
+        </div>
+      );
     }
     if (tab === 'mapping') {
       const health = await rpc<{ unmapped: { platform: string; platform_sku_id: string; seller_sku: string | null; name: string; units: number; last_order_date: string }[] }>('dash_health');

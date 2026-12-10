@@ -888,3 +888,12 @@ a:not(.btn):not(.nav-link) { text-underline-offset: 2px; }
 .codeblock-lang { font-size: 12px; color: #cbb8de; }
 .codeblock pre { margin: 0; padding: 14px 16px; overflow-x: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.6; tab-size: 2; }
 @media (max-width: 960px) { .apidoc { grid-template-columns: minmax(0, 1fr); } .apidoc-nav { position: static; max-height: none; flex-direction: row; flex-wrap: wrap; gap: 4px; } .apidoc-nav b { width: 100%; margin: 6px 0 0; } }
+
+/* ===== SKU: form tambah SKU tunggal & bundling ===== */
+.sku-form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 10px 12px; }
+.sku-form-grid .sku-span2 { grid-column: span 2; }
+@media (max-width: 520px) { .sku-form-grid .sku-span2 { grid-column: auto; } }
+.field-col { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); min-width: 0; }
+.field-col .input { width: 100%; color: var(--ink); }
+.sku-comps { border: 1px solid var(--line); border-radius: var(--radius-m); padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; background: var(--surface-2); }
+.sku-comps legend { font-size: 13px; font-weight: 600; padding: 0 4px; color: var(--ink); }
