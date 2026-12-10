@@ -184,7 +184,7 @@ export function ApiClientForm() {
       </div>
       <p className="small muted">
         Untuk AI (Hermes, Claude, ChatGPT) lewat server MCP <code>/api/mcp</code>: isi scope <code>mcp:read</code>. Tambah <code>buyers:read</code> bila
-        AI boleh membaca data pribadi pembeli, dan <code>wild:read</code> untuk tabel Wild Series. Buat satu kunci per aplikasi AI agar bisa dicabut terpisah.
+        AI boleh membaca data pribadi pembeli, <code>finance:read</code> untuk keuangan, <code>hr:read</code> untuk komisi &amp; kehadiran, dan <code>wild:read</code> untuk Wild Series. Buat satu kunci per aplikasi AI agar bisa dicabut terpisah.
       </p>
       <Msg s={s} />
     </form>

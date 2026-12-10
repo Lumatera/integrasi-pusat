@@ -10,10 +10,12 @@ import { crmCommission, type CrmMonth } from '@/lib/crm-commission';
 //   mcp:read    → data analisis semua modul (tanpa data pribadi pembeli, tanpa Wild Series)
 //   buyers:read → tabel berisi data pribadi pembeli/pelanggan
 //   wild:read   → tabel Wild Series (modul khusus akun akses penuh)
+//   finance:read → keuangan marketplace (settlement, penarikan dana)
+//   hr:read     → kompensasi & kehadiran (komisi CS, kehadiran host)
 // Tabel di luar daftar izin (akun admin, sesi, kunci API, koneksi marketplace, Vault, log API mentah) tidak terjangkau.
 // ---------------------------------------------------------------------------------------------------------------
 
-type Scope = 'mcp:read' | 'buyers:read' | 'wild:read';
+type Scope = 'mcp:read' | 'buyers:read' | 'wild:read' | 'finance:read' | 'hr:read';
 interface Ctx { http?: { authInfo?: { clientId: string; scopes: string[] } } }
 
 const TABLES: Record<string, { scope: Scope; desc: string }> = {
@@ -30,7 +32,7 @@ const TABLES: Record<string, { scope: Scope; desc: string }> = {
   live_hosts: { scope: 'mcp:read', desc: 'Daftar host live, tipe kerja' },
   live_targets: { scope: 'mcp:read', desc: 'Target omzet live per bulan, per host/divisi' },
   live_schedule: { scope: 'mcp:read', desc: 'Jadwal shift host' },
-  live_attendance: { scope: 'mcp:read', desc: 'Rekap kehadiran host' },
+  live_attendance: { scope: 'hr:read', desc: 'Rekap kehadiran host' },
   tiktok_live_daily: { scope: 'mcp:read', desc: 'Metrik live TikTok harian' },
   tiktok_live_hourly: { scope: 'mcp:read', desc: 'Metrik live TikTok per jam' },
   tiktok_live_products: { scope: 'mcp:read', desc: 'Produk per sesi live TikTok' },
@@ -66,9 +68,9 @@ const TABLES: Record<string, { scope: Scope; desc: string }> = {
   crm_team_metrics: { scope: 'mcp:read', desc: 'Metrik tim CRM per bulan (closing, total lead)' },
   crm_targets: { scope: 'mcp:read', desc: 'Target omzet tim CRM per bulan' },
   // Keuangan
-  fin_tiktok_statements: { scope: 'mcp:read', desc: 'Statement settlement TikTok' },
-  fin_tiktok_withdrawals: { scope: 'mcp:read', desc: 'Penarikan dana TikTok' },
-  tiktok_finance: { scope: 'mcp:read', desc: 'Rincian keuangan pesanan TikTok' },
+  fin_tiktok_statements: { scope: 'finance:read', desc: 'Statement settlement TikTok' },
+  fin_tiktok_withdrawals: { scope: 'finance:read', desc: 'Penarikan dana TikTok' },
+  tiktok_finance: { scope: 'finance:read', desc: 'Rincian keuangan pesanan TikTok' },
   // Operasional
   ops_alerts: { scope: 'mcp:read', desc: 'Alert operasional (rules engine)' },
   ops_reconciliation: { scope: 'mcp:read', desc: 'Rekonsiliasi dashboard vs sumber' },
@@ -110,6 +112,14 @@ function fail(msg: string) {
 }
 async function log(ctx: Ctx, tool: string, args: unknown) {
   await db().from('ops_action_log').insert({ action: 'mcp_tool', source: 'mcp', details: { client: ctx.http?.authInfo?.clientId ?? null, tool, args } });
+}
+
+// Teks error sinkronisasi bisa berisi detail internal (pesan provider, nama koneksi): tidak dikirim ke AI
+const ERROR_KEYS = new Set(['last_error', 'error', 'errors', 'error_message', 'message', 'details']);
+function stripErrors(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(stripErrors);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !ERROR_KEYS.has(k)).map(([k, x]) => [k, stripErrors(x)]));
+  return v;
 }
 
 // Bungkus handler: log pemanggilan + ubah error jadi pesan yang bisa dibaca AI
@@ -222,18 +232,20 @@ export function registerTools(server: McpServer) {
 
   reg('keuangan', {
     title: 'Keuangan',
-    description: 'Keuangan marketplace: settlement, penarikan dana, pesanan belum settle, potongan.',
+    description: 'Keuangan marketplace: settlement, penarikan dana, pesanan belum settle, potongan. Perlu izin finance:read.',
     inputSchema: z.object({ ...RANGE }), annotations: ro,
-  }, wrap('keuangan', async (a: { dari?: string; sampai?: string }) => {
+  }, wrap('keuangan', async (a: { dari?: string; sampai?: string }, ctx) => {
+    if (!has(ctx, 'finance:read')) return fail('Kunci ini tidak punya izin finance:read untuk data keuangan.');
     const r = range(a);
     return out(await rpc('dash_finance', { p_from: r.from, p_to: r.to }));
   }));
 
   reg('komisi_crm', {
     title: 'Komisi CS (CRM)',
-    description: 'Perhitungan komisi CS divisi CRM per bulan: omzet PAID+COD per CS, poin, lead, outbound, syarat, tarif, bonus, PPh 21, total. Memakai salinan terkunci bila periode sudah dikunci.',
+    description: 'Perhitungan komisi CS divisi CRM per bulan: omzet PAID+COD per CS, poin, lead, outbound, syarat, tarif, bonus, PPh 21, total. Memakai salinan terkunci bila periode sudah dikunci. Perlu izin hr:read.',
     inputSchema: z.object({ bulan: z.string().regex(/^\d{4}-\d{2}$/, 'Format YYYY-MM').describe('Bulan, mis. 2026-11') }), annotations: ro,
-  }, wrap('komisi_crm', async (a: { bulan: string }) => {
+  }, wrap('komisi_crm', async (a: { bulan: string }, ctx) => {
+    if (!has(ctx, 'hr:read')) return fail('Kunci ini tidak punya izin hr:read untuk data komisi.');
     const { data: lock } = await db().from('crm_locks').select('snapshot, locked_at').eq('month', a.bulan).maybeSingle();
     const d = (lock?.snapshot ?? await rpc('dash_crm_cs', { p_month: a.bulan })) as CrmMonth;
     return out(crmCommission(d), lock ? `Periode ${a.bulan} terkunci (${lock.locked_at}): angka final.` : `Periode ${a.bulan} belum dikunci: angka sementara.`);
@@ -243,7 +255,7 @@ export function registerTools(server: McpServer) {
     title: 'Kesehatan data',
     description: 'Status sinkronisasi & kesegaran data tiap sumber, koneksi marketplace, rekonsiliasi. Pakai untuk mengecek apakah data terbaru sudah masuk sebelum menyimpulkan.',
     inputSchema: z.object({}), annotations: ro,
-  }, wrap('kesehatan_data', async () => out(await rpc('dash_health'))));
+  }, wrap('kesehatan_data', async () => out(stripErrors(await rpc('dash_health')))));
 
   reg('daftar_tabel', {
     title: 'Daftar tabel',

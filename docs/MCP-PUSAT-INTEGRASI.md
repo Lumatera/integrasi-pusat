@@ -11,8 +11,10 @@ Hanya membaca; tidak ada alat yang mengubah data.
 
 | Scope | Membuka |
 |---|---|
-| `mcp:read` (wajib) | Semua alat analisis + tabel analitik semua modul (tanpa data pribadi pembeli, tanpa Wild Series) |
+| `mcp:read` (wajib) | Alat analisis + tabel analitik semua modul (tanpa data pribadi, keuangan, kompensasi, Wild Series) |
 | `buyers:read` | Tabel berisi data pribadi: `order_buyer_details`, `wa_orders`, `wa_chats`, `tiktok_returns` |
+| `finance:read` | Alat `keuangan` + tabel `fin_tiktok_statements`, `fin_tiktok_withdrawals`, `tiktok_finance` |
+| `hr:read` | Alat `komisi_crm` + tabel `live_attendance` |
 | `wild:read` | Tabel Wild Series (`ws_*`) |
 
 Tabel akun admin, sesi, kunci API, koneksi marketplace, Vault, `sync_state`, dan log API mentah tidak pernah terjangkau.
@@ -33,7 +35,7 @@ Catatan privasi: data yang dibaca AI ikut terkirim ke penyedia model yang dipaka
 | `kol_affiliate` | Affiliate & KOL; detail kreator bila `kreator` diisi |
 | `keuangan` | Settlement, penarikan, pesanan belum settle |
 | `komisi_crm` | Komisi CS per bulan (memakai salinan terkunci bila ada) |
-| `kesehatan_data` | Kesegaran data & status sinkronisasi |
+| `kesehatan_data` | Kesegaran data & status sinkronisasi (tanpa teks error internal) |
 | `daftar_tabel` | Tabel yang boleh dibaca sesuai scope + kolomnya |
 | `ambil_data` | Baris dari tabel yang diizinkan: kolom, filter, urutan, maks 500 baris |
 
