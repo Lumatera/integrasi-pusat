@@ -79,6 +79,7 @@ export const MODULES: Module[] = [
       { key: 'health', label: 'Sync & Data Health', href: '/health' },
       { key: 'decisions', label: 'Decision Center', href: '/decisions' },
       { key: 'settings', label: 'Settings', href: '/settings' },
+      { key: 'api', label: 'Dokumentasi API', href: '/dokumentasi-api' },
     ],
   },
 ];
