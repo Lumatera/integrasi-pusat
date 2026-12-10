@@ -622,7 +622,7 @@ async function gmvMaxWindow(conn: any, token: string, adv: string, store: string
 async function gmvMaxCampaigns(conn: any, token: string, adv: string): Promise<void> {
   const list: any[] = [];
   for (let page = 1; page <= 10; page++) {
-    const d: any = await adsGet(token, '/gmv_max/campaign/get/', { advertiser_id: adv, filtering: { gmv_max_promotion_types: ['PRODUCT', 'LIVE'] }, page, page_size: 100 });
+    const d: any = await adsGet(token, '/gmv_max/campaign/get/', { advertiser_id: adv, filtering: { gmv_max_promotion_types: ['PRODUCT_GMV_MAX', 'LIVE_GMV_MAX'] }, page, page_size: 100 });
     for (const x of d.list ?? []) list.push({ campaign_id: String(x.campaign_id ?? ''), campaign_name: x.campaign_name ?? null, operation_status: x.operation_status ?? null, promotion_type: x.gmv_max_promotion_type ?? x.shopping_ads_type ?? null });
     if (Number(d.page_info?.total_page ?? 1) <= page) break;
   }
