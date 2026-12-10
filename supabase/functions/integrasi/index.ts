@@ -784,17 +784,20 @@ async function runMetaAdsSync(conn: any): Promise<Record<string, unknown>> {
   await setState(`meta:${conn.id}:accounts`, JSON.stringify(accounts));
   const today = new Date(Date.now() + 7 * 3600 * 1000); // WIB
   const day = (n: number) => ymdDash(new Date(today.getTime() - n * 86400000));
-  const done = await getState(`meta:${conn.id}:backfill_done`);
-  // Jendela 30 hari (batas aman per panggilan level=campaign harian); pertama kali mundur sampai META_BACKFILL_DAYS
-  const windows: [string, string][] = done ? [[day(7), day(0)]] : [];
-  if (!done) for (let s = 0; s < META_BACKFILL_DAYS; s += 30) windows.push([day(Math.min(s + 29, META_BACKFILL_DAYS)), day(s)]);
+  // Tarikan awal META_BACKFILL_DAYS dicatat per akun, supaya akun yang baru diberi akses tetap ditarik penuh.
+  const recent: [string, string][] = [[day(7), day(0)]];
+  const full: [string, string][] = [];
+  for (let s = 0; s < META_BACKFILL_DAYS; s += 30) full.push([day(Math.min(s + 29, META_BACKFILL_DAYS)), day(s)]);
   const perAccount: Record<string, number> = {};
+  const windows: Record<string, [string, string][]> = {};
   for (const acc of accounts) {
+    const doneKey = `meta:${conn.id}:backfill:${acc.id}`;
+    const w = (await getState(doneKey)) ? recent : full;
     let n = 0;
-    for (const [since, until] of windows) n += await metaInsights(conn, token, acc, since, until);
-    perAccount[acc.id] = n;
+    for (const [since, until] of w) n += await metaInsights(conn, token, acc, since, until);
+    if (w === full) await setState(doneKey, new Date().toISOString());
+    perAccount[acc.id] = n; windows[acc.id] = w;
   }
-  if (!done) await setState(`meta:${conn.id}:backfill_done`, new Date().toISOString());
   const result = { accounts: accounts.map((a) => `${a.name} (${a.id}, ${a.currency ?? '-'})`), rows: perAccount, windows, finished_at: new Date().toISOString() };
   await setState(`meta:${conn.id}:last_sync`, JSON.stringify(result));
   await db.from('marketplace_connections').update({ last_error: null, status: 'aktif', shop_id: accounts[0].id }).eq('id', conn.id);
