@@ -486,7 +486,8 @@ async function runAdsSync(conn: any): Promise<Record<string, unknown>> {
   const dashYmd = (v: string) => `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}`; // TikTok Ads minta YYYY-MM-DD
   const start = dashYmd(wibYmd(-30));
   const end = dashYmd(wibYmd(-1));
-  const METRICS = ['spend', 'impressions', 'clicks', 'ctr', 'cpc', 'conversion', 'cost_per_conversion', 'total_onsite_shopping_value', 'onsite_shopping_roas', 'gross_revenue', 'total_purchase_value', 'complete_payment_roas'];
+  // gross_revenue tidak lagi diterima /report/integrated/get sejak 3 Des 2026 (40002); tetap dipakai di /gmv_max/report/get
+  const METRICS = ['spend', 'impressions', 'clicks', 'ctr', 'cpc', 'conversion', 'cost_per_conversion', 'total_onsite_shopping_value', 'onsite_shopping_roas', 'total_purchase_value', 'complete_payment_roas'];
   let reportRows = 0;
   for (const id of ids) {
     let page = 1, totalPage = 1;
@@ -547,7 +548,7 @@ async function adsCampaignSync(conn: any): Promise<void> {
   const dashYmd = (v: string) => `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}`;
   const start = dashYmd(wibYmd(-28));
   const end = dashYmd(wibYmd(-1));
-  const METRICS = ['spend', 'impressions', 'clicks', 'conversion', 'total_onsite_shopping_value', 'onsite_shopping_roas', 'gross_revenue', 'total_purchase_value', 'complete_payment_roas'];
+  const METRICS = ['spend', 'impressions', 'clicks', 'conversion', 'total_onsite_shopping_value', 'onsite_shopping_roas', 'total_purchase_value', 'complete_payment_roas'];
   for (const id of ids) {
     // Nama dan status kampanye (dipakai untuk tampilan), disimpan terpisah dari laporan
     const camps: any[] = [];
@@ -3054,7 +3055,7 @@ async function backfillAdsSafe(conn: any): Promise<void> {
       for (const id of ids) {
         for (let page = 1; page <= 30; page++) {
           const d: any = await adsGet(token, '/report/integrated/get/', { advertiser_id: id, service_type: 'AUCTION', report_type: 'BASIC', data_level: 'AUCTION_CAMPAIGN',
-            dimensions: ['campaign_id', 'stat_time_day'], metrics: ['spend', 'impressions', 'clicks', 'conversion', 'total_onsite_shopping_value', 'onsite_shopping_roas', 'gross_revenue', 'total_purchase_value', 'complete_payment_roas'], start_date: start, end_date: end, page, page_size: 200 });
+            dimensions: ['campaign_id', 'stat_time_day'], metrics: ['spend', 'impressions', 'clicks', 'conversion', 'total_onsite_shopping_value', 'onsite_shopping_roas', 'total_purchase_value', 'complete_payment_roas'], start_date: start, end_date: end, page, page_size: 200 });
           const list = d.list ?? [];
           n += list.length;
           await affPullSave(conn.id, 'tt_ads.campaign_daily', `w${start}:${id}:p${page}`, { list, page_info: d.page_info ?? null, window: { start, end } });
