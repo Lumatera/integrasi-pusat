@@ -21,7 +21,7 @@ export function CreateSingleForm({ defaultCode, defaultName }: { defaultCode?: s
         <label className="field-col">Satuan<input className="input" name="unit" defaultValue="PCS" /></label>
         <label className="field-col">HPP (Rp)<input className="input num" name="hpp" data-format="decimal-id" inputMode="decimal" placeholder="mis. 55.152" /></label>
         <label className="field-col">Harga jual (Rp)<input className="input num" name="price" data-format="decimal-id" inputMode="decimal" placeholder="opsional" /></label>
-        <label className="field-col">Stok awal<input className="input num" name="stock" inputMode="numeric" placeholder="kosong = tidak dilacak" /></label>
+        <label className="field-col">Stok awal<input className="input num" name="stock" inputMode="numeric" placeholder="kosong = tak dilacak; 0 = dilacak" /></label>
         <label className="field-col">Barcode<input className="input" name="barcode" autoComplete="off" spellCheck={false} placeholder="opsional" /></label>
         <label className="field-col">Status
           <select className="input" name="status" defaultValue="AKTIF"><option value="AKTIF">Aktif</option><option value="NON AKTIF">Non aktif</option></select>

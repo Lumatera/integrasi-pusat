@@ -25,7 +25,11 @@ export async function saveSingle(_: ActionState | undefined, form: FormData): Pr
     const stock = toNum(form.get('stock')); const price = toNum(form.get('price')); const hpp = toNum(form.get('hpp'));
     if ([stock, price, hpp].some((v) => Number.isNaN(v))) return { error: 'Isi angka yang valid (titik = ribuan).' };
     if (stock != null && (!Number.isInteger(stock) || stock < 0)) return { error: 'Stok harus bilangan bulat >= 0.' };
-    if (stock != null) await rpc('sku_set_stock', { p_sku_id: id, p_stock: stock, p_reason: 'manual', p_ref: 'dashboard' });
+    if (stock != null) {
+      await rpc('sku_set_stock', { p_sku_id: id, p_stock: stock, p_reason: 'manual', p_ref: 'dashboard' });
+      // sku_set_stock hanya menandai "dilacak" bila angka berubah; stok 0 yang diisi sengaja pada SKU tak dilacak juga harus dilacak
+      await db().from('sku_single').update({ stock_tracked: true, updated_at: new Date().toISOString() }).eq('id', id).eq('stock_tracked', false);
+    }
     await rpc('sku_set_price', { p_type: 'single', p_id: id, p_price: price });
     if (hpp != null) await rpc('sku_set_hpp', { p_sku_id: id, p_hpp: hpp });
     revalidatePath('/sku');
@@ -146,7 +150,10 @@ export async function createSingle(_: ActionState | undefined, form: FormData): 
     if (error) return { error: /duplicate key/i.test(error.message) ? `Kode SKU ${code} sudah ada.` : 'Gagal menyimpan SKU.' };
     // Harga & stok lewat RPC supaya tercatat di log harga / pergerakan stok
     if (price != null) await rpc('sku_set_price', { p_type: 'single', p_id: data.id, p_price: price });
-    if (stock != null) await rpc('sku_set_stock', { p_sku_id: data.id, p_stock: stock, p_reason: 'manual', p_ref: 'tambah SKU' });
+    if (stock != null) {
+      await rpc('sku_set_stock', { p_sku_id: data.id, p_stock: stock, p_reason: 'manual', p_ref: 'tambah SKU' });
+      await sb.from('sku_single').update({ stock_tracked: true }).eq('id', data.id); // stok awal 0 juga dilacak
+    }
     const mapped = await mapAfterCreate();
     revalidatePath('/sku');
     return { ok: `SKU ${code} ditambahkan.${mapped}` };
