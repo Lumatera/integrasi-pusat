@@ -29,6 +29,8 @@ const MP_RELAY_ROUTES: [string, string][] = [
   ['https://partner.shopeemobile.com/', 'shopee/'],
   ['https://open-api.tiktokglobalshop.com/', 'tiktok/'],
   ['https://auth.tiktok-shops.com/', 'tiktok-auth/'],
+  // TikTok Ads (business-api) memakai IP allowlist sejak 3 Des 2026; tanpa relay ditolak kode 40118
+  ['https://business-api.tiktok.com/', 'tiktok-ads/'],
 ];
 if (MP_RELAY_URL && MP_RELAY_KEY) {
   const directFetch = globalThis.fetch.bind(globalThis);
@@ -3158,6 +3160,8 @@ async function backfillVideosSafe(conn: any): Promise<void> {
       let res;
       try { res = await ttVideosDayResume(conn, secret, token, day, deadline); } catch (e) {
         if (/36009002/.test((e as Error).message)) break;
+        // 28001022 pada backfill = tanggal di luar batas riwayat TikTok (±180 hari): backfill selesai, jangan diulang terus
+        if (/28001022/.test((e as Error).message)) { cur = { ...cur, done: true, last: { start: day, end: day, records: 0, at: new Date().toISOString() } }; break; }
         throw e;
       }
       if (!res.done) break; // hari ini belum selesai, lanjut di run berikutnya
