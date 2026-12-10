@@ -10,12 +10,15 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
+    "@supabase/supabase-js": "^2.49.0",
+    "@tanstack/react-table": "^8.21.0",
+    "mcp-handler": "^2.5.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "@supabase/supabase-js": "^2.49.0",
     "recharts": "^2.15.0",
-    "@tanstack/react-table": "^8.21.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^20",

@@ -182,6 +182,10 @@ export function ApiClientForm() {
         <input aria-label="Scope, pisahkan dengan koma" name="scopes" defaultValue="connections:read" placeholder="Scope, pisahkan dengan koma" size={40} />
         <button className="btn" type="submit" disabled={pending}>{pending ? 'Membuat…' : 'Buat kunci API'}</button>
       </div>
+      <p className="small muted">
+        Untuk AI (Hermes, Claude, ChatGPT) lewat server MCP <code>/api/mcp</code>: isi scope <code>mcp:read</code>. Tambah <code>buyers:read</code> bila
+        AI boleh membaca data pribadi pembeli, dan <code>wild:read</code> untuk tabel Wild Series. Buat satu kunci per aplikasi AI agar bisa dicabut terpisah.
+      </p>
       <Msg s={s} />
     </form>
   );
