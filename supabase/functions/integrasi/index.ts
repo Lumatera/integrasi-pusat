@@ -749,9 +749,9 @@ function metaAction(list: any, types: string[]): number {
 
 // Penjualan marketplace dari iklan katalog kolaboratif (CPAS); sama dengan definisi Performance Ads.
 const META_CATALOG_TYPES = ['omni_purchase', 'purchase'];
-// Pembelian di website (Pixel / Conversions API).
-// Hanya Pixel website: purchase/omni_purchase bisa ikut berisi penjualan marketplace (CPAS) sehingga dobel dengan omzet katalog.
-const META_WEB_TYPES = ['offsite_conversion.fb_pixel_purchase'];
+// Pembelian non-katalog: prioritas Pixel website, lalu fallback ke omni_purchase (semua konversi termasuk Conversions API / Meta Shops).
+// Kalau campaign CPAS aktif, omni_purchase bisa mencakup penjualan katalog — cek catalog_value untuk memisahkan.
+const META_WEB_TYPES = ['offsite_conversion.fb_pixel_purchase', 'omni_purchase'];
 
 async function metaAccounts(token: string): Promise<{ id: string; name: string; currency: string | null; status: number | null }[]> {
   const list = await metaAll(token, '/me/adaccounts', { fields: 'account_id,name,currency,account_status', limit: '100' }, 10);
