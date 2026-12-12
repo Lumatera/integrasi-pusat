@@ -1,5 +1,4 @@
 import { db, rpc } from '@/lib/db';
-import { todayWib } from '@/lib/filters';
 import type { Attendance, MonthData, Params, TargetRow } from '@/lib/live-commission';
 
 export interface LiveMonth {

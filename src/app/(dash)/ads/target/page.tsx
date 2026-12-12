@@ -10,7 +10,8 @@ const CH: Record<string, string> = { shopee: 'Shopee', tiktok: 'TikTok', meta: '
 export default async function AdsTargetPage() {
   const me = await requirePage('ads', 'target');
   const canEdit = canEditModule(me, 'ads');
-  try {
+  // Load data + susun tampilan di luar try: try di bawah hanya menangkap error saat memuat data.
+  const renderPage = async () => {
     const { data: manual } = await db().from('ads_targets').select('*').order('month', { ascending: false }).order('channel').limit(60);
     const { data: imported } = await db().from('ext_ads_daily_target').select('date, channel, ad_type, target_spend, target_gmv, target_orders, pic')
       .not('target_spend', 'is', null).order('date', { ascending: false }).limit(400);
@@ -58,6 +59,9 @@ export default async function AdsTargetPage() {
         </section>
       </>
     );
+  };
+  try {
+    return await renderPage();
   } catch (e) {
     return <><PageHead title="Target Ads" /><ErrorPanel error={e} /></>;
   }

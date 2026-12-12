@@ -22,7 +22,8 @@ export default async function SkuPage({ searchParams }: PageProps<'/sku'>) {
   const sp = await searchParams;
   const tab = TABS.some((t) => t.id === sp.tab) ? String(sp.tab) : 'single';
   const sb = db();
-  try {
+  // Load data + susun tampilan di luar try: try di bawah hanya menangkap error saat memuat data.
+  const renderPage = async () => {
     const [{ data: singles, error: e1 }, { count: bundleCount }, { count: mapCount }] = await Promise.all([
       sb.from('sku_single').select('id, sku_code, name, brand, category, status, unit, hpp, price, stock, allocated, stock_tracked, updated_at').order('sku_code'),
       sb.from('sku_bundle').select('id', { count: 'exact', head: true }),
@@ -201,6 +202,9 @@ export default async function SkuPage({ searchParams }: PageProps<'/sku'>) {
         {body}
       </>
     );
+  };
+  try {
+    return await renderPage();
   } catch (e) {
     return <><PageHead title="SKU & Bundling" /><ErrorPanel error={e} /></>;
   }

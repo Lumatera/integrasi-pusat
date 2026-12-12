@@ -14,7 +14,8 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
   const me = await requirePage('sistem', 'settings');
   const session = { adminId: me.id };
   const sp = await searchParams;
-  try {
+  // Load data + susun tampilan di luar try: try di bawah hanya menangkap error saat memuat data.
+  const renderPage = async () => {
     const { data } = await db().from('ops_settings').select('key, value, updated_at');
     const { data: conns } = await db().from('marketplace_connections')
       .select('id, marketplace, environment, label, status, token_expires_at, granted_scopes, scopes_checked_at, authorized_at, last_error, app_secret_vault_name').order('marketplace');
@@ -157,6 +158,9 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
         </section>
       </>
     );
+  };
+  try {
+    return await renderPage();
   } catch (e) {
     return <><PageHead title="Settings" /><ErrorPanel error={e} /></>;
   }

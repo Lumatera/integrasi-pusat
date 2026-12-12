@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { parseCsv, parseIdNumber } from './csv';
 import { bundleHpp, bundleStock, validateBundle, validateHpp, validateSingle, validateStock } from './import';
@@ -95,13 +95,20 @@ describe('perhitungan bundling', () => {
   });
 });
 
-// Uji terhadap file master asli bila tersedia di mesin ini
-const DIR = '/Users/maul/marketplace-dashboard';
+// Uji terhadap file master asli bila tersedia di mesin ini (atur lewat SKU_MASTER_DIR).
+// File dibaca di beforeAll, bukan di badan describe: badan describe tetap dijalankan
+// saat koleksi walau suite dilewati, jadi membaca file di sana membuat ENOENT di mesin lain.
+const DIR = process.env.SKU_MASTER_DIR ?? '/Users/maul/marketplace-dashboard';
 describe.runIf(existsSync(`${DIR}/MASTER_SKU_TUNGGAL.csv`))('file master asli', () => {
-  const single = validateSingle(readFileSync(`${DIR}/MASTER_SKU_TUNGGAL.csv`, 'utf8'));
-  const codes = new Set(single.rows.map((r) => r.sku_code));
-  const hpp = validateHpp(readFileSync(`${DIR}/HPP.csv`, 'utf8'), codes);
-  for (const r of hpp.rows) if (r.create) codes.add(r.sku_code);
+  let single: ReturnType<typeof validateSingle>;
+  let hpp: ReturnType<typeof validateHpp>;
+  let codes: Set<string>;
+  beforeAll(() => {
+    single = validateSingle(readFileSync(`${DIR}/MASTER_SKU_TUNGGAL.csv`, 'utf8'));
+    codes = new Set(single.rows.map((r) => r.sku_code));
+    hpp = validateHpp(readFileSync(`${DIR}/HPP.csv`, 'utf8'), codes);
+    for (const r of hpp.rows) if (r.create) codes.add(r.sku_code);
+  });
   it('SKU tunggal: 187 baris valid', () => {
     expect(single.ok).toBe(true);
     expect(single.rows).toHaveLength(187);

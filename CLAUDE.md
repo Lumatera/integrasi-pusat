@@ -91,7 +91,7 @@ Each run is logged to `ops_sync_runs` and shown on the **Sync & Data Health** pa
 
 ## Database migrations
 
-- `supabase/migrations/0001_…` to `0069_…`. Numbers 0007 and 0011 do not exist (gaps are intentional history). Next free number: **0070**.
+- `supabase/migrations/0001_…` to `0090_…`. Numbers 0007 and 0011 do not exist (gaps are intentional history). Next free number: **0091**.
 - Migrations 0015+ are the "rebuild" (foundation, normalization, marts, alerts, dash read functions). The rebuild plan is in `docs/REBUILD-PLAN.md`.
 - Migrations are plain SQL files; this repo has no migration runner script. How they get applied to the remote project (Supabase CLI, dashboard SQL editor, or MCP) is not recorded in the repo. `supabase/.temp` (CLI link state) is gitignored.
 - Adding a module (from README): raw storage → `<module>_*` tables + idempotent `<module>_normalize(p_since)` that logs to `ops_sync_runs` → call it from `pipeline_tick()` → read function `dash_<module>(p_from, p_to, p_platform)` → page under `src/app/(dash)/<module>/`.

@@ -18,7 +18,8 @@ export default async function KehadiranHostPage({ searchParams }: PageProps<'/li
   const sp = await searchParams;
   const date = typeof sp.tgl === 'string' && DATE.test(sp.tgl) ? sp.tgl : todayWib();
   const month = date.slice(0, 7);
-  try {
+  // Load data + susun tampilan di luar try: try di bawah hanya menangkap error saat memuat data.
+  const renderPage = async () => {
     const sb = db();
     const [{ data: sched }, { data: slots }, { data: ents }, { data: lvs }, { data: pend }, { data: rekap }, { data: monthEnts }, sessions] = await Promise.all([
       sb.from('live_schedule').select('date, slot_no, host_code').eq('date', date),
@@ -184,6 +185,9 @@ export default async function KehadiranHostPage({ searchParams }: PageProps<'/li
         </section>
       </>
     );
+  };
+  try {
+    return await renderPage();
   } catch (e) {
     return <><PageHead title="Kehadiran Host" /><ErrorPanel error={e} /></>;
   }

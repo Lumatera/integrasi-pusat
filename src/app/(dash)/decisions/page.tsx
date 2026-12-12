@@ -20,7 +20,8 @@ const RULES: { rule: string; desc: (t: Record<string, number>) => string; sev: s
 export default async function DecisionsPage() {
   await requirePage('sistem', 'decisions');
   const sb = db();
-  try {
+  // Load data + susun tampilan di luar try: try di bawah hanya menangkap error saat memuat data.
+  const renderPage = async () => {
     const [{ data: alerts }, { data: log }, { data: th }] = await Promise.all([
       sb.from('ops_alerts').select('id, module, rule, severity, title, metric_value, created_at, link').is('resolved_at', null).order('created_at', { ascending: false }).limit(300),
       sb.from('ops_decision_log').select('*').order('created_at', { ascending: false }).limit(200),
@@ -93,6 +94,9 @@ export default async function DecisionsPage() {
         </section>
       </>
     );
+  };
+  try {
+    return await renderPage();
   } catch (e) {
     return <><PageHead title="Decision Center" /><ErrorPanel error={e} /></>;
   }

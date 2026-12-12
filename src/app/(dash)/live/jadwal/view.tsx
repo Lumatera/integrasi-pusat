@@ -7,7 +7,7 @@ import { rpc } from '@/lib/db';
 import { parseFilters } from '@/lib/filters';
 
 type SP = Record<string, string | string[] | undefined>;
-import { analyze, daysOf, recap, slotLabel, suggestions, type Assign, type Leave, type SHost, type Slot } from '@/lib/live-schedule';
+import { analyze, daysOf, recap, suggestions, type Assign, type Leave, type SHost, type Slot } from '@/lib/live-schedule';
 import { monthLabel, monthOf } from '../_lib/data';
 import { addLeaveAction, applySuggestionAction, copyPrevMonthAction, deleteLeaveAction, saveHostScheduleAction } from './actions';
 import { ScheduleGrid, type Cell } from './grid';

@@ -25,7 +25,8 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
   const shiftM = (k: number) => { const [yy, mm] = month.split('-').map(Number); return new Date(Date.UTC(yy, mm - 1 + k, 1)).toISOString().slice(0, 7); };
   const monthHref = (m: string) => `/live/pengaturan?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([k, v]) => typeof v === 'string' && k !== 'bulan' && k !== 'edit')) as Record<string, string>, bulan: m })}`;
   const onlyUnmapped = sp.sesi !== 'semua';
-  try {
+  // Load data + susun tampilan di luar try: try di bawah hanya menangkap error saat memuat data.
+  const renderPage = async () => {
     const d = await loadLiveMonth(month);
     const hosts = d.hosts.filter((h) => h.code !== 'PART_TIME'); const active = hosts.filter((h) => h.active);
     const [y, m] = month.split('-').map(Number);
@@ -387,6 +388,9 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
         </section>
       </>
     );
+  };
+  try {
+    return await renderPage();
   } catch (e) {
     return <><PageHead title="Pengaturan Live" /><ErrorPanel error={e} /></>;
   }

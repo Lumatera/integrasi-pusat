@@ -1320,7 +1320,8 @@ async function shopeeLiveCallback(url: URL): Promise<Response> {
   await db.from('oauth_states').delete().eq('state', state);
   if (new Date(st.expires_at).getTime() < Date.now()) return fail('State sudah kedaluwarsa. Ulangi dari dashboard.');
   const { data: conn } = await db.from('marketplace_connections').select('*').eq('id', st.connection_id).maybeSingle();
-  if (!conn || conn.label !== 'shopee_live' || !conn.app_secret_vault_name) return fail('Koneksi tidak ditemukan.');
+  // Otorisasi tingkat akun seller dipakai Livestream dan Shopee Video (keduanya API level user_id)
+  if (!conn || !['shopee_live', 'shopee_video'].includes(conn.label) || !conn.app_secret_vault_name) return fail('Koneksi tidak ditemukan.');
   try {
     const partnerKey = await readSecret(conn.app_secret_vault_name);
     if (!partnerKey) throw new Error('Partner Key tidak ditemukan');
@@ -1348,7 +1349,10 @@ async function shopeeLiveCallback(url: URL): Promise<Response> {
     await setState(`shopee_live:${conn.id}:user_id`, String(userId));
     await setState(`shopee_live:${conn.id}:shop_ids`, JSON.stringify(body.shop_id_list ?? []));
     await setState(`shopee_live:${conn.id}:expires_at`, String(Date.now() + Number(body.expire_in ?? 14400) * 1000));
-    await db.from('marketplace_connections').update({ status: 'aktif', last_error: null, shop_id: String(userId) }).eq('id', conn.id);
+    // Koneksi Video tetap menyimpan shop_id toko; hanya koneksi Livestream yang memakai kolom ini untuk user_id
+    await db.from('marketplace_connections').update(conn.label === 'shopee_video'
+      ? { status: 'aktif', last_error: null, token_expires_at: new Date(Date.now() + Number(body.expire_in ?? 14400) * 1000).toISOString() }
+      : { status: 'aktif', last_error: null, shop_id: String(userId) }).eq('id', conn.id);
   } catch (e) {
     const msg = (e as Error).message ?? 'Gagal';
     await db.from('marketplace_connections').update({ status: 'error', last_error: msg }).eq('id', conn.id);
@@ -1510,7 +1514,9 @@ async function shopeeVideoSafe(conn: any): Promise<void> {
     await setState(`shopee_video:${conn.id}:next_at`, String(Date.now() + SV_EVERY_MS));
     await shopeeVideoPull(conn);
   } catch (e) {
-    await db.from('marketplace_connections').update({ last_error: `Shopee Video: ${(e as Error).message}` }).eq('id', conn.id);
+    const msg = (e as Error).message;
+    const hint = /invalid_acc?e+ss?_token/.test(msg) ? ' Klik Otorisasi pada koneksi Video untuk menghubungkan ulang dengan akun seller.' : '';
+    await db.from('marketplace_connections').update({ last_error: `Shopee Video: ${msg}${hint}` }).eq('id', conn.id);
   }
 }
 
@@ -3899,7 +3905,9 @@ async function authorizeConnection(id: string, h: Record<string, string>, stateP
   if (!conn) return json({ error: 'Koneksi tidak ditemukan' }, 404, h);
   if (conn.marketplace === 'tiktok') return authorizeTiktok(conn, h, statePrefix);
   if (conn.marketplace === 'tiktok_ads') return authorizeTiktokAds(conn, h, statePrefix);
-  if (conn.marketplace === 'shopee' && conn.label === 'shopee_live') return authorizeShopeeLive(conn, h, statePrefix);
+  // Shopee Video juga API level akun seller: token toko yang di-refresh ditolak (invalid_acceess_token sejak 9 Des),
+  // jadi otorisasinya lewat alur seller seperti Livestream (refresh memakai user_id).
+  if (conn.marketplace === 'shopee' && (conn.label === 'shopee_live' || conn.label === 'shopee_video')) return authorizeShopeeLive(conn, h, statePrefix);
   if (conn.marketplace !== 'shopee') return json({ error: 'Otorisasi untuk marketplace ini belum tersedia' }, 400, h);
   if (!conn.partner_id || !conn.app_secret_vault_name) return json({ error: 'Partner ID atau Partner Key belum diisi' }, 400, h);
   const partnerKey = await readSecret(conn.app_secret_vault_name);
