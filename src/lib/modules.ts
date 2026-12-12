@@ -20,6 +20,7 @@ export const MODULES: Module[] = [
     key: 'marketplace', label: 'Marketplace', subs: [
       { key: 'shop', label: 'Shop', href: '/shop' },
       { key: 'video', label: 'Video', href: '/video' },
+      { key: 'video-shopee', label: 'Video Shopee', href: '/video-shopee' },
       { key: 'finance', label: 'Keuangan', href: '/finance', leaderOnly: true },
     ],
   },
