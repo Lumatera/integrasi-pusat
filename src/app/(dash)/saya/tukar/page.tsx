@@ -15,7 +15,8 @@ export default async function SayaTukar({ searchParams }: PageProps<'/saya/tukar
   const sp = await searchParams;
   const { host, preview } = await requireHost(sp);
   const today = todayWib(); const until = addDays(today, 21);
-  try {
+  // Load data + susun tampilan di luar try: try di bawah hanya menangkap error saat memuat data.
+  const renderPage = async () => {
     const sb = db();
     const [slots, { data: sched }, { data: reqs }, { data: accts }] = await Promise.all([
       slotMap(),
@@ -138,5 +139,8 @@ export default async function SayaTukar({ searchParams }: PageProps<'/saya/tukar
         </section>
       </>
     );
+  };
+  try {
+    return await renderPage();
   } catch (e) { return <ErrorPanel error={e} />; }
 }

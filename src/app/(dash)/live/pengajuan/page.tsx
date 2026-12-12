@@ -17,7 +17,8 @@ const STATUS: Record<string, [string, string]> = { approved: ['Disetujui', 'ok']
 export default async function PengajuanHostPage() {
   const me = await requirePage('live', 'pengajuan');
   const canEdit = canEditModule(me, 'live');
-  try {
+  // Load data + susun tampilan di luar try: try di bawah hanya menangkap error saat memuat data.
+  const renderPage = async () => {
     const sb = db();
     const [{ data: pending }, { data: recent }, { data: slots }] = await Promise.all([
       sb.from('live_leave_requests').select('*').eq('status', 'pending').order('date_from'),
@@ -176,6 +177,9 @@ export default async function PengajuanHostPage() {
         </section>
       </>
     );
+  };
+  try {
+    return await renderPage();
   } catch (e) {
     return <><PageHead title="Pengajuan Host" /><ErrorPanel error={e} /></>;
   }

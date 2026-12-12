@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { SESSION_COOKIE, functionUrl } from '@/lib/auth';
 
 // Panggil endpoint admin Edge Function dengan token sesi admin yang sedang login (server saja).
-export async function edge<T = any>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+export async function edge<T = unknown>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value ?? '';
   const res = await fetch(functionUrl(path), {
     method: init?.method ?? 'GET', cache: 'no-store',
