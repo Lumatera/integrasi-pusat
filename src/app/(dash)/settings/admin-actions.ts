@@ -13,7 +13,13 @@ export interface AdminState { ok?: string; error?: string; apiKey?: string }
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
-async function call(path: string, method: string, body?: unknown): Promise<{ ok: boolean; status: number; data: any }> {
+// Bentuk respons endpoint admin Edge Function yang dibaca di file ini.
+interface EdgeData {
+  error?: string; ok?: unknown; status?: unknown; api_key?: unknown;
+  data?: { id?: string; accounts?: string[]; message?: string };
+}
+
+async function call(path: string, method: string, body?: unknown): Promise<{ ok: boolean; status: number; data: EdgeData }> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value ?? '';
   const res = await fetch(functionUrl(path), {
     method, cache: 'no-store',
@@ -29,7 +35,7 @@ async function log(action: string, details: Record<string, unknown>) {
 }
 
 const str = (form: FormData, k: string) => String(form.get(k) ?? '').trim();
-const fail = (r: { status: number; data: any }, what: string): AdminState => ({ error: r.data?.error ?? `${what} gagal (HTTP ${r.status}).` });
+const fail = (r: { status: number; data: EdgeData }, what: string): AdminState => ({ error: r.data?.error ?? `${what} gagal (HTTP ${r.status}).` });
 
 export async function addUserAction(_: AdminState | undefined, form: FormData): Promise<AdminState> {
   const g = await editGuard('sistem'); if ('error' in g) return { error: g.error };

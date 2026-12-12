@@ -12,13 +12,13 @@ import { todayWib } from '@/lib/filters';
 import { deleteCampaignAction, saveCampaignAction } from '../_lib/actions';
 import { JadwalView } from '../jadwal/view';
 import { analyze, type Assign, type Leave, type Slot } from '@/lib/live-schedule';
-import { CalendarBoard } from './board';
+import { CalendarBoard, type BManual } from './board';
 
 const MP: Record<string, string> = { tiktok: 'TikTok', shopee: 'Shopee', semua: 'Semua' };
 const STATUS = ['rencana', 'berjalan', 'selesai', 'batal'];
 
 interface Promo { platform: string; kind: string; promo_id: string; name: string | null; start_at: string; end_at: string; status: string | null; detail: string | null; is_live: boolean }
-interface Cal { promos: Promo[]; manual: Record<string, any>[]; synced_at: string | null }
+interface Cal { promos: Promo[]; manual: (Omit<BManual, 'kind' | 'note'> & { kind?: string | null; note?: string | null })[]; synced_at: string | null }
 interface Sched { slots: Slot[]; schedule: Assign[]; leaves: Leave[] }
 const KIND: Record<string, string> = { discount: 'Diskon', flash_sale: 'Flash sale', voucher: 'Voucher', bundle: 'Bundle', add_on: 'Add-on', activity: 'Promosi', coupon: 'Kupon' };
 
@@ -44,12 +44,13 @@ export default async function KalenderPage({ searchParams }: PageProps<'/live/ka
   );
   // Tab Jadwal host memuat datanya sendiri
   if (bagian === 'jadwal') return <>{head()}{tabs}<JadwalView me={me} sp={sp} /></>;
-  try {
+  // Load data + susun tampilan di luar try: try di bawah hanya menangkap error saat memuat data.
+  const renderPage = async () => {
     const allMonths = monthsInRange(f.from, f.to).map((m) => m.month);
     const month = typeof sp.bulan === 'string' && allMonths.includes(sp.bulan) ? sp.bulan : allMonths.includes(today.slice(0, 7)) ? today.slice(0, 7) : allMonths[allMonths.length - 1];
     const months = [month];
     const [{ data }, cal, scheds] = await Promise.all([
-      bagian === 'promo' ? db().from('live_campaigns').select('*').order('start_date', { ascending: false }).limit(300) : Promise.resolve({ data: [] as Record<string, any>[] }),
+      bagian === 'promo' ? db().from('live_campaigns').select('*').order('start_date', { ascending: false }).limit(300) : Promise.resolve({ data: null }),
       rpc<Cal>('dash_live_calendar', { p_from: f.from, p_to: f.to }),
       bagian === 'kalender' ? Promise.all(months.map((m) => rpc<Sched>('dash_live_schedule', { p_month: `${m}-01` }).then((d) => ({ m, d })).catch(() => null))) : Promise.resolve([]),
     ]);
@@ -155,6 +156,9 @@ export default async function KalenderPage({ searchParams }: PageProps<'/live/ka
         </section>
       </>
     );
+  };
+  try {
+    return await renderPage();
   } catch (e) {
     return <><PageHead title="Kalender" /><ErrorPanel error={e} /></>;
   }

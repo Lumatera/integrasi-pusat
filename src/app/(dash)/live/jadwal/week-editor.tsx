@@ -55,7 +55,9 @@ export function WeekEditor(p: WeekProps) {
   const popRef = useRef<HTMLDivElement>(null);
   const noteRef = useRef<HTMLInputElement>(null);
   useDialogFocus(!!pop, popRef);
-  useEffect(() => setAssign(p.assign), [p.assign]);
+  // Sinkronkan saat props berubah (mis. setelah router.refresh) tanpa effect: diset saat render.
+  const [prevAssign, setPrevAssign] = useState(p.assign);
+  if (prevAssign !== p.assign) { setPrevAssign(p.assign); setAssign(p.assign); }
   useEffect(() => {
     const close = (e: MouseEvent | KeyboardEvent) => {
       if (e instanceof KeyboardEvent ? e.key === 'Escape' : popRef.current && !popRef.current.contains(e.target as Node)) setPop(null);
