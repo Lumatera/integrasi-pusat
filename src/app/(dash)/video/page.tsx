@@ -7,24 +7,33 @@ import { rpc } from '@/lib/db';
 import { parseFilters } from '@/lib/filters';
 import { safeDiv } from '@/lib/format';
 import { videoHref } from './_lib';
+import { VideoTabs } from './tabs';
+import { ShopeeBrandVideo } from './shopee-brand';
 
 type Agg = Record<string, number> | null;
 interface Video { cur: Agg; prev: Agg; daily: Record<string, unknown>[]; by_author: Record<string, unknown>[]; top: Record<string, unknown>[]; computed_at: string | null }
 
 export default async function VideoPage({ searchParams }: PageProps<'/video'>) {
   await requirePage('marketplace', 'video');
-  const f = parseFilters(await searchParams);
+  const sp = await searchParams;
+  // Filter dashboard (tanpa tab/periode) dibawa antar tab
+  const keep = new URLSearchParams();
+  for (const [k, v] of Object.entries(sp)) if (k !== 'tab' && k !== 'periode' && typeof v === 'string') keep.set(k, v);
+  const qs = keep.toString();
+  if (sp.tab === 'shopee') return <ShopeeBrandVideo periode={sp.periode === '7d' ? '7d' : '30d'} qs={qs} />;
+  const f = parseFilters(sp);
   let d: Video;
   try {
     d = await rpc<Video>('dash_video', { p_from: f.from, p_to: f.to, p_platform: f.platform });
   } catch (e) {
-    return <><PageHead title="Video" f={f} /><ErrorPanel error={e} /></>;
+    return <><PageHead title="Video" f={f} /><VideoTabs active="all" qs={qs} /><ErrorPanel error={e} /></>;
   }
   const c = d.cur ?? {}; const p = d.prev ?? {};
   return (
     <>
-      <PageHead title="Video" desc="Performa video per hari: video brand dan video affiliate. Shopee dari konten ShopeeVideo affiliate (AMS)."
+      <PageHead title="Video" desc="Performa video per hari: video brand dan video affiliate. Shopee di tab ini dari konten ShopeeVideo affiliate (AMS); video brand toko Shopee ada di tab Brand Shopee."
         f={f} updated={d.computed_at} source="tiktok analytics shop_videos/performance (per hari) · shopee ams get_content_performance" />
+      <VideoTabs active="all" qs={qs} />
       <section className="kpis">
         <Kpi lead label="GMV dari video" cur={c.gmv} prev={p.gmv} f="rp" />
         <Kpi label="Views" cur={c.views} prev={p.views} f="int" />
