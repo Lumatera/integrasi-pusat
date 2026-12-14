@@ -74,7 +74,7 @@ export function HappinessShell({
         </span>
       </nav>
 
-      <div className="bg-[#F8FAFC] text-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80">
+      <div className="team-dea-scope bg-[#F8FAFC] text-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80">
         <CustomerHappinessModule
           summary={mockCustomerHappinessSummary}
           orders={orders}
