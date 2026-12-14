@@ -16,6 +16,7 @@ export async function GET() {
     ok: true,
     source: res.source,
     syncedAt: res.syncedAt,
+    reason: res.reason,
     data: res.orders,
   });
 }

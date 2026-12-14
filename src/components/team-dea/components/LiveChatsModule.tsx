@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
@@ -121,19 +121,19 @@ const MAX_UPLOAD_BYTES = 3.2 * 1024 * 1024; // Safe under Vercel 4.5MB JSON/base
 const EMOJI_GROUPS: { label: string; emojis: string[] }[] = [
   {
     label: 'CS & Ramah',
-    emojis: ['ðŸ™', 'ðŸ˜Š', 'ðŸ¥°', 'ðŸ«¶ðŸ»', 'âœ¨', 'ðŸ‘‹', 'ðŸ‘', 'â¤ï¸', 'ðŸ”¥', 'ðŸŽ‰', 'ðŸ’', 'ðŸ¤©'],
+    emojis: ['🙏', '😊', '🥰', '🫶🏻', '✨', '👋', '👍', '❤️', '🔥', '🎉', '💐', '🤩'],
   },
   {
     label: 'Ekspresi',
-    emojis: ['ðŸ˜„', 'ðŸ˜', 'ðŸ˜‚', 'ðŸ¥¹', 'ðŸ˜', 'ðŸ˜˜', 'ðŸ¤—', 'ðŸ˜‰', 'ðŸ˜Œ', 'ðŸ˜­', 'ðŸ˜…', 'ðŸ™ðŸ»'],
+    emojis: ['😄', '😁', '😂', '🥹', '😍', '😘', '🤗', '😉', '😌', '😭', '😅', '🙏🏻'],
   },
   {
     label: 'Promo & Order',
-    emojis: ['ðŸ›ï¸', 'ðŸŽ', 'ðŸ“¦', 'ðŸšš', 'ðŸ’³', 'âœ…', 'â­', 'ðŸ’¯', 'âš¡', 'ðŸ’¥', 'ðŸ·ï¸', 'ðŸ“Œ'],
+    emojis: ['🛍️', '🎁', '📦', '🚚', '💳', '✅', '⭐', '💯', '⚡', '💥', '🏷️', '📌'],
   },
   {
     label: 'Parfum & Gestur',
-    emojis: ['ðŸ§´', 'ðŸŒ¸', 'ðŸŒ¿', 'ðŸ’«', 'ðŸ‘‘', 'ðŸ’Ž', 'ðŸ‘Œ', 'ðŸ¤', 'ðŸ’ª', 'ðŸ™Œ', 'ðŸ‘‰', 'ðŸ‘‡'],
+    emojis: ['🧴', '🌸', '🌿', '💫', '👑', '💎', '👌', '🤝', '💪', '🙌', '👉', '👇'],
   },
 ];
 
@@ -1095,7 +1095,7 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
 
   // Update browser tab title with live unanswered count
   useEffect(() => {
-    const baseTitle = 'Scentplus DBS CRM â€” Live Chat';
+    const baseTitle = 'Scentplus DBS CRM — Live Chat';
     document.title =
       unreadOrPendingCount > 0 ? `(${unreadOrPendingCount}) ${baseTitle}` : baseTitle;
     return () => {
@@ -1165,7 +1165,7 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
               <span>
                 {session.status === 'LOADING'
                   ? 'Memeriksa server WA Tri...'
-                  : `Status: ${session.status} â€” Menyiapkan QR Code...`}
+                  : `Status: ${session.status} — Menyiapkan QR Code...`}
               </span>
             </div>
           )}
@@ -1177,7 +1177,7 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
             <span>Cara Scan dari HP Tri:</span>
           </div>
           <p>1. Buka aplikasi <strong>WhatsApp Business</strong> di HP Tri.</p>
-          <p>2. Ketuk menu titik tiga (â‹®) â†’ <strong>Perangkat Tertaut (Linked Devices)</strong>.</p>
+          <p>2. Ketuk menu titik tiga (⋮) → <strong>Perangkat Tertaut (Linked Devices)</strong>.</p>
           <p>3. Ketuk <strong>Tautkan Perangkat</strong> lalu arahkan kamera ke QR di atas.</p>
           <p className="text-emerald-700 font-medium pt-1">
             Halaman ini otomatis masuk ke Live Chat begitu QR berhasil di-scan!
@@ -1359,7 +1359,7 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
                   <option value="">Semua Label WA Business ({allLabels.length})</option>
                   {allLabels.map((lbl) => (
                     <option key={lbl.id} value={lbl.id}>
-                      ðŸ·ï¸ {lbl.name}
+                      🏷️ {lbl.name}
                     </option>
                   ))}
                 </select>
@@ -1436,7 +1436,7 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
                           </span>
                         ) : c.needsReply ? (
                           <span
-                            title="Pesan terakhir dari customer â€” belum dibalas"
+                            title="Pesan terakhir dari customer — belum dibalas"
                             className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-3xs font-bold shrink-0"
                           >
                             Balas
@@ -1648,8 +1648,8 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
                     <Database className="w-4 h-4 text-amber-600 shrink-0" />
                     <span className="font-bold">Customer Profiling:</span>
                     <span>
-                      <strong>{masterProfile['Sumber Marketplace'] || 'Marketplace'}</strong> Â·{' '}
-                      {masterProfile['Total Order'] || 1}x order Â·{' '}
+                      <strong>{masterProfile['Sumber Marketplace'] || 'Marketplace'}</strong> ·{' '}
+                      {masterProfile['Total Order'] || 1}x order ·{' '}
                       <strong>{formatCurrencyIDR(masterProfile['Total Belanja Rp'])}</strong>
                     </span>
                   </div>
@@ -1822,7 +1822,7 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
                           {m.hasMedia && !m.mediaUrl && (
                             <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-black/5 text-2xs text-slate-600 italic">
                               <Paperclip className="w-3.5 h-3.5" />
-                              <span>(Media / Lampiran lama â€” lihat di HP Tri)</span>
+                              <span>(Media / Lampiran lama — lihat di HP Tri)</span>
                             </div>
                           )}
 
@@ -1832,7 +1832,7 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
                               <div className="flex items-center gap-1.5 text-3xs font-bold uppercase tracking-wide text-[#127a60]">
                                 <BarChart2 className="w-3.5 h-3.5" />
                                 <span>
-                                  Polling WA Â·{' '}
+                                  Polling WA ·{' '}
                                   {m.poll.multipleAnswers ? 'Multi Pilihan' : '1 Pilihan'}
                                 </span>
                               </div>
@@ -1915,8 +1915,8 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
                           {pendingAttachment.filename}
                         </div>
                         <div className="text-3xs text-slate-500">
-                          {pendingAttachment.kind.toUpperCase()} Â·{' '}
-                          {formatBytes(pendingAttachment.sizeBytes)} Â· Tambah caption di bawah
+                          {pendingAttachment.kind.toUpperCase()} ·{' '}
+                          {formatBytes(pendingAttachment.sizeBytes)} · Tambah caption di bawah
                           (opsional)
                         </div>
                       </div>
@@ -2230,4 +2230,3 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
     </>
   );
 };
-

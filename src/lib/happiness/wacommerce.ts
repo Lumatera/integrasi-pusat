@@ -86,9 +86,11 @@ export async function fetchWacommerceOrdersServer(): Promise<{
   orders: WacommerceOrderRecord[];
   source: 'live' | 'snapshot';
   syncedAt: string;
+  reason?: string;
 }> {
   const apiKey = getCrmApiKey();
   const syncedAt = new Date().toISOString();
+  let reason = apiKey ? 'unknown' : 'missing_crm_api_key';
 
   if (apiKey) {
     try {
@@ -112,12 +114,15 @@ export async function fetchWacommerceOrdersServer(): Promise<{
           if (arr.length > 0) {
             return { orders: mapRawOrders(arr), source: 'live', syncedAt };
           }
+          reason = 'empty_orders_array';
+        } else {
+          reason = `http_${res.status}`;
         }
       } finally {
         clearTimeout(timer);
       }
-    } catch {
-      // Fallback to snapshot below
+    } catch (err) {
+      reason = err instanceof Error ? err.message : 'fetch_error';
     }
   }
 
@@ -128,6 +133,7 @@ export async function fetchWacommerceOrdersServer(): Promise<{
     orders: mapRawOrders(snapArr),
     source: 'snapshot',
     syncedAt,
+    reason,
   };
 }
 

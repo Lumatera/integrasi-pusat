@@ -17,7 +17,7 @@ export default async function CustomerHappinessPage() {
   const sourceLabel =
     ordersRes.source === 'live'
       ? 'WACommerce Live API + WAHA'
-      : 'WACommerce Snapshot (CRM_API_KEY belum diset)';
+      : `WACommerce Snapshot (${ordersRes.reason ?? 'fallback'})`;
 
   return (
     <>

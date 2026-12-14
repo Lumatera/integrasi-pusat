@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import * as XLSX from 'xlsx';
@@ -139,25 +139,25 @@ const PRESET_TEMPLATES: BroadcastTemplate[] = [
     id: 'repeat-varian',
     name: 'Repeat Order Varian Favorit',
     tag: 'Aktif 2025 / Loyal',
-    body: 'Halo Kak {nama} ðŸ‘‹\n\nTerima kasih sudah jadi bagian dari Scentplus! Kami lihat Kakak suka varian *{varian}* nih. Khusus minggu ini ada *Promo Repeat Order + Bonus Voucher* untuk pelanggan setia {marketplace}.\n\nMau aku kirimkan katalog promo spesialnya hari ini, Kak?',
+    body: 'Halo Kak {nama} 👋\n\nTerima kasih sudah jadi bagian dari Scentplus! Kami lihat Kakak suka varian *{varian}* nih. Khusus minggu ini ada *Promo Repeat Order + Bonus Voucher* untuk pelanggan setia {marketplace}.\n\nMau aku kirimkan katalog promo spesialnya hari ini, Kak?',
   },
   {
     id: 'vip-top-spender',
     name: 'VIP Top & High Spender Exclusive',
-    tag: 'Belanja â‰¥ Rp 3 Jt',
-    body: 'Halo Kak {nama} âœ¨\n\nSebagai salah satu *VIP Top Spender Scentplus*, Kakak berhak dapat akses *Prioritas Bundling Eksklusif + Potongan Khusus Member* sebelum rilis umum.\n\nVarian favorit Kakak (*{varian}*) juga sedang ready stok terbatas. Boleh aku share detail VIP Offer-nya ya Kak?',
+    tag: 'Belanja ≥ Rp 3 Jt',
+    body: 'Halo Kak {nama} ✨\n\nSebagai salah satu *VIP Top Spender Scentplus*, Kakak berhak dapat akses *Prioritas Bundling Eksklusif + Potongan Khusus Member* sebelum rilis umum.\n\nVarian favorit Kakak (*{varian}*) juga sedang ready stok terbatas. Boleh aku share detail VIP Offer-nya ya Kak?',
   },
   {
     id: 'winback-2024',
     name: 'Win-Back Customer 2024',
     tag: 'Reaktivasi 2024',
-    body: 'Halo Kak {nama}, apa kabar? ðŸ˜Š\n\nSudah cukup lama nih sejak order terakhir Kakak di Scentplus (*{varian}*). Kami baru saja merilis koleksi baru yang wanginya makin tahan lama!\n\nKhusus untuk Kakak, ada *Voucher Kembali Belanja* khusus hari ini. Boleh aku spill promonya Kak?',
+    body: 'Halo Kak {nama}, apa kabar? 😊\n\nSudah cukup lama nih sejak order terakhir Kakak di Scentplus (*{varian}*). Kami baru saja merilis koleksi baru yang wanginya makin tahan lama!\n\nKhusus untuk Kakak, ada *Voucher Kembali Belanja* khusus hari ini. Boleh aku spill promonya Kak?',
   },
   {
     id: 'regional-promo',
     name: 'Promo Gratis Ongkir Regional',
     tag: 'Filter Provinsi',
-    body: 'Halo Kak {nama} ðŸ‘‹\n\nKabar baik buat pengiriman ke area *{provinsi}*! Minggu ini ada promo *Subsidi Ongkir + Paket Bundling Hemat* untuk varian favorit Kakak (*{varian}*).\n\nKalau mau cek pilihan paketnya, balas *MAU* ya Kak!',
+    body: 'Halo Kak {nama} 👋\n\nKabar baik buat pengiriman ke area *{provinsi}*! Minggu ini ada promo *Subsidi Ongkir + Paket Bundling Hemat* untuk varian favorit Kakak (*{varian}*).\n\nKalau mau cek pilihan paketnya, balas *MAU* ya Kak!',
   },
 ];
 
@@ -372,7 +372,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
     return {
       minSec,
       maxSec,
-      label: minSec === maxSec ? `Tetap ${formatSecHuman(minSec)}` : `Acak ${minSec}â€“${maxSec} dtk`,
+      label: minSec === maxSec ? `Tetap ${formatSecHuman(minSec)}` : `Acak ${minSec}–${maxSec} dtk`,
     };
   };
 
@@ -385,25 +385,25 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
     return {
       batchSize,
       cooldownSec,
-      label: `${batchSize} pesan Â· ${formatSecHuman(cooldownSec)}`,
+      label: `${batchSize} pesan · ${formatSecHuman(cooldownSec)}`,
     };
   };
 
   const getEstimatedDurationLabel = (): string => {
     const count = targets.length;
-    if (count <= 1) return 'Â± < 1 menit';
+    if (count <= 1) return '± < 1 menit';
     const { minSec, maxSec } = getDelayRange();
     const { batchSize, cooldownSec } = getBatchConfig();
     const avgMsgDelay = (minSec + maxSec) / 2;
     const batchBreaks = batchSize > 0 ? Math.floor((count - 1) / batchSize) : 0;
     const normalDelays = Math.max(0, count - 1 - batchBreaks);
     const totalSec = count * 1.2 + normalDelays * avgMsgDelay + batchBreaks * cooldownSec;
-    if (totalSec < 60) return `Â± ${Math.ceil(totalSec)} detik`;
+    if (totalSec < 60) return `± ${Math.ceil(totalSec)} detik`;
     const mins = Math.ceil(totalSec / 60);
-    if (mins < 60) return `Â± ${mins} menit`;
+    if (mins < 60) return `± ${mins} menit`;
     const hrs = Math.floor(mins / 60);
     const remMins = mins % 60;
-    return remMins > 0 ? `Â± ${hrs} jam ${remMins} mnt` : `Â± ${hrs} jam`;
+    return remMins > 0 ? `± ${hrs} jam ${remMins} mnt` : `± ${hrs} jam`;
   };
 
   useEffect(() => {
@@ -578,7 +578,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
       });
 
       if (rows.length === 0) {
-        setImportError('File kosong â€” pastikan baris pertama berisi header (Nama, WhatsApp).');
+        setImportError('File kosong — pastikan baris pertama berisi header (Nama, WhatsApp).');
         return;
       }
 
@@ -894,7 +894,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
     stopBatchRef.current = false;
     setBatchStatusMsg({
       tone: 'emerald',
-      text: `Memulai broadcast ${broadcastMedia ? 'gambar + teks' : 'teks'} via WA Business Tri (interval: ${label}${batchSize > 0 ? ` Â· batch: ${batchLabel}` : ''})...`,
+      text: `Memulai broadcast ${broadcastMedia ? 'gambar + teks' : 'teks'} via WA Business Tri (interval: ${label}${batchSize > 0 ? ` · batch: ${batchLabel}` : ''})...`,
     });
 
     let successCount = 0;
@@ -1120,7 +1120,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
             : '';
           setBatchStatusMsg({
             tone: 'emerald',
-            text: `Cloud Broadcast #${createdId} aktif (${targets.length} kontak Â· jeda: ${label}${batchSize > 0 ? ` Â· batch: ${batchLabel}` : ''}).${nextNote} Laptop & WiFi boleh dimatikan, proses tetap lanjut otomatis sesuai jeda.`,
+            text: `Cloud Broadcast #${createdId} aktif (${targets.length} kontak · jeda: ${label}${batchSize > 0 ? ` · batch: ${batchLabel}` : ''}).${nextNote} Laptop & WiFi boleh dimatikan, proses tetap lanjut otomatis sesuai jeda.`,
           });
         }
         loadSchedules(true);
@@ -1416,7 +1416,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
           <ShieldCheck className="w-5 h-5 text-[#127a60] shrink-0 mt-0.5" />
           <div>
             <div className="text-xs font-bold text-emerald-950">
-              Broadcast Center Pro Â· WA Business Tri (Import Excel/CSV Â· Gambar Â· Jeda Aman Â· Jadwal Otomatis)
+              Broadcast Center Pro · WA Business Tri (Import Excel/CSV · Gambar · Jeda Aman · Jadwal Otomatis)
             </div>
             <p className="text-2xs text-emerald-800 mt-0.5">
               Bisa kirim ke target <strong>Customer Profiling</strong> atau <strong>Import File Excel/CSV baru</strong>,
@@ -1519,7 +1519,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
             {audienceSource === 'master-db' ? (
               <>
                 <div className="flex items-center justify-between text-2xs">
-                  <span className="text-slate-500">Filter langsung dari 348.688 customer NocoDB (2022â€“2026)</span>
+                  <span className="text-slate-500">Filter langsung dari 348.688 customer NocoDB (2022–2026)</span>
                   <span className="font-mono font-bold text-[#127a60] bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200/80">
                     {isLoading ? 'Menghitung...' : `${formatNumber(totalMatched)} customer cocok`}
                   </span>
@@ -1538,7 +1538,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
                     <option value="2024_only">Prioritas 4: Win-Back 2024 (224.287)</option>
                     <option value="2023_only">Prioritas 5: Ultra Win-Back 2023 (83.877)</option>
                     <option value="2022_only">Prioritas 6: Ultra Win-Back 2022 (10.095)</option>
-                    <option value="all">Semua Tahun 2022â€“2026 (348.688)</option>
+                    <option value="all">Semua Tahun 2022–2026 (348.688)</option>
                   </select>
 
                   <select
@@ -1547,10 +1547,10 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
                     className="px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-[#127a60]/20 focus:border-[#127a60]"
                   >
                     <option value="all">Semua Tier Belanja</option>
-                    <option value="top">Top Spender (â‰¥ Rp 5 Juta)</option>
-                    <option value="high">High Spender (Rp 3 â€“ 5 Juta)</option>
-                    <option value="mid">Mid Spender (Rp 1 â€“ 3 Juta)</option>
-                    <option value="repeat">Repeat Buyer (â‰¥ 2 Order)</option>
+                    <option value="top">Top Spender (≥ Rp 5 Juta)</option>
+                    <option value="high">High Spender (Rp 3 – 5 Juta)</option>
+                    <option value="mid">Mid Spender (Rp 1 – 3 Juta)</option>
+                    <option value="repeat">Repeat Buyer (≥ 2 Order)</option>
                     <option value="new_buyer">New Buyer (1 Order)</option>
                   </select>
 
@@ -1562,7 +1562,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
                   >
                     <option value="all">Semua Tipe Buyer (Retail + Reseller)</option>
                     <option value="retail">B2C Retail (End-User)</option>
-                    <option value="reseller">B2B Reseller (â‰¥ 15 pcs/order)</option>
+                    <option value="reseller">B2B Reseller (≥ 15 pcs/order)</option>
                   </select>
 
                   {/* Filter Frekuensi Order (Preset + Custom Min-Max) */}
@@ -1793,7 +1793,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
                       <strong className="text-slate-900 font-mono">
                         Batch {batchPage + 1}
                       </strong>{' '}
-                      (Data #{formatNumber(batchPage * batchLimit + 1)}â€“
+                      (Data #{formatNumber(batchPage * batchLimit + 1)}–
                       {formatNumber(Math.min((batchPage + 1) * batchLimit, totalMatched))} dari{' '}
                       <strong className="text-[#127a60] font-mono">
                         {formatNumber(totalMatched)}
@@ -1827,7 +1827,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
                   <div className="text-2xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex items-center gap-2">
                     <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                     <span>
-                      Batch 200 kontak sebaiknya gunakan jeda <strong>Acak Aman (5â€“12 detik)</strong>{' '}
+                      Batch 200 kontak sebaiknya gunakan jeda <strong>Acak Aman (5–12 detik)</strong>{' '}
                       atau dibagi ke 2 jadwal berbeda.
                     </span>
                   </div>
@@ -1851,7 +1851,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
                       </div>
                       <p className="text-2xs text-slate-500 mt-0.5">
                         Wajib punya kolom <strong>Nama</strong> &amp; <strong>WhatsApp</strong>{' '}
-                        (otomatis ubah 08 â†’ 628 &amp; hapus duplikat).
+                        (otomatis ubah 08 → 628 &amp; hapus duplikat).
                       </p>
                     </div>
                   </div>
@@ -1937,7 +1937,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
                       {broadcastMedia.filename}
                     </div>
                     <div className="text-3xs text-emerald-700">
-                      Gambar aktif Â· {(broadcastMedia.sizeBytes / 1024).toFixed(0)} KB Â· Teks di
+                      Gambar aktif · {(broadcastMedia.sizeBytes / 1024).toFixed(0)} KB · Teks di
                       bawah akan dikirim sebagai caption
                     </div>
                   </div>
@@ -2159,7 +2159,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
               <div className="whitespace-pre-wrap leading-relaxed">
                 {renderTemplate(messageTemplate, previewRecord)}
               </div>
-              <div className="text-right text-3xs text-emerald-700/70">09:45 âœ“âœ“</div>
+              <div className="text-right text-3xs text-emerald-700/70">09:45 ✓✓</div>
             </div>
 
             {/* Delay Settings + Action Buttons */}
@@ -2181,7 +2181,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
                   <div className="grid grid-cols-2 gap-2">
                     <div className="min-w-0 space-y-1">
                       <label className="block text-3xs font-medium text-slate-500">
-                        Min (1â€“600)
+                        Min (1–600)
                       </label>
                       <div className="relative">
                         <input
@@ -2206,7 +2206,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
 
                     <div className="min-w-0 space-y-1">
                       <label className="block text-3xs font-medium text-slate-500">
-                        Max (1â€“600)
+                        Max (1–600)
                       </label>
                       <div className="relative">
                         <input
@@ -2233,8 +2233,8 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
                   {/* Quick Presets Delay */}
                   <div className="flex flex-wrap items-center gap-1">
                     {[
-                      { label: '5â€“12 dtk', min: '5', max: '12' },
-                      { label: '10â€“20 dtk', min: '10', max: '20' },
+                      { label: '5–12 dtk', min: '5', max: '12' },
+                      { label: '10–20 dtk', min: '10', max: '20' },
                       { label: '5 dtk', min: '5', max: '5' },
                       { label: '15 dtk', min: '15', max: '15' },
                       { label: '60 dtk', min: '60', max: '60' },
@@ -2313,7 +2313,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
 
                         <div className="min-w-0 space-y-1">
                           <label className="block text-3xs font-medium text-slate-500">
-                            Istirahat (1â€“600)
+                            Istirahat (1–600)
                           </label>
                           <div className="relative">
                             <input
@@ -2377,8 +2377,8 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
                     <span className="text-slate-500 truncate">
                       {targets.length} kontak
                       {getBatchConfig().batchSize > 0
-                        ? ` Â· ${Math.ceil(targets.length / getBatchConfig().batchSize)} batch`
-                        : ' Â· 1 sesi langsung'}
+                        ? ` · ${Math.ceil(targets.length / getBatchConfig().batchSize)} batch`
+                        : ' · 1 sesi langsung'}
                     </span>
                     <span className="font-semibold text-slate-800 whitespace-nowrap">
                       Estimasi: {getEstimatedDurationLabel()}
@@ -2443,13 +2443,13 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
                 onClick={handleSendViaCloudNow}
                 disabled={targets.length === 0 || isSendingCloud || isSendingBatch}
                 className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#127a60] hover:bg-[#0D5C48] text-white text-xs font-bold transition shadow-2xs disabled:opacity-50"
-                title="Dikirim lewat server Cloud Dokploy â€” laptop/WiFi boleh dimatikan dan broadcast tetap jalan sampai selesai"
+                title="Dikirim lewat server Cloud Dokploy — laptop/WiFi boleh dimatikan dan broadcast tetap jalan sampai selesai"
               >
                 <Cloud className={`w-4 h-4 ${isSendingCloud ? 'animate-bounce' : ''}`} />
                 <span>
                   {isSendingCloud
                     ? 'Mengirim Antrean ke Cloud Server...'
-                    : `Kirim via Cloud Â· Anti-Mati (${targets.length} Kontak)`}
+                    : `Kirim via Cloud · Anti-Mati (${targets.length} Kontak)`}
                 </span>
               </button>
               <p className="text-3xs text-emerald-800 bg-emerald-50/70 border border-emerald-200/70 rounded-lg px-2.5 py-1.5 leading-relaxed">
@@ -2583,11 +2583,11 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
                       <div>
                         {sch.DelayMinSec === sch.DelayMaxSec
                           ? `${sch.DelayMinSec} dtk`
-                          : `${sch.DelayMinSec}â€“${sch.DelayMaxSec} dtk`}
+                          : `${sch.DelayMinSec}–${sch.DelayMaxSec} dtk`}
                       </div>
                       {Number(sch.BatchSize) > 0 && Number(sch.BatchCooldownSec) > 0 && (
                         <div className="text-3xs text-slate-400">
-                          Batch {sch.BatchSize} Â· {sch.BatchCooldownSec} dtk
+                          Batch {sch.BatchSize} · {sch.BatchCooldownSec} dtk
                         </div>
                       )}
                     </td>
@@ -2809,7 +2809,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
           </table>
         </div>
       </div>
-      {/* Step 5: Permanent Broadcast Sent Audit Log (Riwayat Terkirim â€” Solusi #2 Mas Tri) */}
+      {/* Step 5: Permanent Broadcast Sent Audit Log (Riwayat Terkirim — Solusi #2 Mas Tri) */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/60 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2817,7 +2817,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
               <History className="w-4 h-4 text-[#127a60]" />
               <div>
                 <h3 className="text-xs font-bold text-slate-900">
-                  5. Riwayat Broadcast Â· Audit Log Permanen ({formatNumber(sentLogsTotal + liveBrowserOngoingLogs.length)})
+                  5. Riwayat Broadcast · Audit Log Permanen ({formatNumber(sentLogsTotal + liveBrowserOngoingLogs.length)})
                 </h3>
                 <p className="text-3xs text-slate-500">
                   Lengkap dengan Nama, Nomor WA, Tanggal, Marketplace, Status (Delivered / Ongoing / Failed), &amp; Template Copywriting
@@ -3018,7 +3018,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
                   Template Copywriting Terkirim
                 </h4>
                 <p className="text-3xs text-slate-500">
-                  {previewLogModal.nama} ({previewLogModal.phone}) Â· {previewLogModal.marketplace} Â·{' '}
+                  {previewLogModal.nama} ({previewLogModal.phone}) · {previewLogModal.marketplace} ·{' '}
                   {previewLogModal.occurredAt}
                 </p>
               </div>
@@ -3073,4 +3073,3 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
     </div>
   );
 };
-

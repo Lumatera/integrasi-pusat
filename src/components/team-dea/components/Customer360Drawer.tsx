@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useEffect, useState } from 'react';
 import {
@@ -101,7 +101,7 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
       .then((p) => setProfile(p))
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat profil CDP 360Â°');
+        setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat profil CDP 360°');
       })
       .finally(() => setIsLoading(false));
 
@@ -212,7 +212,7 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0"
-            aria-label="Tutup Customer 360Â°"
+            aria-label="Tutup Customer 360°"
           >
             <X className="w-5 h-5" />
           </button>
@@ -339,7 +339,7 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
                     {profile.rfm.healthScore} / 100
                   </div>
                   <div className="text-3xs text-emerald-800/80 mt-1 font-mono">
-                    R:{profile.rfm.rScore} Â· F:{profile.rfm.fScore} Â· M:{profile.rfm.mScore}
+                    R:{profile.rfm.rScore} · F:{profile.rfm.fScore} · M:{profile.rfm.mScore}
                   </div>
                 </div>
 
@@ -373,7 +373,7 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
                       onOpenInLiveChat({
                         waId: profile.phone,
                         name: profile.name,
-                        draftMessage: `Halo Kak ${firstName} ðŸ‘‹\n\nTerima kasih sudah menjadi pelanggan setia Scentplus! Kami lihat Kakak suka aroma *${profile.topScentFamily}* (${profile.favoriteProduct || 'koleksi Scentplus'}). Khusus minggu ini ada penawaran spesial repeat order untuk Kakak. Mau aku spill detailnya, Kak? âœ¨`,
+                        draftMessage: `Halo Kak ${firstName} 👋\n\nTerima kasih sudah menjadi pelanggan setia Scentplus! Kami lihat Kakak suka aroma *${profile.topScentFamily}* (${profile.favoriteProduct || 'koleksi Scentplus'}). Khusus minggu ini ada penawaran spesial repeat order untuk Kakak. Mau aku spill detailnya, Kak? ✨`,
                       });
                       onClose();
                     }}
@@ -433,7 +433,7 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
                 </div>
               </div>
 
-              {/* Itemized Order Timeline â€” Separated by WA Commerce, Shopee & TikTok Shop */}
+              {/* Itemized Order Timeline — Separated by WA Commerce, Shopee & TikTok Shop */}
               <div className="bg-white rounded-xl border border-slate-200/80 overflow-hidden">
                 <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 space-y-2.5">
                   <div className="flex items-center justify-between">
@@ -513,7 +513,7 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
                     <Package className="w-6 h-6 text-slate-300 mx-auto" />
                     <div className="text-xs font-semibold text-slate-700">
                       {orderChannelTab === 'all'
-                        ? 'Customer Marketplace Historis (2022â€“2025)'
+                        ? 'Customer Marketplace Historis (2022–2025)'
                         : `Belum ada transaksi ${
                             orderChannelTab === 'wacommerce'
                               ? 'WA Commerce'
@@ -524,7 +524,7 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
                     </div>
                     <p className="text-2xs text-slate-500 max-w-md mx-auto">
                       {orderChannelTab === 'all'
-                        ? `Golden Record & RFM Score sudah aktif (${profile.totalOrder}x order Â· ${formatCurrencyIDR(profile.totalBelanjaRp)}).`
+                        ? `Golden Record & RFM Score sudah aktif (${profile.totalOrder}x order · ${formatCurrencyIDR(profile.totalBelanjaRp)}).`
                         : 'Order marketplace yang belum ter-link ke No. WA dapat dilihat terpisah di tab "Shopee & TikTok (Belum Ter-Track)".'}
                     </p>
                   </div>
@@ -636,7 +636,7 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
                       );
                     })()}
 
-                    {/* Rekap Historis Marketplace (2022â€“2025) */}
+                    {/* Rekap Historis Marketplace (2022–2025) */}
                     {showHistoricalCard && profile.historicalSummary && (() => {
                       const hist = profile.historicalSummary;
                       const allBreakdown = hist.channelBreakdown || [];
@@ -672,7 +672,7 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-200 text-3xs font-bold">
-                                Arsip Historis ({hist.years.join(', ') || '2022â€“2025'})
+                                Arsip Historis ({hist.years.join(', ') || '2022–2025'})
                               </span>
                               {(isChannelFiltered
                                 ? visibleBreakdown.map((b) => b.channel)
@@ -703,12 +703,12 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
                           <div className="pl-2.5 border-l-2 border-amber-300 space-y-2 text-2xs">
                             <div className="font-semibold text-slate-800">
                               {formatNumber(headerOrders)}x{' '}
-                              {isChannelFiltered ? 'invoice unik' : 'pesanan tercatat (Master DB)'} Â·{' '}
+                              {isChannelFiltered ? 'invoice unik' : 'pesanan tercatat (Master DB)'} ·{' '}
                               <span className="font-mono">{formatNumber(headerQty)} pcs</span>
                               {hist.favoriteProduct && (
                                 <span className="text-slate-600 font-normal">
                                   {' '}
-                                  Â· Produk dominan:{' '}
+                                  · Produk dominan:{' '}
                                   <strong className="text-slate-900">
                                     {hist.favoriteProduct}
                                   </strong>
@@ -747,13 +747,13 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
                                       </div>
                                       <div className="text-3xs text-slate-600 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                                         <span className="font-semibold text-slate-800">
-                                          {formatNumber(b.orderCount)}x invoice unik Â· {formatNumber(b.qty)} pcs
+                                          {formatNumber(b.orderCount)}x invoice unik · {formatNumber(b.qty)} pcs
                                         </span>
                                         {(b.firstOrderDate || b.lastOrderDate) && (
                                           <span>
                                             ({b.firstOrderDate ? formatDateWIB(b.firstOrderDate) : '...'}
                                             {b.lastOrderDate && b.lastOrderDate !== b.firstOrderDate
-                                              ? ` â€“ ${formatDateWIB(b.lastOrderDate)}`
+                                              ? ` – ${formatDateWIB(b.lastOrderDate)}`
                                               : ''}
                                             )
                                           </span>
@@ -775,8 +775,8 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
                               <div className="rounded-lg bg-amber-100/60 border border-amber-200/80 px-2.5 py-2 text-3xs text-amber-950 leading-relaxed space-y-0.5">
                                 <div className="font-bold">Catatan Perhitungan (Anti-Ambigu):</div>
                                 <div>
-                                  â€¢ <strong>Breakdown Channel (File Raw):</strong>{' '}
-                                  <span className="font-mono font-semibold">{formatNumber(sumAllOrders)}x</span> invoice unik ({formatNumber(sumAllQty)} pcs) Â· Total tercatat{' '}
+                                  • <strong>Breakdown Channel (File Raw):</strong>{' '}
+                                  <span className="font-mono font-semibold">{formatNumber(sumAllOrders)}x</span> invoice unik ({formatNumber(sumAllQty)} pcs) · Total tercatat{' '}
                                   <span className="font-mono font-semibold">{formatCurrencyIDR(sumAllRp)}</span>
                                   {zeroRpChannels.length > 0 && (
                                     <span>
@@ -787,7 +787,7 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
                                 </div>
                                 {(hasOrderDiff || hasRpDiff) && (
                                   <div>
-                                    â€¢ <strong>Kenapa beda dengan Rekap Master DB ({formatNumber(hist.orderCount)}x Â· {formatCurrencyIDR(hist.totalBelanjaRp)})?</strong>{' '}
+                                    • <strong>Kenapa beda dengan Rekap Master DB ({formatNumber(hist.orderCount)}x · {formatCurrencyIDR(hist.totalBelanjaRp)})?</strong>{' '}
                                     {hist.orderCount > sumAllOrders
                                       ? 'Pada import Master DB lama, 1 invoice yang berisi beberapa SKU dihitung per baris Excel (sehingga order & nominal multi-SKU terhitung ganda), sedangkan breakdown di atas sudah dideduplikasi per No. Pesanan.'
                                       : 'Sebagian order historis memiliki nominal/baris tambahan di rekap Master DB yang tidak tercantum di file raw per-channel.'}
@@ -798,9 +798,9 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
 
                             <div className="text-3xs text-slate-500">
                               {hist.firstOrderDate && hist.firstOrderDate !== '-'
-                                ? `Order pertama tercatat: ${formatDateWIB(hist.firstOrderDate)} Â· `
+                                ? `Order pertama tercatat: ${formatDateWIB(hist.firstOrderDate)} · `
                                 : ''}
-                              Breakdown per channel dari arsip raw marketplace (2022â€“2025).
+                              Breakdown per channel dari arsip raw marketplace (2022–2025).
                             </div>
                           </div>
                         </div>
@@ -816,4 +816,3 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
     </div>
   );
 };
-

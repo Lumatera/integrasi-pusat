@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useState } from 'react';
 
@@ -436,4 +436,3 @@ export const AreaTrendChart: React.FC<{
     </div>
   );
 };
-

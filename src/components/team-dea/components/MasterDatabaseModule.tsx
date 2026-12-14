@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
@@ -122,7 +122,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
     text: string;
   } | null>(null);
 
-  // CDP Overview & Customer 360Â° Drawer state
+  // CDP Overview & Customer 360° Drawer state
   const [cdpOverview, setCdpOverview] = useState<CdpOverviewResponse | null>(null);
   const [selected360, setSelected360] = useState<{ phone: string; name: string } | null>(null);
 
@@ -141,7 +141,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
   const [refillError, setRefillError] = useState<string | null>(null);
   const refillAbortRef = useRef<AbortController | null>(null);
 
-  // Lazy-loaded Live Shopee & TikTok Orders (Lapis 1 â€” Read-Only from Pusat Integrasi)
+  // Lazy-loaded Live Shopee & TikTok Orders (Lapis 1 — Read-Only from Pusat Integrasi)
   const [mpChannel, setMpChannel] = useState<'shopee' | 'tiktok'>('shopee');
   const [mpPeriod, setMpPeriod] = useState<
     'today' | 'yesterday' | '7d' | '14d' | '30d' | 'this_month' | 'last_month' | 'custom'
@@ -165,7 +165,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
   const [mpError, setMpError] = useState<string | null>(null);
   const mpAbortRef = useRef<AbortController | null>(null);
 
-  // Marketplace 360Â° Profile Drawer state (Shopee buyer_username / TikTok user_id)
+  // Marketplace 360° Profile Drawer state (Shopee buyer_username / TikTok user_id)
   const [selectedMp360, setSelectedMp360] = useState<{
     channel: 'shopee' | 'tiktok';
     buyerId: string;
@@ -384,7 +384,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
       .then((prof) => setMpProfile(prof))
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        setMpProfileError(err instanceof Error ? err.message : 'Gagal memuat profil 360Â°');
+        setMpProfileError(err instanceof Error ? err.message : 'Gagal memuat profil 360°');
       })
       .finally(() => setIsLoadingMpProfile(false));
     return () => controller.abort();
@@ -721,12 +721,12 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                   className="inline-flex items-center gap-1.5 text-3xs px-2 py-0.5 rounded-full bg-emerald-50 text-[#127a60] font-semibold border border-emerald-200/80"
                   title={
                     syncStatus?.lastSyncAt
-                      ? `Auto-Sync WA Commerce (PAID only) aktif tiap 15 menit Â· Terakhir cek: ${new Date(syncStatus.lastSyncAt).toLocaleString('id-ID')} Â· ${formatNumber(syncStatus.syncedOrderCount)} order PAID tersinkron`
+                      ? `Auto-Sync WA Commerce (PAID only) aktif tiap 15 menit · Terakhir cek: ${new Date(syncStatus.lastSyncAt).toLocaleString('id-ID')} · ${formatNumber(syncStatus.syncedOrderCount)} order PAID tersinkron`
                       : 'Auto-Sync WA Commerce (PAID only) aktif tiap 15 menit'
                   }
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  <span>Auto-Sync PAID Â· 15m</span>
+                  <span>Auto-Sync PAID · 15m</span>
                 </span>
                 {syncStatus?.lastSyncAt && (
                   <span className="text-3xs text-slate-400 font-mono hidden sm:inline">
@@ -740,7 +740,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                 )}
               </div>
               <p className="text-xs text-slate-500 mt-0.5 truncate">
-                {formatNumber(liveTotalCustomers)} customer unik (100% PAID) lintas marketplace &amp; WA Commerce Â· OneID Engine aktif.
+                {formatNumber(liveTotalCustomers)} customer unik (100% PAID) lintas marketplace &amp; WA Commerce · OneID Engine aktif.
               </p>
             </div>
           </div>
@@ -836,7 +836,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
             }`}
           >
             <CalendarClock className="w-3.5 h-3.5" />
-            <span>Refill Radar (Â±14 hr)</span>
+            <span>Refill Radar (±14 hr)</span>
             {cdpOverview && cdpOverview.counts.refillRadarCount > 0 && (
               <span className="text-3xs font-mono font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
                 {formatNumber(cdpOverview.counts.refillRadarCount)}
@@ -844,7 +844,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
             )}
           </button>
 
-          {/* Soft-deleted tab: Shopee & TikTok (Belum Ter-Track WA) â€” kode & API tetap aman jika ingin diaktifkan kembali */}
+          {/* Soft-deleted tab: Shopee & TikTok (Belum Ter-Track WA) — kode & API tetap aman jika ingin diaktifkan kembali */}
           {false && (
           <button
             type="button"
@@ -933,7 +933,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
               className="bg-white hover:border-amber-300 rounded-2xl p-4 border border-slate-200/80 flex flex-col justify-between text-left transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#127a60]"
             >
               <div className="flex items-center justify-between gap-2 w-full">
-                <span className="text-2xs font-semibold text-slate-500">Siap Refill (Â±14 Hari)</span>
+                <span className="text-2xs font-semibold text-slate-500">Siap Refill (±14 Hari)</span>
                 <div className="w-7 h-7 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
                   <CalendarClock className="w-4 h-4" aria-hidden="true" />
                 </div>
@@ -991,7 +991,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
             <option value="-Total Order">Urut: Order Terbanyak</option>
             <option value="-Terakhir Belanja">Urut: Terbaru Belanja</option>
             <option value="Terakhir Belanja">Urut: Terlama (Win-Back)</option>
-            <option value="Nama Customer">Urut: Nama (Aâ€“Z)</option>
+            <option value="Nama Customer">Urut: Nama (A–Z)</option>
           </select>
 
           {(() => {
@@ -1058,7 +1058,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
               }}
               className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-[#127a60]/20 focus:border-[#127a60]"
             >
-              <option value="all">Tahun Aktif: Semua (2022â€“2026)</option>
+              <option value="all">Tahun Aktif: Semua (2022–2026)</option>
               <optgroup label="Pernah Belanja di Tahun">
                 <option value="2026">Tahun 2026 ({formatNumber(liveActive2026)})</option>
                 <option value="2025">Tahun 2025 (22.631)</option>
@@ -1086,10 +1086,10 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
               className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-[#127a60]/20 focus:border-[#127a60]"
             >
               <option value="all">Tier Belanja: Semua</option>
-              <option value="top">Top Spender (â‰¥ Rp 5 Juta)</option>
-              <option value="high">High Spender (Rp 3 â€“ 5 Juta)</option>
-              <option value="mid">Mid Spender (Rp 1 â€“ 3 Juta)</option>
-              <option value="repeat">Repeat Buyer (â‰¥ 2 Order)</option>
+              <option value="top">Top Spender (≥ Rp 5 Juta)</option>
+              <option value="high">High Spender (Rp 3 – 5 Juta)</option>
+              <option value="mid">Mid Spender (Rp 1 – 3 Juta)</option>
+              <option value="repeat">Repeat Buyer (≥ 2 Order)</option>
               <option value="new_buyer">New Buyer (1 Order)</option>
               <option value="regular">Regular (&lt; Rp 1 Juta)</option>
             </select>
@@ -1125,7 +1125,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
             >
               <option value="all">Tipe Buyer: Semua (Retail + Reseller)</option>
               <option value="retail">B2C Retail (End-User &lt; 15 pcs/ord)</option>
-              <option value="reseller">B2B Reseller (â‰¥ 15 pcs/order)</option>
+              <option value="reseller">B2B Reseller (≥ 15 pcs/order)</option>
             </select>
 
             {/* Lifecycle Status */}
@@ -1140,8 +1140,8 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
             >
               <option value="all">Lifecycle: Semua Status Order</option>
               <option value="new_buyer">New Buyer (1x Order)</option>
-              <option value="repeat_buyer">Repeat Buyer (2â€“3x Order)</option>
-              <option value="loyal_buyer">Loyal / Power Buyer (â‰¥ 4x Order)</option>
+              <option value="repeat_buyer">Repeat Buyer (2–3x Order)</option>
+              <option value="loyal_buyer">Loyal / Power Buyer (≥ 4x Order)</option>
             </select>
 
             {/* Frekuensi Order (Preset + Custom Min-Max) */}
@@ -1255,7 +1255,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
               <span>
                 Menampilkan{' '}
                 <strong className="text-slate-900 font-mono">
-                  {formatNumber(startRow)}â€“{formatNumber(endRow)}
+                  {formatNumber(startRow)}–{formatNumber(endRow)}
                 </strong>{' '}
                 dari{' '}
                 <strong className="text-[#127a60] font-mono">
@@ -1348,7 +1348,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                           type="button"
                           onClick={() => setSelected360({ phone: rec.kontak, name: rec.nama })}
                           className="font-semibold text-slate-900 hover:text-[#127a60] hover:underline text-left truncate max-w-[180px] block transition"
-                          title="Buka Profil Customer 360Â° (OneID, RFM, Riwayat Item & Refill)"
+                          title="Buka Profil Customer 360° (OneID, RFM, Riwayat Item & Refill)"
                         >
                           {rec.nama}
                         </button>
@@ -1449,10 +1449,10 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                             type="button"
                             onClick={() => setSelected360({ phone: rec.kontak, name: rec.nama })}
                             className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-800 text-slate-700 hover:text-white border border-slate-200 text-2xs font-semibold transition"
-                            title="Lihat Profil Customer 360Â° (OneID, RFM & Riwayat Detail)"
+                            title="Lihat Profil Customer 360° (OneID, RFM & Riwayat Detail)"
                           >
                             <Fingerprint className="w-3 h-3" />
-                            <span>360Â°</span>
+                            <span>360°</span>
                           </button>
                           <button
                             type="button"
@@ -1562,9 +1562,9 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                 <Database className="w-4 h-4 text-[#127a60]" />
               </div>
               <div className="text-2xl font-bold text-slate-900 mt-1.5 font-mono">
-                {cdpOverview ? formatNumber(cdpOverview.counts.goldenRecords) : 'â€”'}
+                {cdpOverview ? formatNumber(cdpOverview.counts.goldenRecords) : '—'}
               </div>
-              <div className="text-3xs text-slate-500 mt-1">100% PAID Â· Anti-duplikat nomor WA</div>
+              <div className="text-3xs text-slate-500 mt-1">100% PAID · Anti-duplikat nomor WA</div>
             </div>
 
             <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
@@ -1573,7 +1573,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                 <ShoppingBag className="w-4 h-4 text-emerald-600" />
               </div>
               <div className="text-2xl font-bold text-[#127a60] mt-1.5 font-mono">
-                {cdpOverview ? formatNumber(cdpOverview.counts.itemizedOrders) : 'â€”'}
+                {cdpOverview ? formatNumber(cdpOverview.counts.itemizedOrders) : '—'}
               </div>
               <div className="text-3xs text-slate-500 mt-1">Invoice rinci WA Commerce &amp; Firebase</div>
             </div>
@@ -1584,7 +1584,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                 <Layers className="w-4 h-4 text-sky-600" />
               </div>
               <div className="text-2xl font-bold text-sky-700 mt-1.5 font-mono">
-                {cdpOverview ? formatNumber(cdpOverview.counts.skuOrderItems) : 'â€”'}
+                {cdpOverview ? formatNumber(cdpOverview.counts.skuOrderItems) : '—'}
               </div>
               <div className="text-3xs text-slate-500 mt-1">Baris botol parfum &amp; keluarga aroma</div>
             </div>
@@ -1595,7 +1595,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                 <Fingerprint className="w-4 h-4 text-amber-600" />
               </div>
               <div className="text-2xl font-bold text-amber-700 mt-1.5 font-mono">
-                {cdpOverview ? formatNumber(cdpOverview.counts.resolvedIdentities) : 'â€”'}
+                {cdpOverview ? formatNumber(cdpOverview.counts.resolvedIdentities) : '—'}
               </div>
               <div className="text-3xs text-slate-500 mt-1">Simpul identitas lintas channel</div>
             </div>
@@ -1616,7 +1616,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                 <VerticalBarChart
                   bars={[
                     {
-                      label: 'Top â‰¥5Jt',
+                      label: 'Top ≥5Jt',
                       value: cdpOverview.spenderBreakdown.top.count,
                       color: '#d97706',
                     },
@@ -1653,7 +1653,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                   centerLabel="Total Customer"
                   slices={[
                     {
-                      label: 'Repeat Buyer (â‰¥ 2x)',
+                      label: 'Repeat Buyer (≥ 2x)',
                       value: cdpOverview.lifecycleBreakdown.repeatBuyer.count,
                       color: '#127a60',
                     },
@@ -1675,7 +1675,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Distribusi Spender (%)</h3>
                 <p className="text-2xs text-slate-500">
-                  Proporsi nilai belanja kumulatif (CLV) Â· Klik segmen untuk lihat daftar customer
+                  Proporsi nilai belanja kumulatif (CLV) · Klik segmen untuk lihat daftar customer
                 </p>
               </div>
 
@@ -1685,7 +1685,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                     {
                       key: 'top' as TierFilter,
                       label: 'Top Spender',
-                      range: 'â‰¥ Rp 5 Juta',
+                      range: '≥ Rp 5 Juta',
                       count: cdpOverview.spenderBreakdown.top.count,
                       pct: cdpOverview.spenderBreakdown.top.pct,
                       barClass: 'bg-amber-500',
@@ -1694,7 +1694,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                     {
                       key: 'high' as TierFilter,
                       label: 'High Spender',
-                      range: 'Rp 3 â€“ 5 Juta',
+                      range: 'Rp 3 – 5 Juta',
                       count: cdpOverview.spenderBreakdown.high.count,
                       pct: cdpOverview.spenderBreakdown.high.pct,
                       barClass: 'bg-violet-500',
@@ -1703,7 +1703,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                     {
                       key: 'mid' as TierFilter,
                       label: 'Mid Spender',
-                      range: 'Rp 1 â€“ 3 Juta',
+                      range: 'Rp 1 – 3 Juta',
                       count: cdpOverview.spenderBreakdown.mid.count,
                       pct: cdpOverview.spenderBreakdown.mid.pct,
                       barClass: 'bg-emerald-500',
@@ -1768,7 +1768,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Segmen Tipe Buyer (B2B vs B2C)</h3>
                   <p className="text-2xs text-slate-500">
-                    Pemisahan otomatis Reseller (â‰¥ 15 pcs dalam 1 pesanan) dan konsumen Retail harian
+                    Pemisahan otomatis Reseller (≥ 15 pcs dalam 1 pesanan) dan konsumen Retail harian
                   </p>
                 </div>
 
@@ -1798,7 +1798,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                       <strong>
                         {formatNumber(cdpOverview?.buyerTypeBreakdown?.resellerNewBuyer || 0)}
                       </strong>{' '}
-                      Â· Top Spender:{' '}
+                      · Top Spender:{' '}
                       <strong>
                         {formatNumber(cdpOverview?.buyerTypeBreakdown?.resellerTopSpender || 0)}
                       </strong>
@@ -1862,7 +1862,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                       className="text-left px-3 py-2.5 rounded-xl border border-emerald-200/80 hover:border-[#127a60] bg-emerald-50/40 transition flex items-center justify-between"
                     >
                       <div>
-                        <div className="text-3xs text-emerald-800 font-medium">Repeat Buyer (â‰¥2x)</div>
+                        <div className="text-3xs text-emerald-800 font-medium">Repeat Buyer (≥2x)</div>
                         <div className="text-sm font-bold font-mono text-[#127a60] mt-0.5">
                           {formatNumber(cdpOverview.lifecycleBreakdown.repeatBuyer.count)}
                         </div>
@@ -1896,7 +1896,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                     ? `${formatNumber(syncStatus.syncedOrderCount)} order PAID tersinkron`
                     : 'Sinkronisasi otomatis order PAID aktif'}
                   {syncStatus?.lastSyncAt
-                    ? ` Â· Cek terakhir ${new Date(syncStatus.lastSyncAt).toLocaleTimeString('id-ID', {
+                    ? ` · Cek terakhir ${new Date(syncStatus.lastSyncAt).toLocaleTimeString('id-ID', {
                         hour: '2-digit',
                         minute: '2-digit',
                       })} WIB`
@@ -1906,13 +1906,13 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
 
               <div className="p-3 rounded-xl border border-slate-200/80 bg-slate-50/60">
                 <div className="flex items-center justify-between font-bold text-slate-800">
-                  <span>Firebase Cirebon (2025â€“2026)</span>
+                  <span>Firebase Cirebon (2025–2026)</span>
                   <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-3xs">
                     Migrated
                   </span>
                 </div>
                 <p className="text-slate-600 mt-1">
-                  905 order terkonfirmasi resi (AWB) masuk CDP Â· 5.511 arsip mentah tersimpan aman.
+                  905 order terkonfirmasi resi (AWB) masuk CDP · 5.511 arsip mentah tersimpan aman.
                 </p>
               </div>
 
@@ -1928,7 +1928,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                   </span>
                 </div>
                 <p className="text-slate-600 mt-1">
-                  Terhubung ke Pusat Integrasi (843K Shopee + 1,1 Jt TikTok) Â· Klik untuk lihat riwayat &amp; 360Â° per akun â†’
+                  Terhubung ke Pusat Integrasi (843K Shopee + 1,1 Jt TikTok) · Klik untuk lihat riwayat &amp; 360° per akun →
                 </p>
               </button>
             </div>
@@ -1936,7 +1936,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
         </div>
       )}
 
-      {/* TAB 3: REFILL RADAR (Â±14 HARI) â€” Server-Side Paginated & Lazy Loaded */}
+      {/* TAB 3: REFILL RADAR (±14 HARI) — Server-Side Paginated & Lazy Loaded */}
       {activeSubTab === 'refill' && (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-amber-50/40">
@@ -1944,10 +1944,10 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
               <CalendarClock className="w-4 h-4 text-amber-600" />
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  Refill Radar (Â±14 Hari Prediksi Habis Parfum)
+                  Refill Radar (±14 Hari Prediksi Habis Parfum)
                 </h3>
                 <p className="text-2xs text-slate-500">
-                  Prioritas customer yang estimasi botol parfumnya segera habis â€” siap disapa ulang via WA
+                  Prioritas customer yang estimasi botol parfumnya segera habis — siap disapa ulang via WA
                 </p>
               </div>
             </div>
@@ -1995,9 +1995,9 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
               }}
               className="px-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-[#127a60]/20 focus:border-[#127a60]"
             >
-              <option value="all">Semua Jendela (Â±14 Hari)</option>
-              <option value="upcoming">Segera Habis (0 â€“ 14 Hari ke Depan)</option>
-              <option value="overdue">Sudah Lewat (1 â€“ 14 Hari Lalu)</option>
+              <option value="all">Semua Jendela (±14 Hari)</option>
+              <option value="upcoming">Segera Habis (0 – 14 Hari ke Depan)</option>
+              <option value="overdue">Sudah Lewat (1 – 14 Hari Lalu)</option>
             </select>
 
             <select
@@ -2088,7 +2088,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                 ) : refillRows.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-10 text-center text-slate-400">
-                      Tidak ada order yang masuk jendela Â±14 hari estimasi isi ulang untuk filter ini.
+                      Tidak ada order yang masuk jendela ±14 hari estimasi isi ulang untuk filter ini.
                     </td>
                   </tr>
                 ) : (
@@ -2152,8 +2152,8 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-2xs font-mono font-semibold ${dateBadgeCls}`}
                           >
                             <span>{formatDateWIB(rf.PredictedRefillDate)}</span>
-                            {isToday && <span className="text-3xs font-sans font-bold">Â· Hari Ini</span>}
-                            {isOverdue && <span className="text-3xs font-sans font-bold">Â· Lewat</span>}
+                            {isToday && <span className="text-3xs font-sans font-bold">· Hari Ini</span>}
+                            {isOverdue && <span className="text-3xs font-sans font-bold">· Lewat</span>}
                           </span>
                         </td>
                         <td className="py-2.5 px-4 text-2xs text-slate-600">
@@ -2169,7 +2169,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                               className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-800 text-slate-700 hover:text-white border border-slate-200 text-2xs font-semibold transition"
                             >
                               <Fingerprint className="w-3 h-3" />
-                              <span>360Â°</span>
+                              <span>360°</span>
                             </button>
                             <button
                               type="button"
@@ -2203,7 +2203,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
             return (
               <div className="px-4 py-3 border-t border-slate-100 bg-slate-50/40 flex flex-wrap items-center justify-between gap-2 text-2xs text-slate-600">
                 <div>
-                  Menampilkan <strong className="font-mono text-slate-900">{formatNumber(startIdx)}â€“{formatNumber(endIdx)}</strong> dari{' '}
+                  Menampilkan <strong className="font-mono text-slate-900">{formatNumber(startIdx)}–{formatNumber(endIdx)}</strong> dari{' '}
                   <strong className="font-mono text-slate-900">{formatNumber(refillTotalRows)}</strong> order refill
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -2235,7 +2235,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
         </div>
       )}
 
-      {/* TAB 4: RIWAYAT SHOPEE & TIKTOK (Lapis 1 â€” Multi-ID OneID Live Read-Only) */}
+      {/* TAB 4: RIWAYAT SHOPEE & TIKTOK (Lapis 1 — Multi-ID OneID Live Read-Only) */}
       {activeSubTab === 'marketplace' && (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-orange-50/40">
@@ -2246,7 +2246,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                   Riwayat Pesanan Live Shopee &amp; TikTok Shop (CDP Lapis 1)
                 </h3>
                 <p className="text-2xs text-slate-500">
-                  Read-only live dari Pusat Integrasi Â· Klik akun buyer / tombol 360Â° untuk lihat seluruh riwayat &amp; SKU akun tersebut
+                  Read-only live dari Pusat Integrasi · Klik akun buyer / tombol 360° untuk lihat seluruh riwayat &amp; SKU akun tersebut
                 </p>
               </div>
             </div>
@@ -2409,7 +2409,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                   <th className="py-2.5 px-3">Rincian SKU &amp; Varian</th>
                   <th className="py-2.5 px-3">Nominal &amp; Qty</th>
                   <th className="py-2.5 px-3">Resi &amp; Status</th>
-                  <th className="py-2.5 px-4 text-right">Aksi 360Â°</th>
+                  <th className="py-2.5 px-4 text-right">Aksi 360°</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -2489,7 +2489,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                             {formatCurrencyIDR(ord.totalRp)}
                           </div>
                           <div className="text-3xs text-slate-400 font-mono">
-                            {ord.qty} pcs Â· {ord.paymentMethod}
+                            {ord.qty} pcs · {ord.paymentMethod}
                           </div>
                         </td>
                         <td className="py-2.5 px-3 whitespace-nowrap">
@@ -2512,7 +2512,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-900 text-slate-700 hover:text-white border border-slate-200 text-2xs font-semibold transition disabled:opacity-40"
                           >
                             <Fingerprint className="w-3 h-3" />
-                            <span>360Â°</span>
+                            <span>360°</span>
                           </button>
                         </td>
                       </tr>
@@ -2526,7 +2526,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
           {/* Pagination Footer */}
           <div className="px-4 py-3 border-t border-slate-100 bg-slate-50/40 flex flex-wrap items-center justify-between gap-2 text-2xs text-slate-600">
             <div>
-              Halaman <strong className="font-mono text-slate-900">{mpPage + 1}</strong> Â· Menampilkan{' '}
+              Halaman <strong className="font-mono text-slate-900">{mpPage + 1}</strong> · Menampilkan{' '}
               <strong className="font-mono text-slate-900">{mpOrders.length}</strong> pesanan
               {mpEstTotal > 0 && (
                 <span>
@@ -2559,7 +2559,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
         </div>
       )}
 
-      {/* Marketplace Account 360Â° Slide-Over Drawer (Shopee buyer_username / TikTok user_id) */}
+      {/* Marketplace Account 360° Slide-Over Drawer (Shopee buyer_username / TikTok user_id) */}
       {selectedMp360 && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex justify-end"
@@ -2621,7 +2621,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                     <div className="p-3 rounded-xl border border-slate-200/80 bg-slate-50/60">
                       <div className="text-3xs text-slate-500">Order Valid</div>
                       <div className="text-sm font-bold font-mono text-slate-900 mt-0.5">
-                        {mpProfile.totalOrder}x Â· {mpProfile.totalQty} pcs
+                        {mpProfile.totalOrder}x · {mpProfile.totalQty} pcs
                       </div>
                     </div>
                     <div className="p-3 rounded-xl border border-slate-200/80 bg-slate-50/60">
@@ -2667,7 +2667,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                         <div className="flex items-center justify-between gap-2 text-2xs">
                           <span className="font-mono font-bold text-slate-900">{ord.orderId}</span>
                           <span className="font-mono text-slate-500">
-                            {ord.orderDate ? formatDateWIB(ord.orderDate) : '-'} Â·{' '}
+                            {ord.orderDate ? formatDateWIB(ord.orderDate) : '-'} ·{' '}
                             <strong className="text-slate-800">{ord.status}</strong>
                           </span>
                         </div>
@@ -2694,7 +2694,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
                         <div className="flex items-center justify-between text-3xs text-slate-500 pt-1 border-t border-slate-200/60">
                           <span>
                             {ord.paymentMethod}
-                            {ord.trackingNumber ? ` Â· Resi: ${ord.trackingNumber}` : ''}
+                            {ord.trackingNumber ? ` · Resi: ${ord.trackingNumber}` : ''}
                           </span>
                           <span className="font-mono font-bold text-slate-900 text-2xs">
                             Total: {formatCurrencyIDR(ord.totalRp)}
@@ -2710,7 +2710,7 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
         </div>
       )}
 
-      {/* Customer 360Â° Unified CDP Drawer */}
+      {/* Customer 360° Unified CDP Drawer */}
       <Customer360Drawer
         phone={selected360?.phone || null}
         fallbackName={selected360?.name}
@@ -2724,4 +2724,3 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
     </div>
   );
 };
-

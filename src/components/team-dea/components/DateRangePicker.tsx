@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { DatePreset } from '../types';
@@ -337,12 +337,12 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
       const eMonth = SHORT_MONTHS[parseInt(eM, 10) - 1] || eM;
 
       if (sY === eY && sM === eM) {
-        return `${parseInt(sD, 10)} ${sMonth} â€“ ${parseInt(eD, 10)} ${eMonth} ${eY}`;
+        return `${parseInt(sD, 10)} ${sMonth} – ${parseInt(eD, 10)} ${eMonth} ${eY}`;
       }
       if (sY === eY) {
-        return `${parseInt(sD, 10)} ${sMonth} â€“ ${parseInt(eD, 10)} ${eMonth} ${eY}`;
+        return `${parseInt(sD, 10)} ${sMonth} – ${parseInt(eD, 10)} ${eMonth} ${eY}`;
       }
-      return `${formatDateWIB(startDate)} â€“ ${formatDateWIB(endDate)}`;
+      return `${formatDateWIB(startDate)} – ${formatDateWIB(endDate)}`;
     }
     if (datePreset === 'all') return `Semua (${availableDates.length} Hari)`;
     if (datePreset === '30d') return '30 Hari Terakhir';
@@ -599,4 +599,3 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
     </div>
   );
 };
-
