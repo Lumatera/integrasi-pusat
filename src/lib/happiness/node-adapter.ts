@@ -12,14 +12,14 @@ type LegacyHandler = (
   res: {
     statusCode: number;
     setHeader: (name: string, value: string) => void;
-    end: (chunk?: string) => void;
+    end: (chunk?: string | Uint8Array) => void;
   },
 ) => Promise<unknown>;
 
 export async function runLegacyHandler(
   req: NextRequest,
   handler: LegacyHandler,
-  subKey: 'overview' | 'cdp' = 'cdp',
+  subKey: 'overview' | 'cdp' | 'live-chat' | 'broadcast' = 'cdp',
 ): Promise<NextResponse> {
   const me = await getMe();
   if (!me) {
@@ -36,9 +36,13 @@ export async function runLegacyHandler(
   }
 
   const headers: Record<string, string> = {};
+  req.headers.forEach((v, k) => {
+    headers[k.toLowerCase()] = v;
+  });
+
   const resHeaders = new Headers();
   let statusCode = 200;
-  let responseBody = '';
+  let responseBody: string | Uint8Array | null = null;
 
   const fakeReq = {
     method: req.method,
@@ -57,17 +61,32 @@ export async function runLegacyHandler(
     setHeader(name: string, value: string) {
       resHeaders.set(name, value);
     },
-    end(chunk?: string) {
-      if (chunk !== undefined) responseBody = String(chunk);
+    end(chunk?: string | Uint8Array) {
+      if (chunk === undefined) return;
+      if (typeof chunk === 'string') {
+        responseBody = chunk;
+      } else {
+        responseBody = new Uint8Array(chunk);
+      }
     },
   };
 
   await handler(fakeReq, fakeRes);
+  if (statusCode === 204 || statusCode === 304) {
+    return new NextResponse(null, { status: statusCode, headers: resHeaders });
+  }
   if (!resHeaders.has('Content-Type')) {
     resHeaders.set('Content-Type', 'application/json; charset=utf-8');
   }
 
-  return new NextResponse(responseBody, {
+  const bodyInit: BodyInit | null =
+    responseBody === null
+      ? ''
+      : typeof responseBody === 'string'
+      ? responseBody
+      : Buffer.from(responseBody);
+
+  return new NextResponse(bodyInit, {
     status: statusCode,
     headers: resHeaders,
   });

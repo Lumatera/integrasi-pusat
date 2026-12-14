@@ -2,6 +2,7 @@
 
 import './tailwind.css';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { CustomerHappinessModule } from '@/components/team-dea/components/CustomerHappinessModule';
 import { mockCustomerHappinessSummary } from '@/components/team-dea/data/mockData';
 import { HappinessTabs } from './happiness-tabs';
@@ -26,6 +27,7 @@ export function HappinessShell({
   initialSource,
   initialSyncedAt,
 }: HappinessShellProps) {
+  const router = useRouter();
   const [orders, setOrders] = useState<WacommerceOrderRecord[]>(initialOrders);
   const [chatsByDate, setChatsByDate] = useState<Record<string, DailyChatSummary>>(initialChatsByDate);
   const [wahaStatus, setWahaStatus] = useState<WahaSyncStatus>(initialWahaStatus);
@@ -72,6 +74,7 @@ export function HappinessShell({
           syncedAt={syncedAt}
           isSyncing={isSyncing}
           onRefreshLive={handleRefreshLive}
+          onOpenLiveChats={() => router.push('/happiness/live-chat')}
         />
       </div>
     </div>
