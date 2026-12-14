@@ -34,7 +34,9 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const me = await getMe();
   if (!me) redirect('/login');
   // Leader: jumlah pengajuan belum dibaca di menu Pengajuan Host. Host: angka ada di lonceng notifikasi.
-  const groups = visibleTree(me).map((g) => ({ ...g, subs: g.subs.map((s) => (s.href === '/live/pengajuan' && me.unread ? { ...s, label: `${s.label} (${me.unread})` } : s)) }));
+  // Developer/Superadmin: jumlah permintaan akun yang menunggu di menu Settings.
+  const badge = (href: string) => (href === '/live/pengajuan' ? me.unread : href === '/settings' ? me.pendingSignups : 0);
+  const groups = visibleTree(me).map((g) => ({ ...g, subs: g.subs.map((s) => (badge(s.href) ? { ...s, label: `${s.label} (${badge(s.href)})` } : s)) }));
   // Portal host: tampilan ponsel. Header tetap di atas, menu berupa tab di bawah (tanpa menu samping).
   if (me.hostCode) {
     return (

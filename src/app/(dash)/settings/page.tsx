@@ -8,6 +8,8 @@ import { SettingsForm } from './form';
 import { AuthorizeButton } from './connections';
 import { AddConnectionForm, AddUserForm, ApiClientForm, ChangePasswordForm, DeleteButton, DivisionModulesForm, UserAccessForm, PushKeyForm, SecretForm, WaTestButton, MetaTestButton } from './admin-forms';
 import { dateTime } from '@/lib/format';
+import { ApproveForm, InviteForm, RejectForm, ResetLinkButton, RevokeInviteButton } from './account-forms';
+import { PENDING_DAYS } from '@/lib/account';
 
 
 export default async function SettingsPage({ searchParams }: PageProps<'/settings'>) {
@@ -19,8 +21,17 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
     const { data } = await db().from('ops_settings').select('key, value, updated_at');
     const { data: conns } = await db().from('marketplace_connections')
       .select('id, marketplace, environment, label, status, token_expires_at, granted_scopes, scopes_checked_at, authorized_at, last_error, app_secret_vault_name').order('marketplace');
-    const { data: users } = await db().from('admin_users').select('id, username, email, role, division, division_role, created_at').order('created_at');
     const { data: divisions } = await db().from('divisions').select('key, name').order('sort');
+    const { data: allUsers } = await db().from('admin_users').select('id, username, full_name, email, phone, role, division, division_role, host_code, status, signup_division, signup_note, signup_via, created_at').order('created_at');
+    const users = (allUsers ?? []).filter((u) => u.status === 'aktif');
+    const pendingSince = Date.now() - PENDING_DAYS * 86400e3;
+    const pending = (allUsers ?? []).filter((u) => u.status === 'menunggu' && new Date(u.created_at).getTime() > pendingSince);
+    const { data: hostRows } = await db().from('live_hosts').select('code, name').eq('active', true).is('removed_at', null).neq('code', 'PART_TIME').order('name');
+    const hostsTaken = new Set(users.map((u) => u.host_code).filter(Boolean));
+    const freeHosts = (hostRows ?? []).filter((h) => !hostsTaken.has(h.code));
+    const { data: invites } = await db().from('account_invites').select('id, division, division_role, host_code, note, created_at, expires_at')
+      .is('used_at', null).is('revoked_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false });
+    const divName = (k: string | null) => (divisions ?? []).find((d) => d.key === k)?.name ?? k ?? '–';
     const { data: dm } = await db().from('division_modules').select('division, module');
     const canDev = me.role === 'developer';
     const { data: extStatus } = await db().rpc('ext_secret_status');
@@ -84,6 +95,53 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
           <PushKeyForm />
           <p className="small muted">Zona waktu: Asia/Jakarta (WIB). Mata uang: IDR saja, data selain IDR ditolak dan dicatat. Push stok ke marketplace: <b>nonaktif</b>, hanya diaktifkan atas permintaan.</p>
         </section>
+        <section className="panel stack" id="permintaan-akun">
+          <h2>Permintaan akun{pending.length ? ` (${pending.length})` : ''}</h2>
+          <p className="small muted">
+            Pendaftaran dari halaman /daftar. Akun belum bisa masuk sampai disetujui. Pilih divisi dan peran, atau tautkan ke host untuk akun portal Saya.
+            Permintaan yang tidak diproses dalam {PENDING_DAYS} hari terhapus otomatis.
+          </p>
+          {pending.length ? (
+            <div className="table-wrap">
+              <table className="t">
+                <thead><tr><th>Pendaftar</th><th>Kontak</th><th>Diminta</th><th>Dikirim</th><th>Setujui sebagai</th><th><span className="sr-only">Tolak</span></th></tr></thead>
+                <tbody>
+                  {pending.map((u) => (
+                    <tr key={u.id}>
+                      <td><b>{u.full_name ?? u.username}</b><br /><span className="small muted">{u.username}</span></td>
+                      <td className="small">{u.email ?? ''}{u.email && u.phone ? <br /> : null}{u.phone ? `+${u.phone}` : ''}</td>
+                      <td className="small">{u.signup_division ? divName(u.signup_division) : 'Belum tahu'}{u.signup_note ? <><br /><span className="muted">{u.signup_note}</span></> : null}</td>
+                      <td className="nowrap small">{dateTime(u.created_at)}</td>
+                      <td><ApproveForm id={u.id} division={u.signup_division} divisions={divisions ?? []} hosts={freeHosts} canDev={canDev} /></td>
+                      <td><RejectForm id={u.id} name={u.username} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <p className="small muted">Tidak ada permintaan yang menunggu.</p>}
+          <h3>Link undangan</h3>
+          <p className="small muted">Orang yang mendaftar lewat link undangan langsung aktif dengan divisi dan peran dari undangan. Satu link untuk satu orang.</p>
+          <InviteForm divisions={divisions ?? []} hosts={freeHosts} />
+          {invites?.length ? (
+            <div className="table-wrap">
+              <table className="t">
+                <thead><tr><th>Untuk</th><th>Catatan</th><th>Dibuat</th><th>Berlaku sampai</th><th><span className="sr-only">Aksi</span></th></tr></thead>
+                <tbody>
+                  {invites.map((i) => (
+                    <tr key={i.id}>
+                      <td>{i.host_code ? `Host ${i.host_code}` : `${divName(i.division)} · ${i.division_role === 'leader' ? 'Leader' : 'Staff'}`}</td>
+                      <td className="small">{i.note ?? '–'}</td>
+                      <td className="nowrap small">{dateTime(i.created_at)}</td>
+                      <td className="nowrap small">{dateTime(i.expires_at)}</td>
+                      <td><RevokeInviteButton id={i.id} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </section>
         <section className="panel stack">
           <h2>Akun & akses</h2>
           <p className="small muted">
@@ -94,10 +152,10 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
             <table className="t">
               <thead><tr><th>Username</th><th>Email</th><th>Akses</th><th>Dibuat</th><th><span className="sr-only">Aksi</span></th></tr></thead>
               <tbody>
-                {(users ?? []).map((u) => (
+                {users.map((u) => (
                   <tr key={u.id}>
                     <td>{u.username}{u.id === session.adminId ? <span className="small muted"> (kamu)</span> : null}</td><td>{u.email ?? '–'}</td><td><UserAccessForm id={u.id} role={u.role} division={u.division} divisionRole={u.division_role} divisions={divisions ?? []} canDev={canDev} /></td><td className="nowrap small">{dateTime(u.created_at)}</td>
-                    <td>{u.id === session.adminId ? <span className="small muted">akun aktif</span> : <DeleteButton kind="user" id={u.id} name={u.username} />}</td>
+                    <td>{u.id === session.adminId ? <span className="small muted">akun aktif</span> : <div className="row" style={{ gap: 6, alignItems: 'flex-start' }}><ResetLinkButton id={u.id} /><DeleteButton kind="user" id={u.id} name={u.username} /></div>}</td>
                   </tr>
                 ))}
               </tbody>

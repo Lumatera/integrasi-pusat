@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import { loginAction } from './actions';
 
@@ -10,7 +11,7 @@ export function LoginForm({ next }: { next: string }) {
     <form action={action}>
       <div>
         <h1>Pusat Integrasi</h1>
-        <p className="muted small">Masuk dengan akun admin.</p>
+        <p className="muted small">Masuk dengan akun kamu.</p>
       </div>
       <input type="hidden" name="next" value={next} />
       <label>Login<input name="login" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required aria-describedby={state?.error ? "login-err" : undefined} /></label>
@@ -30,6 +31,10 @@ export function LoginForm({ next }: { next: string }) {
       </div>
       {state?.error ? <p className="err" id="login-err" role="alert">{state.error}</p> : null}
       <button className="btn" type="submit" disabled={pending}>{pending ? 'Memeriksa…' : 'Masuk'}</button>
+      <div className="login-links">
+        <Link href="/lupa-password">Lupa password?</Link>
+        <span><span className="muted">Belum punya akun?</span> <Link href="/daftar">Daftar</Link></span>
+      </div>
     </form>
   );
 }

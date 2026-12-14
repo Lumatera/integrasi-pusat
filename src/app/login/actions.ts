@@ -3,6 +3,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SESSION_COOKIE, functionUrl } from '@/lib/auth';
+import { db } from '@/lib/db';
 
 export async function loginAction(_prev: { error?: string } | undefined, form: FormData): Promise<{ error?: string }> {
   const login = String(form.get('login') ?? '').trim();
@@ -14,7 +15,14 @@ export async function loginAction(_prev: { error?: string } | undefined, form: F
   }).catch(() => null);
   if (!res) return { error: 'Server login tidak bisa dihubungi. Coba lagi.' };
   const body = await res.json().catch(() => ({}));
-  if (!res.ok || !body.token) return { error: 'Login atau password salah. Periksa huruf besar/kecil, atau minta admin mengatur ulang password.' };
+  if (!res.ok || !body.token) {
+    // Password benar tapi akun belum disetujui: beri tahu dengan jelas (status hanya terbaca bila password-nya benar)
+    if (res.status === 401) {
+      const { data: st } = await db().rpc('admin_account_state', { p_login: login.toLowerCase(), p_password: password });
+      if (st === 'menunggu') return { error: 'Akun kamu masih menunggu persetujuan Developer atau Superadmin.' };
+    }
+    return { error: 'Login atau password salah. Periksa huruf besar/kecil, atau pakai Lupa password.' };
+  }
   const store = await cookies();
   store.set(SESSION_COOKIE, body.token, {
     httpOnly: true, secure: true, sameSite: 'lax', path: '/', expires: new Date(body.expires_at),

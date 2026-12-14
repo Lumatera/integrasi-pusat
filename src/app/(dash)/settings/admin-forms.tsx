@@ -25,7 +25,7 @@ function useForm(action: Action) {
 
 export interface Div { key: string; name: string }
 
-function AccessFields({ divisions, role, division, divisionRole, canDev }: { divisions: Div[]; role?: string; division?: string | null; divisionRole?: string | null; canDev: boolean }) {
+export function AccessFields({ divisions, role, division, divisionRole, canDev }: { divisions: Div[]; role?: string; division?: string | null; divisionRole?: string | null; canDev: boolean }) {
   return (
     <>
       <select name="role" defaultValue={role ?? 'member'} aria-label="Peran">
