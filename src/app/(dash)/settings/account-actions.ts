@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { editGuard, getMe } from '@/lib/access';
 import { db } from '@/lib/db';
-import { APP_URL, EMAIL_RE, actionLog, createResetLink, hashToken, newToken, normPhone } from '@/lib/account';
+import { APP_URL, EMAIL_RE, actionLog, createResetLink, hashToken, newToken, normPhone, rateOk } from '@/lib/account';
 import { sendToAccount } from '@/lib/messaging';
 
 // Permintaan akun, link undangan, dan link reset (migrasi 0095). Hanya Developer/Superadmin (modul Sistem).
@@ -115,7 +115,16 @@ async function saveContact(id: string, f: FormData): Promise<AccountState> {
   const phone = phoneRaw ? normPhone(phoneRaw) : null;
   if (phoneRaw && !phone) return { error: 'Nomor WhatsApp tidak dikenali. Contoh: 0812 3456 7890.' };
   if (email && !EMAIL_RE.test(email)) return { error: 'Format email tidak valid.' };
+  const { data: before } = await db().from('admin_users').select('username, phone, email').eq('id', id).maybeSingle();
   const { error } = await db().from('admin_users').update({ phone, email: email || null }).eq('id', id);
+  if (!error && before) {
+    // Beri tahu kontak LAMA bila berubah, supaya pemilik akun tahu kalau bukan dia yang mengganti
+    const old = { phone: before.phone !== phone ? before.phone : null, email: before.email && before.email !== (email || null) ? before.email : null };
+    if (old.phone || old.email) {
+      await sendToAccount(old, 'Kontak akun Pusat Integrasi diubah',
+        `Kontak pemulihan akun ${before.username} di Pusat Integrasi baru saja diubah. Kalau bukan kamu yang mengubahnya, segera hubungi Developer atau Superadmin.`);
+    }
+  }
   if (error) {
     if (/admin_users_phone_key/.test(error.message)) return { error: 'Nomor WhatsApp ini sudah dipakai akun lain.' };
     if (/admin_users_email_key/.test(error.message)) return { error: 'Email ini sudah dipakai akun lain.' };
@@ -127,6 +136,12 @@ async function saveContact(id: string, f: FormData): Promise<AccountState> {
 export async function saveMyContactAction(_: AccountState | undefined, f: FormData): Promise<AccountState> {
   const me = await getMe();
   if (!me) return { error: 'Sesi habis. Silakan masuk lagi.' };
+  // Wajib password saat ini: kontak ini menentukan ke mana link reset dikirim
+  const pw = String(f.get('current_password') ?? '');
+  if (!pw) return { error: 'Masukkan password kamu saat ini untuk mengubah kontak.' };
+  if (!(await rateOk('contact-pw', me.id, 5, '15 minutes'))) return { error: 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.' };
+  const { data: okPw } = await db().rpc('admin_check_password', { p_id: me.id, p_password: pw });
+  if (okPw !== true) return { error: 'Password saat ini salah.' };
   const r = await saveContact(me.id, f);
   if (r.ok) { await actionLog('account_contact', { admin_id: me.id, by: me.username }); revalidatePath('/akun'); }
   return r;

@@ -25,7 +25,7 @@ export default async function AccountPage() {
       </section>
       <section className="panel stack">
         <h2>Kontak untuk lupa password</h2>
-        <p className="small muted">Kalau kamu lupa password, link untuk membuat password baru dikirim ke nomor WhatsApp atau email ini.</p>
+        <p className="small muted">Kalau kamu lupa password, link untuk membuat password baru dikirim ke nomor WhatsApp atau email ini. Untuk mengubahnya, masukkan password kamu saat ini.</p>
         {!contact?.phone && !contact?.email ? <p className="small neg" role="status">Belum ada kontak. Isi minimal nomor WhatsApp supaya kamu bisa memakai Lupa password.</p> : null}
         <ContactForm phone={contact?.phone ?? null} email={contact?.email ?? null} />
       </section>

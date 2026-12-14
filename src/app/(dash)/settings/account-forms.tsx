@@ -134,6 +134,7 @@ export function ContactForm({ id, phone, email, compact }: { id?: string; phone:
           defaultValue={localPhone(phone)} aria-label="Nomor WhatsApp" style={compact ? { width: 150 } : undefined} />
         <input name="email" type="email" autoComplete={id ? 'off' : 'email'} placeholder="Email" defaultValue={email ?? ''}
           aria-label="Email" style={compact ? { width: 190 } : undefined} />
+        {id ? null : <input name="current_password" type="password" autoComplete="current-password" placeholder="Password saat ini" aria-label="Password saat ini" required />}
         <button className={compact ? 'btn ghost' : 'btn'} type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan'}</button>
       </div>
       <Msg s={s} />
