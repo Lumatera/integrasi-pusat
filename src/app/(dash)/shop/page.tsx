@@ -36,10 +36,13 @@ export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
   const MARKETS: { platform: MarketGroup['platform']; label: string }[] = [
     { platform: 'tiktok_shop', label: 'TikTok Shop' }, { platform: 'shopee', label: 'Shopee' }, { platform: 'whatsapp', label: 'Wacommerce' },
   ];
-  const groups: MarketGroup[] = await Promise.all(MARKETS.filter((m) => f.platform === 'all' || f.platform === m.platform).map(async (m) => ({
+  // Filter toko: satu toko hanya milik satu marketplace, jadi marketplace lain disembunyikan (bukan kartu kosong).
+  const markets = MARKETS.filter((m) => (f.platform === 'all' || f.platform === m.platform)
+    && (!f.shop || d.by_platform.some((x) => x.platform === m.platform)));
+  const groups: MarketGroup[] = await Promise.all(markets.map(async (m) => ({
     ...m,
     gmv: (() => { const r = d.by_platform.find((x) => x.platform === m.platform); return r ? num(r.gmv) : null; })(),
-    items: await rpc<TopItem[]>('shop_top_products', { p_from: f.from, p_to: f.to, p_platform: m.platform, p_limit: 5 }).catch(() => []),
+    items: await rpc<TopItem[]>('shop_top_products', { p_from: f.from, p_to: f.to, p_platform: m.platform, p_limit: 5, p_shop: f.shop }).catch(() => []),
   })));
   return (
     <>
@@ -92,7 +95,7 @@ export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
       </section>
 
       <section className="panel">
-        <div className="panel-head"><h2>Produk teratas</h2><p>Per seller SKU, order yang tidak batal, mengikuti rentang tanggal. Klik produk untuk melihat performanya.</p></div>
+        <div className="panel-head"><h2>Produk teratas</h2><p>Per seller SKU, order yang tidak batal, mengikuti rentang tanggal dan filter toko. Klik produk untuk melihat performanya.</p></div>
         <TopProducts groups={groups} />
       </section>
       {returns ? (
