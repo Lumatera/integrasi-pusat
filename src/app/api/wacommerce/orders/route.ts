@@ -6,7 +6,7 @@ import { fetchWacommerceOrdersServer } from '@/lib/happiness/wacommerce';
 export async function GET() {
   const me = await getMe();
   if (!me) return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
-  const f = findSub('happiness', 'overview');
+  const f = findSub('crm', 'happiness');
   if (!f || !canViewSub(me, f.mod, f.sub)) {
     return NextResponse.json({ ok: false, error: 'Forbidden' }, { status: 403 });
   }

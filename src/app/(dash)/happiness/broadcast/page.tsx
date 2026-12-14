@@ -3,7 +3,7 @@ import { PageHead } from '@/components/page-head';
 import { BroadcastShell } from './broadcast-shell';
 
 export default async function CustomerHappinessBroadcastPage() {
-  await requirePage('happiness', 'broadcast');
+  await requirePage('crm', 'happiness');
 
   return (
     <>

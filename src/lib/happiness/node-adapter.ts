@@ -19,13 +19,14 @@ type LegacyHandler = (
 export async function runLegacyHandler(
   req: NextRequest,
   handler: LegacyHandler,
-  subKey: 'overview' | 'cdp' | 'live-chat' | 'broadcast' = 'cdp',
+  _subKey: 'overview' | 'cdp' | 'live-chat' | 'broadcast' = 'cdp',
 ): Promise<NextResponse> {
+  void _subKey;
   const me = await getMe();
   if (!me) {
     return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   }
-  const f = findSub('happiness', subKey);
+  const f = findSub('crm', 'happiness');
   if (!f || !canViewSub(me, f.mod, f.sub)) {
     return NextResponse.json({ ok: false, error: 'Forbidden' }, { status: 403 });
   }

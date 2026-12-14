@@ -6,7 +6,7 @@ import { LiveChatShell } from './live-chat-shell';
 export default async function CustomerHappinessLiveChatPage({
   searchParams,
 }: PageProps<'/happiness/live-chat'>) {
-  await requirePage('happiness', 'live-chat');
+  await requirePage('crm', 'happiness');
   const sp = await searchParams;
   const waId = typeof sp.waId === 'string' ? sp.waId : '';
   const name = typeof sp.name === 'string' ? sp.name : '';

@@ -7,7 +7,7 @@ import {
 import { HappinessShell } from './happiness-shell';
 
 export default async function CustomerHappinessPage() {
-  await requirePage('happiness', 'overview');
+  await requirePage('crm', 'happiness');
 
   const [ordersRes, chatsRes] = await Promise.all([
     fetchWacommerceOrdersServer(),

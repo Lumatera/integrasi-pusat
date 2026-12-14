@@ -3,7 +3,7 @@ import { PageHead } from '@/components/page-head';
 import { CdpShell } from './cdp-shell';
 
 export default async function CustomerHappinessCdpPage() {
-  await requirePage('happiness', 'cdp');
+  await requirePage('crm', 'happiness');
 
   return (
     <>

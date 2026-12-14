@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   if (!me) {
     return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   }
-  const f = findSub('happiness', 'overview');
+  const f = findSub('crm', 'happiness');
   if (!f || !canViewSub(me, f.mod, f.sub)) {
     return NextResponse.json({ ok: false, error: 'Forbidden' }, { status: 403 });
   }
