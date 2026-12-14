@@ -42,6 +42,16 @@
   background-color: #ffffff;
 }
 
+.content .team-dea-scope input.pl-7 { padding-left: 1.75rem !important; }
+.content .team-dea-scope input.pl-8 { padding-left: 2rem !important; }
+.content .team-dea-scope input.pl-9 { padding-left: 2.25rem !important; }
+.content .team-dea-scope input.pl-10 { padding-left: 2.5rem !important; }
+.content .team-dea-scope input.pl-11 { padding-left: 2.75rem !important; }
+.content .team-dea-scope input.pr-7 { padding-right: 1.75rem !important; }
+.content .team-dea-scope input.pr-8 { padding-right: 2rem !important; }
+.content .team-dea-scope input.pr-9 { padding-right: 2.25rem !important; }
+.content .team-dea-scope input.pr-10 { padding-right: 2.5rem !important; }
+
 @media (prefers-color-scheme: dark) {
   .team-dea-scope {
     color-scheme: dark;
