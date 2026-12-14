@@ -46,9 +46,10 @@ export async function addUserAction(_: AdminState | undefined, form: FormData): 
   if (!['superadmin', 'member', 'developer'].includes(role)) return { error: 'Peran tidak valid.' };
   if (role === 'developer' && g.me.role !== 'developer') return { error: 'Peran Developer hanya bisa diberikan oleh Developer.' };
   if (role === 'member' && (!division || !divRole)) return { error: 'Anggota divisi wajib punya divisi dan peran (Leader/Staff).' };
+  if (!!division !== !!divRole) return { error: 'Isi divisi dan peran divisi bersamaan, atau kosongkan keduanya.' };
   const r = await call('/admin/users', 'POST', { username, email, password });
   if (!r.ok) return fail(r, 'Menambah akun');
-  if (r.data?.data?.id) await db().from('admin_users').update({ role, division: role === 'member' ? division : null, division_role: role === 'member' ? divRole : null }).eq('id', r.data.data.id);
+  if (r.data?.data?.id) await db().from('admin_users').update({ role, division, division_role: divRole }).eq('id', r.data.data.id);
   await log('admin_user_add', { username });
   revalidatePath('/settings');
   return { ok: `Akun "${username}" ditambahkan.` };
@@ -177,12 +178,14 @@ export async function setUserAccessAction(_: AdminState | undefined, form: FormD
   if (!ROLES.includes(role)) return { error: 'Peran tidak valid.' };
   if (divRole && !DIV_ROLES.includes(divRole)) return { error: 'Peran divisi tidak valid.' };
   if (role === 'member' && (!division || !divRole)) return { error: 'Anggota divisi wajib punya divisi dan peran (Leader/Staff).' };
+  if (!!division !== !!divRole) return { error: 'Isi divisi dan peran divisi bersamaan, atau kosongkan keduanya.' };
   const { data: target } = await db().from('admin_users').select('id, role').eq('id', id).maybeSingle();
   if (!target) return { error: 'Akun tidak ditemukan.' };
   if ((role === 'developer' || target.role === 'developer') && g.me.role !== 'developer') return { error: 'Peran Developer hanya bisa diatur oleh Developer.' };
   if (id === g.me.id && role !== g.me.role) return { error: 'Tidak bisa mengubah peran akun sendiri.' };
   const { error } = await db().from('admin_users').update({
-    role, division: role === 'member' ? division : null, division_role: role === 'member' ? divRole : null,
+    // Developer/Superadmin boleh punya divisi sebagai label tim; aksesnya tetap penuh (lihat getMe).
+    role, division, division_role: divRole,
   }).eq('id', id);
   if (error) return { error: 'Gagal menyimpan akses.' };
   await log('admin_user_access', { id, role, division, division_role: divRole });

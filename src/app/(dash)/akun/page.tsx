@@ -19,8 +19,9 @@ export default async function AccountPage() {
         <div className="kpis" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
           <div className="kpi"><span className="label">Username</span><span className="value" style={{ fontSize: 20 }}>{me.username}</span></div>
           <div className="kpi"><span className="label">Peran</span><span className="value" style={{ fontSize: 20 }}>{ROLE[me.role] ?? me.role}</span></div>
-          <div className="kpi"><span className="label">Divisi</span><span className="value" style={{ fontSize: 20 }}>{me.full ? 'Semua modul' : div?.name ?? 'Belum diatur'}</span>
-            {!me.full && me.division ? <span className="sub">{me.divisionRole === 'leader' ? 'Leader: bisa melihat dan mengubah' : 'Staff: hanya melihat'}</span> : null}</div>
+          <div className="kpi"><span className="label">Divisi</span><span className="value" style={{ fontSize: 20 }}>{div?.name ?? (me.full ? 'Semua modul' : 'Belum diatur')}</span>
+            {me.full ? (div ? <span className="sub">{me.divisionRole === 'leader' ? 'Leader' : 'Staff'} · akses penuh ke semua modul</span> : null)
+              : me.division ? <span className="sub">{me.divisionRole === 'leader' ? 'Leader: bisa melihat dan mengubah' : 'Staff: hanya melihat'}</span> : null}</div>
         </div>
       </section>
       <section className="panel stack">
