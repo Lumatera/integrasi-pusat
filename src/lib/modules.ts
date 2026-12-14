@@ -58,6 +58,13 @@ export const MODULES: Module[] = [
       { key: 'target', label: 'Target Ads', href: '/ads/target' },
     ],
   },
+  {
+    // Kontrol promo per divisi + campaign bertarget. Hanya membaca dari marketplace & WhatsApp (keputusan Ajay 14 Des 2026).
+    key: 'promo', label: 'Promosi & Campaign', subs: [
+      { key: 'promosi', label: 'Promosi', href: '/promo' },
+      { key: 'campaign', label: 'Campaign', href: '/promo/campaign' },
+    ],
+  },
   { key: 'gudang', label: 'Gudang', subs: [{ key: 'sku', label: 'SKU & Bundling', href: '/sku' }] },
   {
     // Khusus akun akses penuh: perhitungan & kontrol Wild Series tanggung jawab pemilik (keputusan 7 Des 2026).

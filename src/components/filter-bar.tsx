@@ -17,7 +17,7 @@ const PRESETS = [
 export interface ShopOption { id: string; label: string; platform: string }
 
 // Halaman tanpa filter tanggal (master data & operasional)
-const NO_FILTER = ['/sku', '/health', '/settings', '/decisions'];
+const NO_FILTER = ['/sku', '/health', '/settings', '/decisions', '/promo/campaign'];
 
 // Mengetik tahun lewat keyboard menghasilkan 0002 → 0020 → 0202 → 2026; muat ulang data hanya untuk tahun yang masuk akal.
 const okDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && Number(v.slice(0, 4)) >= 2000;

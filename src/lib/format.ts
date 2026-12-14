@@ -85,6 +85,7 @@ const S: Record<string, [string, Tone]> = {
   created: ['Dibuat', ''], unpaid_order: ['Belum dibayar', 'warn'], ready_to_ship: ['Siap dikirim', 'warn'], shipped: ['Dikirim', 'warn'],
   in_transit: ['Dalam pengiriman', 'warn'], delivered: ['Terkirim', 'ok'], to_return: ['Retur', 'bad'], returned: ['Diretur', 'bad'],
   awaiting_shipment: ['Menunggu dikirim', 'warn'], awaiting_collection: ['Menunggu dijemput', 'warn'],
+  berjalan: ['Berjalan', 'ok'], akan_datang: ['Akan datang', 'warn'], nonaktif: ['Nonaktif', ''], selesai: ['Selesai', ''],
   return_or_refund_request_pending: ['Pengajuan retur menunggu', 'warn'], refund_success: ['Refund berhasil', ''], return_success: ['Retur berhasil', ''],
 };
 const key = (v: unknown) => String(v ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
