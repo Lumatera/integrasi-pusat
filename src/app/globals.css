@@ -719,7 +719,7 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-s); paddin
 
 /* Lembar konten yang mengapung */
 .main { margin: 8px 8px 8px 0; background: var(--sheet); border: 1px solid var(--sheet-line); border-radius: 14px; box-shadow: var(--shadow-sheet); min-height: calc(100vh - 16px); overflow: clip; }
-.topbar { background: var(--sheet); z-index: 30; border-bottom-color: var(--sheet-line); border-radius: 14px 14px 0 0; }
+.topbar { background: var(--sheet); z-index: 20; border-bottom-color: var(--sheet-line); border-radius: 14px 14px 0 0; }
 
 /* Desktop: mode rel (ikon) — menu melebar sebagai overlay saat diarahkan atau difokus dengan keyboard */
 @media (min-width: 861px) {
