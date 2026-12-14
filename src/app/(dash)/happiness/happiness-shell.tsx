@@ -4,6 +4,7 @@ import './tailwind.css';
 import { useState } from 'react';
 import { CustomerHappinessModule } from '@/components/team-dea/components/CustomerHappinessModule';
 import { mockCustomerHappinessSummary } from '@/components/team-dea/data/mockData';
+import { HappinessTabs } from './happiness-tabs';
 import type {
   DailyChatSummary,
   WacommerceOrderRecord,
@@ -59,20 +60,7 @@ export function HappinessShell({
 
   return (
     <div className="space-y-4">
-      <nav className="tabs" aria-label="Sub-tab Customer Happiness">
-        <a href="/happiness" aria-current="page">
-          Overview
-        </a>
-        <span className="chip" title="Tahap migrasi berikutnya">
-          CDP (Segera)
-        </span>
-        <span className="chip" title="Tahap migrasi berikutnya">
-          Live Chat (Segera)
-        </span>
-        <span className="chip" title="Tahap migrasi berikutnya">
-          Broadcast Center (Segera)
-        </span>
-      </nav>
+      <HappinessTabs active="overview" />
 
       <div className="team-dea-scope bg-[#F8FAFC] text-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80">
         <CustomerHappinessModule

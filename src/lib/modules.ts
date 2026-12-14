@@ -55,6 +55,7 @@ export const MODULES: Module[] = [
   {
     key: 'happiness', label: 'Customer Happiness', subs: [
       { key: 'overview', label: 'Overview', href: '/happiness' },
+      { key: 'cdp', label: 'CDP', href: '/happiness/cdp' },
     ],
   },
   {
