@@ -1,9 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { editGuard } from '@/lib/access';
+import { editGuard, getMe } from '@/lib/access';
 import { db } from '@/lib/db';
-import { APP_URL, actionLog, createResetLink, hashToken, newToken } from '@/lib/account';
+import { APP_URL, EMAIL_RE, actionLog, createResetLink, hashToken, newToken, normPhone } from '@/lib/account';
 import { sendToAccount } from '@/lib/messaging';
 
 // Permintaan akun, link undangan, dan link reset (migrasi 0095). Hanya Developer/Superadmin (modul Sistem).
@@ -106,4 +106,40 @@ export async function resetLinkAction(_: AccountState | undefined, f: FormData):
   const link = await createResetLink(id, g.me.id, 'manual');
   await actionLog('password_reset_link', { admin_id: id, by: g.me.username });
   return { ok: `Link reset untuk ${t.username}, berlaku 60 menit dan sekali pakai. Kirim hanya ke pemilik akun.`, link };
+}
+
+// Kontak untuk link reset password (WhatsApp + email). Dipakai sendiri dari Akun saya (tanpa id)
+// atau oleh Developer/Superadmin dari Settings (dengan id).
+async function saveContact(id: string, f: FormData): Promise<AccountState> {
+  const phoneRaw = str(f, 'phone'); const email = str(f, 'email').toLowerCase();
+  const phone = phoneRaw ? normPhone(phoneRaw) : null;
+  if (phoneRaw && !phone) return { error: 'Nomor WhatsApp tidak dikenali. Contoh: 0812 3456 7890.' };
+  if (email && !EMAIL_RE.test(email)) return { error: 'Format email tidak valid.' };
+  const { error } = await db().from('admin_users').update({ phone, email: email || null }).eq('id', id);
+  if (error) {
+    if (/admin_users_phone_key/.test(error.message)) return { error: 'Nomor WhatsApp ini sudah dipakai akun lain.' };
+    if (/admin_users_email_key/.test(error.message)) return { error: 'Email ini sudah dipakai akun lain.' };
+    return { error: 'Gagal menyimpan kontak.' };
+  }
+  return { ok: phone ? `Kontak disimpan. WhatsApp: +${phone}.` : 'Kontak disimpan.' };
+}
+
+export async function saveMyContactAction(_: AccountState | undefined, f: FormData): Promise<AccountState> {
+  const me = await getMe();
+  if (!me) return { error: 'Sesi habis. Silakan masuk lagi.' };
+  const r = await saveContact(me.id, f);
+  if (r.ok) { await actionLog('account_contact', { admin_id: me.id, by: me.username }); revalidatePath('/akun'); }
+  return r;
+}
+
+export async function setUserContactAction(_: AccountState | undefined, f: FormData): Promise<AccountState> {
+  const g = await editGuard('sistem'); if ('error' in g) return { error: g.error };
+  const id = str(f, 'id');
+  if (!UUID.test(id)) return { error: 'Akun tidak valid.' };
+  const { data: t } = await db().from('admin_users').select('role').eq('id', id).maybeSingle();
+  if (!t) return { error: 'Akun tidak ditemukan.' };
+  if (t.role === 'developer' && g.me.role !== 'developer' && id !== g.me.id) return { error: 'Kontak akun Developer hanya bisa diubah oleh Developer.' };
+  const r = await saveContact(id, f);
+  if (r.ok) { await actionLog('account_contact', { admin_id: id, by: g.me.username }); revalidatePath('/settings'); }
+  return r;
 }

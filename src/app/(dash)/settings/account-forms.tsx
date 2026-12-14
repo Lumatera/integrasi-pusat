@@ -3,7 +3,7 @@
 import { useActionState, useState } from 'react';
 import { AccessFields, type Div } from './admin-forms';
 import {
-  approveSignupAction, createInviteAction, rejectSignupAction, resetLinkAction, revokeInviteAction, type AccountState,
+  approveSignupAction, createInviteAction, rejectSignupAction, resetLinkAction, revokeInviteAction, saveMyContactAction, setUserContactAction, type AccountState,
 } from './account-actions';
 
 type Action = (s: AccountState | undefined, f: FormData) => Promise<AccountState>;
@@ -116,6 +116,26 @@ export function ResetLinkButton({ id }: { id: string }) {
     <form action={act} className="stack" style={{ gap: 4 }}>
       <input type="hidden" name="id" value={id} />
       <button className="btn ghost" type="submit" disabled={pending}>{pending ? 'Membuat…' : 'Link reset'}</button>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+// Nomor WA ditampilkan dalam bentuk lokal (0812…) supaya mudah dibaca; disimpan sebagai 62812….
+const localPhone = (p: string | null) => (p ? `0${p.slice(2)}` : '');
+
+export function ContactForm({ id, phone, email, compact }: { id?: string; phone: string | null; email: string | null; compact?: boolean }) {
+  const [s, act, pending] = useForm(id ? setUserContactAction : saveMyContactAction);
+  return (
+    <form action={act} className="stack" style={{ gap: 6 }}>
+      {id ? <input type="hidden" name="id" value={id} /> : null}
+      <div className="row" style={{ gap: 6 }}>
+        <input name="phone" type="tel" inputMode="tel" autoComplete={id ? 'off' : 'tel'} placeholder="0812 3456 7890"
+          defaultValue={localPhone(phone)} aria-label="Nomor WhatsApp" style={compact ? { width: 150 } : undefined} />
+        <input name="email" type="email" autoComplete={id ? 'off' : 'email'} placeholder="Email" defaultValue={email ?? ''}
+          aria-label="Email" style={compact ? { width: 190 } : undefined} />
+        <button className={compact ? 'btn ghost' : 'btn'} type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan'}</button>
+      </div>
       <Msg s={s} />
     </form>
   );

@@ -3,12 +3,14 @@ import { getMe } from '@/lib/access';
 import { db } from '@/lib/db';
 import { PageHead } from '@/components/page-head';
 import { ChangePasswordForm } from '../settings/admin-forms';
+import { ContactForm } from '../settings/account-forms';
 
 const ROLE: Record<string, string> = { developer: 'Developer', superadmin: 'Superadmin', member: 'Anggota divisi' };
 
 export default async function AccountPage() {
   const me = await getMe();
   if (!me) redirect('/login');
+  const { data: contact } = await db().from('admin_users').select('phone, email').eq('id', me.id).maybeSingle();
   const { data: div } = me.division ? await db().from('divisions').select('name').eq('key', me.division).maybeSingle() : { data: null };
   return (
     <>
@@ -20,6 +22,12 @@ export default async function AccountPage() {
           <div className="kpi"><span className="label">Divisi</span><span className="value" style={{ fontSize: 20 }}>{me.full ? 'Semua modul' : div?.name ?? 'Belum diatur'}</span>
             {!me.full && me.division ? <span className="sub">{me.divisionRole === 'leader' ? 'Leader: bisa melihat dan mengubah' : 'Staff: hanya melihat'}</span> : null}</div>
         </div>
+      </section>
+      <section className="panel stack">
+        <h2>Kontak untuk lupa password</h2>
+        <p className="small muted">Kalau kamu lupa password, link untuk membuat password baru dikirim ke nomor WhatsApp atau email ini.</p>
+        {!contact?.phone && !contact?.email ? <p className="small neg" role="status">Belum ada kontak. Isi minimal nomor WhatsApp supaya kamu bisa memakai Lupa password.</p> : null}
+        <ContactForm phone={contact?.phone ?? null} email={contact?.email ?? null} />
       </section>
       <section className="panel stack">
         <h2>Ganti password</h2>

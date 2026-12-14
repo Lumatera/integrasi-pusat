@@ -8,7 +8,7 @@ import { SettingsForm } from './form';
 import { AuthorizeButton } from './connections';
 import { AddConnectionForm, AddUserForm, ApiClientForm, ChangePasswordForm, DeleteButton, DivisionModulesForm, UserAccessForm, PushKeyForm, SecretForm, WaTestButton, MetaTestButton } from './admin-forms';
 import { dateTime } from '@/lib/format';
-import { ApproveForm, InviteForm, RejectForm, ResetLinkButton, RevokeInviteButton } from './account-forms';
+import { ApproveForm, ContactForm, InviteForm, RejectForm, ResetLinkButton, RevokeInviteButton } from './account-forms';
 import { PENDING_DAYS } from '@/lib/account';
 
 
@@ -150,11 +150,11 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
           </p>
           <div className="table-wrap">
             <table className="t">
-              <thead><tr><th>Username</th><th>Email</th><th>Akses</th><th>Dibuat</th><th><span className="sr-only">Aksi</span></th></tr></thead>
+              <thead><tr><th>Username</th><th>WhatsApp &amp; email (untuk link reset)</th><th>Akses</th><th>Dibuat</th><th><span className="sr-only">Aksi</span></th></tr></thead>
               <tbody>
                 {users.map((u) => (
                   <tr key={u.id}>
-                    <td>{u.username}{u.id === session.adminId ? <span className="small muted"> (kamu)</span> : null}</td><td>{u.email ?? '–'}</td><td><UserAccessForm id={u.id} role={u.role} division={u.division} divisionRole={u.division_role} divisions={divisions ?? []} canDev={canDev} /></td><td className="nowrap small">{dateTime(u.created_at)}</td>
+                    <td>{u.username}{u.id === session.adminId ? <span className="small muted"> (kamu)</span> : null}</td><td><ContactForm id={u.id} phone={u.phone} email={u.email} compact /></td><td><UserAccessForm id={u.id} role={u.role} division={u.division} divisionRole={u.division_role} divisions={divisions ?? []} canDev={canDev} /></td><td className="nowrap small">{dateTime(u.created_at)}</td>
                     <td>{u.id === session.adminId ? <span className="small muted">akun aktif</span> : <div className="row" style={{ gap: 6, alignItems: 'flex-start' }}><ResetLinkButton id={u.id} /><DeleteButton kind="user" id={u.id} name={u.username} /></div>}</td>
                   </tr>
                 ))}
