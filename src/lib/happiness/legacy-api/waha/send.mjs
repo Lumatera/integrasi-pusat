@@ -93,24 +93,27 @@ export default async function handler(req, res) {
       };
     } else if (['image', 'video', 'file', 'voice'].includes(type)) {
       const fileObj = payload.file;
-      if (!fileObj || (!fileObj.data && !fileObj.url)) {
+      if (!fileObj || !fileObj.data) {
         res.statusCode = 400;
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         return res.end(
-          JSON.stringify({ ok: false, error: 'File media wajib dilampirkan.' })
+          JSON.stringify({
+            ok: false,
+            error: 'Lampiran wajib dikirim sebagai data base64 (URL eksternal tidak diizinkan).',
+          })
         );
       }
 
       // Strip data URI prefix if caller sent full data URL
-      let cleanData = fileObj.data ? String(fileObj.data) : undefined;
-      if (cleanData && cleanData.includes(',')) {
+      let cleanData = String(fileObj.data);
+      if (cleanData.includes(',')) {
         cleanData = cleanData.split(',').pop();
       }
 
       const filePayload = {
         mimetype: fileObj.mimetype || 'application/octet-stream',
         filename: fileObj.filename || `media-${Date.now()}`,
-        ...(cleanData ? { data: cleanData } : { url: fileObj.url }),
+        data: cleanData,
       };
 
       const caption = String(payload.caption || payload.text || '').trim();

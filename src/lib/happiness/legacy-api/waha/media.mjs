@@ -8,6 +8,47 @@ const DEFAULT_WAHA_URL =
   'http://my-first-project-wahatri-hio63t-b2eea6-103-253-245-232.sslip.io';
 const DEFAULT_WAHA_KEY = '';
 
+// Strict allowlist for inline media rendering (SVG, HTML, XML, JS are intentionally excluded)
+const SAFE_INLINE_MEDIA_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/gif',
+  'image/webp',
+  'image/avif',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/ogg',
+  'audio/wav',
+  'audio/webm',
+  'audio/mp4',
+  'audio/aac',
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+]);
+
+const SAFE_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/gif',
+  'image/webp',
+  'image/avif',
+]);
+
+function normalizeMimeType(raw) {
+  return String(raw || '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+}
+
+function applySecurityHeaders(res) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
+}
+
 export default async function handler(req, res) {
   try {
     const baseUrl = (
@@ -25,6 +66,11 @@ export default async function handler(req, res) {
     // Mode 1: Contact Profile Picture (?avatarChatId=...)
     const avatarChatId = (urlObj.searchParams.get('avatarChatId') || '').trim();
     if (avatarChatId) {
+      if (!/^[a-zA-Z0-9_.@-]+$/.test(avatarChatId) || avatarChatId.includes('..')) {
+        res.statusCode = 400;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        return res.end(JSON.stringify({ ok: false, error: 'Invalid avatarChatId' }));
+      }
       const picRes = await fetch(
         `${baseUrl}/api/contacts/profile-picture?contactId=${encodeURIComponent(avatarChatId)}&session=default`,
         {
@@ -52,12 +98,19 @@ export default async function handler(req, res) {
         res.setHeader('Cache-Control', 'public, max-age=1800');
         return res.end();
       }
-      const contentType = imgRes.headers.get('content-type') || 'image/jpeg';
+      const rawMime = normalizeMimeType(imgRes.headers.get('content-type'));
+      const safeAvatarMime = SAFE_IMAGE_TYPES.has(rawMime)
+        ? rawMime
+        : 'application/octet-stream';
       const buf = Buffer.from(await imgRes.arrayBuffer());
       res.statusCode = 200;
-      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Type', safeAvatarMime);
       res.setHeader('Content-Length', String(buf.length));
       res.setHeader('Cache-Control', 'public, max-age=3600');
+      applySecurityHeaders(res);
+      if (safeAvatarMime === 'application/octet-stream') {
+        res.setHeader('Content-Disposition', 'attachment; filename="avatar.bin"');
+      }
       return res.end(buf);
     }
 
@@ -72,22 +125,53 @@ export default async function handler(req, res) {
       return res.end(JSON.stringify({ ok: false, error: 'Missing media path' }));
     }
 
+    const baseOrigin = new URL(baseUrl).origin;
     if (mediaPath.startsWith('http://') || mediaPath.startsWith('https://')) {
       try {
         const parsed = new URL(mediaPath);
+        if (parsed.origin !== baseOrigin) {
+          res.statusCode = 403;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          return res.end(JSON.stringify({ ok: false, error: 'Invalid media origin' }));
+        }
         mediaPath = parsed.pathname + parsed.search;
       } catch {
-        // fall through
+        res.statusCode = 400;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        return res.end(JSON.stringify({ ok: false, error: 'Invalid media URL' }));
       }
     }
 
-    if (!mediaPath.startsWith('/api/files/')) {
+    let normalizedUrl;
+    try {
+      normalizedUrl = new URL(mediaPath, baseUrl);
+    } catch {
+      res.statusCode = 400;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      return res.end(JSON.stringify({ ok: false, error: 'Invalid media path' }));
+    }
+
+    let decodedPathname = '';
+    try {
+      decodedPathname = decodeURIComponent(normalizedUrl.pathname);
+    } catch {
+      res.statusCode = 400;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      return res.end(JSON.stringify({ ok: false, error: 'Malformed media path' }));
+    }
+
+    if (
+      normalizedUrl.origin !== baseOrigin ||
+      !normalizedUrl.pathname.startsWith('/api/files/') ||
+      decodedPathname.includes('..') ||
+      decodedPathname.includes('\\')
+    ) {
       res.statusCode = 403;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       return res.end(JSON.stringify({ ok: false, error: 'Invalid media path' }));
     }
 
-    const upstream = await fetch(`${baseUrl}${mediaPath}`, {
+    const upstream = await fetch(normalizedUrl.toString(), {
       headers: {
         'X-Api-Key': apiKey,
       },
@@ -101,22 +185,26 @@ export default async function handler(req, res) {
       );
     }
 
-    const contentType =
-      upstream.headers.get('content-type') || 'application/octet-stream';
+    const upstreamMime = normalizeMimeType(upstream.headers.get('content-type'));
+    const isSafeInline = SAFE_INLINE_MEDIA_TYPES.has(upstreamMime);
+    const responseMime = isSafeInline ? upstreamMime : 'application/octet-stream';
     const buf = Buffer.from(await upstream.arrayBuffer());
 
     res.statusCode = 200;
-    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Type', responseMime);
     res.setHeader('Content-Length', String(buf.length));
     res.setHeader('Cache-Control', 'public, max-age=3600');
-    if (forceDownload) {
-      const safeName = (filename || mediaPath.split('/').pop() || 'file').replace(
-        /["\r\n]/g,
-        ''
-      );
+    applySecurityHeaders(res);
+
+    if (forceDownload || !isSafeInline) {
+      const safeName = (
+        filename ||
+        normalizedUrl.pathname.split('/').pop() ||
+        'file'
+      ).replace(/["\r\n/\\]/g, '');
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="${safeName}"`
+        `attachment; filename="${safeName || 'file'}"`
       );
     }
     return res.end(buf);
