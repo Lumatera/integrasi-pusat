@@ -59,6 +59,14 @@ export const MODULES: Module[] = [
   },
   { key: 'gudang', label: 'Gudang', subs: [{ key: 'sku', label: 'SKU & Bundling', href: '/sku' }] },
   {
+    key: 'happiness', label: 'Customer Happiness', subs: [
+      { key: 'overview', label: 'Overview', href: '/happiness' },
+      { key: 'cdp', label: 'CDP', href: '/happiness/cdp' },
+      { key: 'live-chat', label: 'Live Chat', href: '/happiness/live-chat' },
+      { key: 'broadcast', label: 'Broadcast Center', href: '/happiness/broadcast' },
+    ],
+  },
+  {
     // Khusus akun akses penuh: perhitungan & kontrol Wild Series tanggung jawab pemilik (keputusan 7 Des 2026).
     key: 'wild', label: 'Wild Series', fullOnly: true, subs: [
       { key: 'ringkasan', label: 'Ringkasan', href: '/wild' },

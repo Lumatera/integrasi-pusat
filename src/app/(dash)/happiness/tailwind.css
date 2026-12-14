@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  .team-dea-scope {
+    color-scheme: light;
+    color: #0f172a;
+  }
+
+  :where(.team-dea-scope) *,
+  :where(.team-dea-scope) ::before,
+  :where(.team-dea-scope) ::after {
+    border-width: 0;
+    border-style: solid;
+    border-color: #e2e8f0;
+  }
+
+  :where(.team-dea-scope button),
+  :where(.team-dea-scope input),
+  :where(.team-dea-scope select),
+  :where(.team-dea-scope textarea) {
+    font-family: inherit;
+    color: inherit;
+    background-color: transparent;
+  }
+
+  :where(.team-dea-scope button) {
+    cursor: pointer;
+  }
+}
+
+.content .team-dea-scope select,
+.content .team-dea-scope option,
+.content .team-dea-scope input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+.content .team-dea-scope textarea {
+  color: #0f172a;
+  background-color: #ffffff;
+}

@@ -1,0 +1,93 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getMe, canViewSub } from '@/lib/access';
+import { findSub } from '@/lib/modules';
+
+type LegacyHandler = (
+  req: {
+    method: string;
+    url: string;
+    headers: Record<string, string>;
+    body?: string;
+  },
+  res: {
+    statusCode: number;
+    setHeader: (name: string, value: string) => void;
+    end: (chunk?: string | Uint8Array) => void;
+  },
+) => Promise<unknown>;
+
+export async function runLegacyHandler(
+  req: NextRequest,
+  handler: LegacyHandler,
+  subKey: 'overview' | 'cdp' | 'live-chat' | 'broadcast' = 'cdp',
+): Promise<NextResponse> {
+  const me = await getMe();
+  if (!me) {
+    return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
+  }
+  const f = findSub('happiness', subKey);
+  if (!f || !canViewSub(me, f.mod, f.sub)) {
+    return NextResponse.json({ ok: false, error: 'Forbidden' }, { status: 403 });
+  }
+
+  let bodyText: string | undefined;
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    bodyText = await req.text();
+  }
+
+  const headers: Record<string, string> = {};
+  req.headers.forEach((v, k) => {
+    headers[k.toLowerCase()] = v;
+  });
+
+  const resHeaders = new Headers();
+  let statusCode = 200;
+  let responseBody: string | Uint8Array | null = null;
+
+  const fakeReq = {
+    method: req.method,
+    url: `${req.nextUrl.pathname}${req.nextUrl.search}`,
+    headers,
+    body: bodyText,
+  };
+
+  const fakeRes = {
+    set statusCode(code: number) {
+      statusCode = code;
+    },
+    get statusCode() {
+      return statusCode;
+    },
+    setHeader(name: string, value: string) {
+      resHeaders.set(name, value);
+    },
+    end(chunk?: string | Uint8Array) {
+      if (chunk === undefined) return;
+      if (typeof chunk === 'string') {
+        responseBody = chunk;
+      } else {
+        responseBody = new Uint8Array(chunk);
+      }
+    },
+  };
+
+  await handler(fakeReq, fakeRes);
+  if (statusCode === 204 || statusCode === 304) {
+    return new NextResponse(null, { status: statusCode, headers: resHeaders });
+  }
+  if (!resHeaders.has('Content-Type')) {
+    resHeaders.set('Content-Type', 'application/json; charset=utf-8');
+  }
+
+  const bodyInit: BodyInit | null =
+    responseBody === null
+      ? ''
+      : typeof responseBody === 'string'
+      ? responseBody
+      : Buffer.from(responseBody);
+
+  return new NextResponse(bodyInit, {
+    status: statusCode,
+    headers: resHeaders,
+  });
+}
