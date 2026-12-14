@@ -30,6 +30,10 @@
   }
 }
 
+.main:has(.team-dea-scope) > .topbar {
+  display: none;
+}
+
 .content .team-dea-scope select,
 .content .team-dea-scope option,
 .content .team-dea-scope input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
@@ -162,7 +166,11 @@
     background-color: #182741 !important;
   }
 
-  .content .team-dea-scope select,
+  .main:has(.team-dea-scope) > .topbar {
+  display: none;
+}
+
+.content .team-dea-scope select,
   .content .team-dea-scope option,
   .content .team-dea-scope input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
   .content .team-dea-scope textarea {

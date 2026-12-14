@@ -27,6 +27,7 @@ export function FilterBar({ shops }: { shops: ShopOption[] }) {
   const path = usePathname();
   const sp = useSearchParams();
   const [pending, start] = useTransition();
+  if (path.startsWith('/happiness')) return null;
   if (NO_FILTER.some((p) => path.startsWith(p))) return <span className="muted small">Data master dan operasional tidak memakai filter tanggal.</span>;
 
   const f = parseFilters(Object.fromEntries(sp.entries()));
