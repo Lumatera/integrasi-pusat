@@ -29,3 +29,11 @@
     cursor: pointer;
   }
 }
+
+.content .team-dea-scope select,
+.content .team-dea-scope option,
+.content .team-dea-scope input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+.content .team-dea-scope textarea {
+  color: #0f172a;
+  background-color: #ffffff;
+}
