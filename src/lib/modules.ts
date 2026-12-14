@@ -93,7 +93,37 @@ export const MODULES: Module[] = [
   },
 ];
 
-export const ACCESS_MODULES = MODULES.filter((m) => !m.fullOnly && !m.hostOnly).map((m) => ({ key: m.key, label: m.label }));
+// Susunan menu samping, dikelompokkan per fungsi bisnis (keputusan 14 Des 2026).
+// Terpisah dari MODULES: grup menu boleh mencampur sub-modul dari modul akses yang berbeda,
+// tetapi setiap item tetap disaring dengan akses modul aslinya. Hak akses divisi tidak berubah.
+// Setiap sub-modul di MODULES harus muncul tepat satu kali di sini (dicek di modules.test.ts).
+export interface NavGroupDef { key: string; label: string; items: [moduleKey: string, subKey: string][] }
+
+export const NAV_GROUPS: NavGroupDef[] = [
+  { key: 'saya', label: 'Saya', items: [['saya', 'beranda'], ['saya', 'jadwal'], ['saya', 'tim'], ['saya', 'kehadiran'], ['saya', 'cuti'], ['saya', 'tukar']] },
+  { key: 'ringkasan', label: 'Ringkasan', items: [['ringkasan', 'overview']] },
+  { key: 'penjualan', label: 'Penjualan', items: [['marketplace', 'shop'], ['marketplace', 'finance']] },
+  { key: 'konten', label: 'Video & Konten', items: [['marketplace', 'video'], ['kol', 'video']] },
+  {
+    key: 'live', label: 'Live', items: [
+      ['live', 'dashboard'], ['live', 'host'], ['live', 'kalender'], ['live', 'kehadiran'],
+      ['live', 'komisi'], ['live', 'pengajuan'], ['live', 'misi'], ['live', 'pengaturan'],
+    ],
+  },
+  { key: 'kol', label: 'KOL & Affiliate', items: [['kol', 'ringkasan'], ['kol', 'samples'], ['kol', 'affiliate'], ['kol', 'tren'], ['kol', 'crm']] },
+  { key: 'promosi', label: 'Iklan & Promosi', items: [['ads', 'performa'], ['ads', 'target'], ['promo', 'promosi'], ['promo', 'campaign']] },
+  { key: 'crm', label: 'CRM', items: [['crm', 'komisi'], ['crm', 'saya'], ['crm', 'happiness']] },
+  { key: 'gudang', label: 'Gudang & Produk', items: [['gudang', 'sku']] },
+  {
+    key: 'wild', label: 'Wild Series', items: [
+      ['wild', 'ringkasan'], ['wild', 'penjualan'], ['wild', 'target'], ['wild', 'kontrol'], ['wild', 'pengajuan'], ['wild', 'stok'],
+      ['wild', 'pembayaran'], ['wild', 'finance'], ['wild', 'report'], ['wild', 'rekonsiliasi'], ['wild', 'panduan'],
+    ],
+  },
+  { key: 'sistem', label: 'Sistem', items: [['sistem', 'health'], ['sistem', 'decisions'], ['sistem', 'settings'], ['sistem', 'api']] },
+];
+
+export const ACCESS_MODULES =MODULES.filter((m) => !m.fullOnly && !m.hostOnly).map((m) => ({ key: m.key, label: m.label }));
 
 export function findSub(moduleKey: string, subKey: string): { mod: Module; sub: SubModule } | null {
   const mod = MODULES.find((m) => m.key === moduleKey);

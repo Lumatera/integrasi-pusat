@@ -4,7 +4,7 @@ import { db } from './db';
 import { createHash } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { SESSION_COOKIE } from './auth';
-import { MODULES, findSub, type Module, type SubModule } from './modules';
+import { MODULES, NAV_GROUPS, findSub, type Module, type SubModule } from './modules';
 
 export interface Me {
   id: string; username: string; role: 'developer' | 'superadmin' | 'member';
@@ -54,8 +54,16 @@ export function canEditModule(me: Me, moduleKey: string): boolean {
   return !!mod && !mod.fullOnly && me.modules.has(moduleKey) && me.divisionRole === 'leader';
 }
 
+// Menu samping: susunan dari NAV_GROUPS, tiap item disaring dengan akses modul aslinya.
 export function visibleTree(me: Me): { key: string; label: string; subs: SubModule[] }[] {
-  return MODULES.map((m) => ({ key: m.key, label: m.label, subs: m.subs.filter((s) => canViewSub(me, m, s)) })).filter((m) => m.subs.length);
+  return NAV_GROUPS.map((g) => ({
+    key: g.key,
+    label: g.label,
+    subs: g.items.flatMap(([mk, sk]) => {
+      const hit = findSub(mk, sk);
+      return hit && canViewSub(me, hit.mod, hit.sub) ? [hit.sub] : [];
+    }),
+  })).filter((g) => g.subs.length);
 }
 
 export function firstHref(me: Me): string | null {

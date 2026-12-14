@@ -79,7 +79,7 @@ Each run is logged to `ops_sync_runs` and shown on the **Sync & Data Health** pa
 - `fullOnly` modules (`sistem`: Health, Decisions, Settings) are for full-access accounts only.
 - **Host accounts** (`host_code` set) see only the `saya` module (portal). `requirePage()` redirects them to `/saya`. Full-access and Live leaders can preview a host with `?sebagai=KODE` (read-only).
 - Writes: `canEditModule()` = full access, or a leader of a division that has the module. Pages call `requirePage(module, sub)` before reading data; server actions call `editGuard(module)`.
-- To add a page: add an entry to `MODULES` in `src/lib/modules.ts` (this drives both the menu and the access check), then call `requirePage` in the page.
+- To add a page: add an entry to `MODULES` in `src/lib/modules.ts` (this drives the access check), add the same `[module, sub]` pair to `NAV_GROUPS` in the same file (this drives the sidebar grouping; `src/lib/modules.test.ts` fails if a sub is missing or listed twice), then call `requirePage` in the page. Menu groups are by business function and may mix subs from different access modules; access per item still follows its own module.
 
 ## Business rules (do not change without asking)
 
