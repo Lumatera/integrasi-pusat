@@ -117,10 +117,24 @@ export async function fetchWacommerceOrders(
       const json = await res.json();
       const rawList = Array.isArray(json?.data) ? json.data : [];
       if (rawList.length > 0) {
-        const cleaned: WacommerceOrderRecord[] = rawList.map((o: any) => ({
-          id: o.id,
-          createdAt: o.createdAt,
-          updatedAt: o.updatedAt || o.createdAt,
+        interface RawWacOrder {
+          id?: string;
+          createdAt?: string;
+          updatedAt?: string;
+          handledBy?: { name?: string } | string | null;
+          customer?: { name?: string; phone?: string } | null;
+          shipping?: { fullName?: string; courier?: string; provider?: string; trackingNumber?: string } | null;
+          summary?: { totalPayment?: number; shipping?: number } | null;
+          payment?: { status?: string } | string | null;
+          waId?: string;
+          attribution?: { campaignName?: string; sourceLabel?: string; sourceChannel?: string; source?: string } | null;
+          shipment?: { trackingNumber?: string } | null;
+          status?: string;
+        }
+        const cleaned: WacommerceOrderRecord[] = rawList.map((o: RawWacOrder) => ({
+          id: String(o.id ?? ''),
+          createdAt: String(o.createdAt ?? ''),
+          updatedAt: o.updatedAt || o.createdAt || '',
           handledByName:
             typeof o.handledBy === 'object' && o.handledBy !== null
               ? o.handledBy.name || 'Unknown'

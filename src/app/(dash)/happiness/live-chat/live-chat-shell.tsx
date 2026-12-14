@@ -1,26 +1,29 @@
 'use client';
 
 import '../tailwind.css';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { LiveChatsModule } from '@/components/team-dea/components/LiveChatsModule';
 import type { LiveChatIntent } from '@/components/team-dea/types';
 import { HappinessTabs, LIVE_CHAT_INTENT_STORAGE_KEY } from '../happiness-tabs';
 
-export function LiveChatShell({ initialIntent }: { initialIntent?: LiveChatIntent | null }) {
-  const [intent, setIntent] = useState<LiveChatIntent | null>(initialIntent ?? null);
-
-  useEffect(() => {
+function readStoredIntent(fallback?: LiveChatIntent | null): LiveChatIntent | null {
+  if (typeof window !== 'undefined') {
     try {
       const raw = sessionStorage.getItem(LIVE_CHAT_INTENT_STORAGE_KEY);
       if (raw) {
         sessionStorage.removeItem(LIVE_CHAT_INTENT_STORAGE_KEY);
         const parsed = JSON.parse(raw) as LiveChatIntent;
-        if (parsed?.waId) setIntent(parsed);
+        if (parsed?.waId) return parsed;
       }
     } catch {
       // Ignore storage errors
     }
-  }, []);
+  }
+  return fallback ?? null;
+}
+
+export function LiveChatShell({ initialIntent }: { initialIntent?: LiveChatIntent | null }) {
+  const [intent, setIntent] = useState<LiveChatIntent | null>(() => readStoredIntent(initialIntent));
 
   return (
     <div className="space-y-4">

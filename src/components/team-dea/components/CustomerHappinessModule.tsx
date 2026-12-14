@@ -107,7 +107,9 @@ export const CustomerHappinessModule: React.FC<CustomerHappinessModuleProps> = (
   const checkedPhonesRef = useRef<Set<string>>(new Set());
 
   // Date Range Filter State (Default to current WIB month MTD)
-  const wibToday = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+  const [wibToday] = useState<string>(() =>
+    new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10)
+  );
   const wibMonthStart = `${wibToday.slice(0, 7)}-01`;
   const [datePreset, setDatePreset] = useState<DatePreset>('mtd');
   const [startDate, setStartDate] = useState<string>(wibMonthStart);
@@ -1633,7 +1635,11 @@ export const CustomerHappinessModule: React.FC<CustomerHappinessModuleProps> = (
               <select
                 aria-label="Filter Status Paket After-Sales"
                 value={aftersalesFilter}
-                onChange={(e) => setAftersalesFilter(e.target.value as any)}
+                onChange={(e) =>
+                  setAftersalesFilter(
+                    e.target.value as 'all' | 'akan_dikirim' | 'sedang_dikirim' | 'sudah_diterima'
+                  )
+                }
                 className="py-1 px-2.5 text-xs font-semibold text-slate-800 bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#127a60]"
               >
                 <option value="all">Semua Status ({aftersalesData.totalTickets})</option>
@@ -1878,7 +1884,7 @@ export const CustomerHappinessModule: React.FC<CustomerHappinessModuleProps> = (
               id="hp-channel-filter"
               value={selectedSubChannel}
               onChange={(e) => {
-                setSelectedSubChannel(e.target.value as any);
+                setSelectedSubChannel(e.target.value as HappinessSubChannel | 'all');
                 setPage(0);
                 setSelectedCampaignId(null);
               }}

@@ -459,25 +459,21 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
     varian,
   ]);
 
-  useEffect(() => {
+  const filterResetKey = `${batchLimit}|${sort}|${tahun}|${tier}|${buyerType}|${frequency}|${debouncedFreqMin}|${debouncedFreqMax}|${excludeBlasted}|${marketplace}|${provinsi}|${varian}`;
+  const [prevFilterResetKey, setPrevFilterResetKey] = useState(filterResetKey);
+  if (prevFilterResetKey !== filterResetKey) {
+    setPrevFilterResetKey(filterResetKey);
     setBatchPage(0);
-  }, [
-    batchLimit,
-    sort,
-    tahun,
-    tier,
-    buyerType,
-    frequency,
-    debouncedFreqMin,
-    debouncedFreqMax,
-    excludeBlasted,
-    marketplace,
-    provinsi,
-    varian,
-  ]);
+  }
 
   useEffect(() => {
-    loadTargets();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadTargets();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadTargets]);
 
   useEffect(() => {
@@ -508,7 +504,13 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
   }, [debouncedLogSearch]);
 
   useEffect(() => {
-    loadSentLogs(false);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadSentLogs(false);
+    });
+    return () => {
+      active = false;
+    };
   }, [loadSentLogs]);
 
   const loadSchedules = useCallback(async (silent = false) => {
@@ -527,7 +529,13 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
   }, []);
 
   useEffect(() => {
-    loadSchedules(false);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadSchedules(false);
+    });
+    return () => {
+      active = false;
+    };
   }, [loadSchedules]);
 
   // Auto-trigger due schedules every 5s while Broadcast Center is open (paced 1 message per tick)
@@ -1927,6 +1935,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
             {broadcastMedia && (
               <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={broadcastMedia.previewUrl}
                     alt="Media Broadcast"
@@ -2150,11 +2159,14 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
             {/* WhatsApp Preview Bubble (with optional image) */}
             <div className="bg-[#D9FDD3] text-slate-900 rounded-2xl rounded-tr-sm p-3 text-xs shadow-2xs self-end max-w-[92%] border border-emerald-200/60 space-y-2">
               {broadcastMedia && (
-                <img
-                  src={broadcastMedia.previewUrl}
-                  alt="Preview Gambar Broadcast"
-                  className="rounded-xl max-h-48 w-full object-cover border border-black/10"
-                />
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={broadcastMedia.previewUrl}
+                    alt="Preview Gambar Broadcast"
+                    className="rounded-xl max-h-48 w-full object-cover border border-black/10"
+                  />
+                </>
               )}
               <div className="whitespace-pre-wrap leading-relaxed">
                 {renderTemplate(messageTemplate, previewRecord)}

@@ -187,10 +187,11 @@ const ChatAvatar: React.FC<{ chatId: string; name: string; waId: string; sizeCla
   sizeClass = 'w-10 h-10',
 }) => {
   const [imgFailed, setImgFailed] = useState<boolean>(false);
-
-  useEffect(() => {
+  const [prevChatId, setPrevChatId] = useState<string>(chatId);
+  if (prevChatId !== chatId) {
+    setPrevChatId(chatId);
     setImgFailed(false);
-  }, [chatId]);
+  }
 
   if (imgFailed || !chatId) {
     return (
@@ -207,6 +208,7 @@ const ChatAvatar: React.FC<{ chatId: string; name: string; waId: string; sizeCla
       className={`${sizeClass} rounded-xl bg-[#00a86b] text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs overflow-hidden relative`}
     >
       <span>{getInitials(name, waId)}</span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={`/api/waha/media?avatarChatId=${encodeURIComponent(chatId)}`}
         alt={name}
@@ -391,7 +393,13 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
   }, []);
 
   useEffect(() => {
-    fetchSession();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchSession();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchSession]);
 
   useEffect(() => {
@@ -496,15 +504,21 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
       .catch(() => null);
   }, [session.status]);
 
-  // Fetch chats belonging to selected WA Business label filter (resolved full overviews)
-  useEffect(() => {
+  const [prevLabelFilter, setPrevLabelFilter] = useState(selectedLabelFilter);
+  if (prevLabelFilter !== selectedLabelFilter) {
+    setPrevLabelFilter(selectedLabelFilter);
     if (!selectedLabelFilter) {
       setLabelFilterChats(null);
       setIsLoadingLabelChats(false);
-      return;
+    } else {
+      setIsLoadingLabelChats(true);
     }
+  }
+
+  // Fetch chats belonging to selected WA Business label filter (resolved full overviews)
+  useEffect(() => {
+    if (!selectedLabelFilter) return;
     let cancelled = false;
-    setIsLoadingLabelChats(true);
     fetch(`/api/waha/labels?labelId=${encodeURIComponent(selectedLabelFilter)}`)
       .then((r) => r.json())
       .then((json) => {
@@ -594,9 +608,15 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
 
   useEffect(() => {
     if (session.status !== 'WORKING') return;
-    fetchChats(false);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchChats(false);
+    });
     const interval = setInterval(() => fetchChats(true), 8000);
-    return () => clearInterval(interval);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
   }, [session.status, fetchChats]);
 
   const openChat = useCallback(
@@ -656,27 +676,34 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
   // Handle incoming intent from Master Database or Broadcast Center
   useEffect(() => {
     if (!initialIntent) return;
-    if (initialIntent.queue && initialIntent.queue.length > 0) {
-      setBroadcastQueue(initialIntent.queue);
-      setQueueIdx(initialIntent.queueIndex || 0);
-    } else {
-      setBroadcastQueue([]);
-      setQueueIdx(0);
-    }
-    const cleanWa = initialIntent.waId.replace(/[^0-9]/g, '');
-    openChat(
-      {
-        chatId: `${cleanWa}@c.us`,
-        waId: cleanWa,
-        isGroup: false,
-        name: initialIntent.name,
-        lastMessage: '',
-        updatedAt: Date.now(),
-        unreadCount: 0,
-      },
-      initialIntent.draftMessage
-    );
-    onClearIntent?.();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      if (initialIntent.queue && initialIntent.queue.length > 0) {
+        setBroadcastQueue(initialIntent.queue);
+        setQueueIdx(initialIntent.queueIndex || 0);
+      } else {
+        setBroadcastQueue([]);
+        setQueueIdx(0);
+      }
+      const cleanWa = initialIntent.waId.replace(/[^0-9]/g, '');
+      openChat(
+        {
+          chatId: `${cleanWa}@c.us`,
+          waId: cleanWa,
+          isGroup: false,
+          name: initialIntent.name,
+          lastMessage: '',
+          updatedAt: Date.now(),
+          unreadCount: 0,
+        },
+        initialIntent.draftMessage
+      );
+      onClearIntent?.();
+    });
+    return () => {
+      active = false;
+    };
   }, [initialIntent, openChat, onClearIntent]);
 
   const handleStepQueue = (nextIdx: number) => {
@@ -1144,11 +1171,14 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
 
         <div className="mt-6 p-4 rounded-2xl border-2 border-dashed border-emerald-200 bg-emerald-50/30 flex flex-col items-center justify-center min-w-[260px] min-h-[260px]">
           {session.qrDataUrl ? (
-            <img
-              src={session.qrDataUrl}
-              alt="QR Code WhatsApp Business Tri"
-              className="w-60 h-60 rounded-xl shadow-sm bg-white p-2"
-            />
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={session.qrDataUrl}
+                alt="QR Code WhatsApp Business Tri"
+                className="w-60 h-60 rounded-xl shadow-sm bg-white p-2"
+              />
+            </>
           ) : session.status === 'FAILED' || session.status === 'STOPPED' ? (
             <div className="flex flex-col items-center gap-2.5 px-4 text-xs text-slate-600 max-w-[240px]">
               <AlertCircle className="w-7 h-7 text-amber-500" />
@@ -1739,6 +1769,7 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
                                   className="block overflow-hidden rounded-xl border border-black/10 bg-black/5 focus:outline-none"
                                   title="Klik untuk perbesar"
                                 >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img
                                     src={m.mediaUrl}
                                     alt={m.filename || 'Gambar WhatsApp'}
@@ -1894,11 +1925,14 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
                   <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
                       {pendingAttachment.kind === 'image' && pendingAttachment.previewUrl ? (
-                        <img
-                          src={pendingAttachment.previewUrl}
-                          alt="Preview"
-                          className="w-11 h-11 rounded-lg object-cover border border-emerald-200 shrink-0"
-                        />
+                        <>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={pendingAttachment.previewUrl}
+                            alt="Preview"
+                            className="w-11 h-11 rounded-lg object-cover border border-emerald-200 shrink-0"
+                          />
+                        </>
                       ) : (
                         <div className="w-10 h-10 rounded-lg bg-[#127a60]/15 text-[#127a60] flex items-center justify-center shrink-0">
                           {pendingAttachment.kind === 'video' ? (
@@ -2219,6 +2253,7 @@ export const LiveChatsModule: React.FC<LiveChatsModuleProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={lightboxImage.url}
               alt={lightboxImage.filename || 'Preview Gambar'}

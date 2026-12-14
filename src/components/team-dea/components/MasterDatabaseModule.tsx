@@ -218,8 +218,23 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
   }, []);
 
   useEffect(() => {
-    loadSyncStatus();
-  }, [loadSyncStatus]);
+    let active = true;
+    Promise.all([
+      fetchWacommerceSyncStatus().catch(() => null),
+      fetchCdpOverview().catch(() => null),
+    ])
+      .then(([st, cdp]) => {
+        if (!active) return;
+        if (st?.ok) setSyncStatus(st);
+        if (cdp?.ok) setCdpOverview(cdp);
+      })
+      .catch(() => {
+        // Non-fatal background check
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSyncWacommerce = async () => {
     setIsSyncingWa(true);
@@ -364,22 +379,33 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
     }
   }, [activeSubTab, mpChannel, getMpDateRange, mpStatus, mpDebouncedQ, mpPage, mpPageSize]);
 
+  const [prevSelectedMp360, setPrevSelectedMp360] = useState(selectedMp360);
+  if (prevSelectedMp360 !== selectedMp360) {
+    setPrevSelectedMp360(selectedMp360);
+    if (!selectedMp360) {
+      setMpProfile(null);
+      setMpProfileError(null);
+      setIsLoadingMpProfile(false);
+    } else {
+      setIsLoadingMpProfile(true);
+      setMpProfileError(null);
+    }
+  }
+
   useEffect(() => {
-    loadMarketplaceOrders();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadMarketplaceOrders();
+    });
     return () => {
+      active = false;
       if (mpAbortRef.current) mpAbortRef.current.abort();
     };
   }, [loadMarketplaceOrders]);
 
   useEffect(() => {
-    if (!selectedMp360) {
-      setMpProfile(null);
-      setMpProfileError(null);
-      return;
-    }
+    if (!selectedMp360) return;
     const controller = new AbortController();
-    setIsLoadingMpProfile(true);
-    setMpProfileError(null);
     fetchMarketplaceProfile(selectedMp360.channel, selectedMp360.buyerId, 90, controller.signal)
       .then((prof) => setMpProfile(prof))
       .catch((err: unknown) => {
@@ -432,8 +458,12 @@ export const MasterDatabaseModule: React.FC<MasterDatabaseModuleProps> = ({
   }, [activeSubTab, refillPage, refillPageSize, refillWindow, refillSort, refillDebouncedQ]);
 
   useEffect(() => {
-    loadRefillRadar();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadRefillRadar();
+    });
     return () => {
+      active = false;
       if (refillAbortRef.current) refillAbortRef.current.abort();
     };
   }, [loadRefillRadar]);

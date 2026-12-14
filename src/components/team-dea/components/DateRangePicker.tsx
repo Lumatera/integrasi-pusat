@@ -71,26 +71,38 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
   const [hoveredDate, setHoveredDate] = useState<string | null>(null);
   const [tempPreset, setTempPreset] = useState<DatePreset>(datePreset);
 
-  // Calendar month view (defaults to latest available date or current October/November 2026)
-  const [viewYear, setViewYear] = useState<number>(2026);
-  const [viewMonth, setViewMonth] = useState<number>(9); // 0-indexed: 9 = October
+  const [wibToday] = useState<string>(() =>
+    new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10)
+  );
 
-  // Initialize view month based on available dates or current selection
-  useEffect(() => {
-    if (startDate) {
-      const [y, m] = startDate.split('-').map(Number);
-      setViewYear(y);
-      setViewMonth(m - 1);
-      setTempStart(startDate);
-      setTempEnd(endDate || startDate);
-    } else if (availableDates.length > 0) {
-      const latest = availableDates[availableDates.length - 1];
-      const [y, m] = latest.split('-').map(Number);
-      setViewYear(y);
-      setViewMonth(m - 1);
+  // Calendar month view (defaults to latest available date or current October/November 2026)
+  const [viewYear, setViewYear] = useState<number>(() => {
+    const ref = startDate || availableDates[availableDates.length - 1];
+    return ref ? Number(ref.split('-')[0]) || 2026 : 2026;
+  });
+  const [viewMonth, setViewMonth] = useState<number>(() => {
+    const ref = startDate || availableDates[availableDates.length - 1];
+    return ref ? (Number(ref.split('-')[1]) || 10) - 1 : 9;
+  });
+
+  const handleToggleOpen = () => {
+    if (!isOpen) {
+      if (startDate) {
+        const [y, m] = startDate.split('-').map(Number);
+        setViewYear(y);
+        setViewMonth(m - 1);
+        setTempStart(startDate);
+        setTempEnd(endDate || startDate);
+      } else if (availableDates.length > 0) {
+        const latest = availableDates[availableDates.length - 1];
+        const [y, m] = latest.split('-').map(Number);
+        setViewYear(y);
+        setViewMonth(m - 1);
+      }
+      setTempPreset(datePreset);
     }
-    setTempPreset(datePreset);
-  }, [startDate, endDate, datePreset, availableDates]);
+    setIsOpen(!isOpen);
+  };
 
   // Click outside listener to close dropdown
   useEffect(() => {
@@ -228,14 +240,12 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
         setViewMonth(m - 1);
       }
     } else if (preset === 'mtd') {
-      const wibToday = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
       const [y, m] = wibToday.split('-').map(Number);
       setTempStart(`${wibToday.slice(0, 7)}-01`);
       setTempEnd(wibToday);
       setViewYear(y);
       setViewMonth(m - 1);
     } else if (preset === 'prev_month') {
-      const wibToday = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
       const [y, m] = wibToday.split('-').map(Number);
       const prevLast = new Date(Date.UTC(y, m - 1, 0));
       const py = prevLast.getUTCFullYear();
@@ -347,7 +357,6 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
     if (datePreset === 'all') return `Semua (${availableDates.length} Hari)`;
     if (datePreset === '30d') return '30 Hari Terakhir';
     if (datePreset === '7d') return '7 Hari Terakhir';
-    const wibToday = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
     const [cy, cm] = wibToday.split('-').map(Number);
     const mtdShort = `${SHORT_MONTHS[cm - 1]} ${cy}`;
     const prevDate = new Date(Date.UTC(cy, cm - 1, 0));
@@ -355,14 +364,14 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
     if (datePreset === 'mtd') return `Bulan Ini (${mtdShort})`;
     if (datePreset === 'prev_month') return `Bulan Lalu (${prevShort})`;
     return activeDateRangeText;
-  }, [datePreset, startDate, endDate, availableDates, activeDateRangeText]);
+  }, [datePreset, startDate, endDate, availableDates, activeDateRangeText, wibToday]);
 
   return (
     <div className="relative inline-block text-left" ref={containerRef}>
       {/* Input Trigger Button */}
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={handleToggleOpen}
         aria-label="Pilih rentang tanggal dan periode Customer Happiness"
         aria-expanded={isOpen}
         className={`group inline-flex items-center gap-2 px-3 py-1.5 text-xs rounded-lg border transition-all shadow-2xs cursor-pointer ${
@@ -422,7 +431,6 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
               </div>
 
               {(() => {
-                const wibToday = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
                 const [cy, cm] = wibToday.split('-').map(Number);
                 const mtdShort = `${SHORT_MONTHS[cm - 1]} ${cy}`;
                 const prevDate = new Date(Date.UTC(cy, cm - 1, 0));

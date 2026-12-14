@@ -79,6 +79,20 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
     }
   };
 
+  const [prevPhone, setPrevPhone] = useState<string | null>(phone);
+  if (prevPhone !== phone) {
+    setPrevPhone(phone);
+    setOrderChannelTab('all');
+    if (!phone) {
+      setProfile(null);
+      setIsLoading(false);
+      setErrorMsg(null);
+    } else {
+      setIsLoading(true);
+      setErrorMsg(null);
+    }
+  }
+
   useEffect(() => {
     if (!phone) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -89,14 +103,8 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
   }, [phone, onClose]);
 
   useEffect(() => {
-    setOrderChannelTab('all');
-    if (!phone) {
-      setProfile(null);
-      return;
-    }
+    if (!phone) return;
     const controller = new AbortController();
-    setIsLoading(true);
-    setErrorMsg(null);
     fetchCdpProfile(phone, controller.signal)
       .then((p) => setProfile(p))
       .catch((err: unknown) => {
