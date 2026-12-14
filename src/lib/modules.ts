@@ -10,6 +10,7 @@ export const MODULES: Module[] = [
     key: 'saya', label: 'Saya', hostOnly: true, subs: [
       { key: 'beranda', label: 'Beranda', href: '/saya' },
       { key: 'jadwal', label: 'Jadwal Saya', href: '/saya/jadwal' },
+      { key: 'tim', label: 'Jadwal Tim', href: '/saya/tim' },
       { key: 'kehadiran', label: 'Kehadiran Saya', href: '/saya/kehadiran' },
       { key: 'cuti', label: 'Cuti & Izin', href: '/saya/cuti' },
       { key: 'tukar', label: 'Tukar Shift', href: '/saya/tukar' },
