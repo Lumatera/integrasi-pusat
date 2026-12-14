@@ -60,24 +60,44 @@ function mapRawOrders(raw: unknown[]): WacommerceOrderRecord[] {
     const o = (item ?? {}) as Record<string, unknown>;
     const handled = o.handledBy as Record<string, unknown> | undefined;
     const customer = o.customer as Record<string, unknown> | undefined;
+    const summary = o.summary as Record<string, unknown> | undefined;
+    const payment = o.payment as Record<string, unknown> | undefined;
+    const attribution = o.attribution as Record<string, unknown> | undefined;
+    const shipping = o.shipping as Record<string, unknown> | undefined;
+    const shipment = o.shipment as Record<string, unknown> | undefined;
     const tracking = o.tracking as Record<string, unknown> | undefined;
+
     return {
       id: String(o.id ?? o.orderNumber ?? ''),
       createdAt: String(o.createdAt ?? ''),
-      updatedAt: o.updatedAt ? String(o.updatedAt) : undefined,
+      updatedAt: o.updatedAt ? String(o.updatedAt) : String(o.createdAt ?? ''),
       handledByName: String(
-        o.handledByName ?? handled?.name ?? o.csName ?? 'Unassigned',
+        o.handledByName ?? handled?.name ?? (typeof o.handledBy === 'string' ? o.handledBy : undefined) ?? o.csName ?? 'Unknown',
       ),
-      customerName: String(o.customerName ?? customer?.name ?? ''),
-      totalPayment: Number(o.totalPayment ?? o.total ?? 0),
-      shipping: Number(o.shipping ?? o.shippingCost ?? 0),
-      paymentStatus: String(o.paymentStatus ?? 'UNPAID').toUpperCase(),
-      phone: String(o.phone ?? o.customerPhone ?? customer?.phone ?? ''),
-      campaignName: String(o.campaignName ?? ''),
-      sourceChannel: String(o.sourceChannel ?? ''),
-      courier: String(o.courier ?? ''),
-      trackingNumber: String(o.trackingNumber ?? tracking?.number ?? ''),
-      orderStatus: String(o.orderStatus ?? ''),
+      customerName: String(
+        o.customerName ?? customer?.name ?? shipping?.fullName ?? 'Customer',
+      ),
+      totalPayment: Number(o.totalPayment ?? summary?.totalPayment ?? o.total ?? 0),
+      shipping: Number(
+        typeof o.shipping === 'number'
+          ? o.shipping
+          : summary?.shipping ?? o.shippingCost ?? 0,
+      ),
+      paymentStatus: String(
+        o.paymentStatus ?? payment?.status ?? (typeof o.payment === 'string' ? o.payment : undefined) ?? 'UNPAID',
+      ).toUpperCase(),
+      phone: String(o.phone ?? o.customerPhone ?? customer?.phone ?? o.waId ?? ''),
+      campaignName: String(
+        o.campaignName ?? attribution?.campaignName ?? attribution?.sourceLabel ?? '',
+      ),
+      sourceChannel: String(
+        o.sourceChannel ?? attribution?.sourceChannel ?? attribution?.source ?? '',
+      ),
+      courier: String(o.courier ?? shipping?.courier ?? shipping?.provider ?? ''),
+      trackingNumber: String(
+        o.trackingNumber ?? shipment?.trackingNumber ?? shipping?.trackingNumber ?? tracking?.number ?? '',
+      ),
+      orderStatus: String(o.orderStatus ?? o.status ?? ''),
     };
   });
 }
