@@ -176,16 +176,24 @@
     background-color: #182741 !important;
   }
 
-  .main:has(.team-dea-scope) > .topbar {
-  display: none;
-}
-
-.content .team-dea-scope select,
+  .content .team-dea-scope select,
   .content .team-dea-scope option,
   .content .team-dea-scope input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
   .content .team-dea-scope textarea {
     color: #eef2f8;
     background-color: #132038;
     border-color: #2a3b5a;
+  }
+
+  .team-dea-scope svg circle[stroke='#f1f5f9'] {
+    stroke: #182741 !important;
+  }
+
+  .team-dea-scope svg line[stroke='#e2e8f0'] {
+    stroke: #1d2b45 !important;
+  }
+
+  .team-dea-scope svg circle[fill='#ffffff'] {
+    fill: #0f1a2e !important;
   }
 }
