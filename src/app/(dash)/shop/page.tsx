@@ -47,7 +47,7 @@ export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
         f={f} updated={d.computed_at} source="shopee get_order_detail · tiktok order/search · wa orders → shop_orders" />
 
       <section className="kpis">
-        <Kpi lead label="GMV (gross)" cur={c.gmv} prev={p.gmv} f="rp" />
+        <Kpi lead label="GMV (gross)" cur={c.gmv} prev={p.gmv} f="rp" note="termasuk pesanan yang kemudian batal; Analytics TikTok tidak, jadi angkanya lebih kecil" />
         <Kpi label="Cancel" cur={c.cancel_amount} prev={p.cancel_amount} f="rp" invert />
         <Kpi label="Refund" cur={c.refund_amount} prev={p.refund_amount} f="rp" invert />
         <Kpi label="Net revenue" cur={c.net_revenue} prev={p.net_revenue} f="rp" />

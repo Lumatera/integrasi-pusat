@@ -57,7 +57,7 @@ export default async function OverviewPage({ searchParams }: PageProps<'/'>) {
         <Kpi label="AOV" cur={aov} prev={aovPrev} f="rp" />
         <Kpi label="Spend ads" cur={c.ads_spend} prev={p.ads_spend} f="rp" invert />
         <Kpi label="ROAS" cur={roas} prev={roasPrev} f="ratio" />
-        <Kpi label="GMV live" cur={c.live_gmv} prev={p.live_gmv} f="rp" />
+        <Kpi label="GMV live" cur={c.live_gmv} prev={p.live_gmv} f="rp" note="host toko saja; halaman Live juga menghitung host affiliate" />
         <Kpi label="GMV affiliate" cur={c.affiliate_gmv} prev={p.affiliate_gmv} f="rp" />
         <Kpi label="Affiliate share" cur={share} prev={sharePrev} f="pct" ratioDelta />
         <Kpi label="Views video" cur={c.video_views} prev={p.video_views} f="int" />

@@ -4073,10 +4073,10 @@ const chunks = <T>(arr: T[], n: number): T[][] => {
 };
 const isoFromUnix = (s: unknown) => (s ? new Date(Number(s) * 1000).toISOString() : null);
 
-// Access token dipakai dari Vault. Bila hampir habis, diperbarui lewat refresh token.
-async function shopeeAccessToken(conn: any, partnerKey: string): Promise<string> {
+// Access token dipakai dari Vault. Bila sisa masa berlakunya di bawah marginMs, diperbarui lewat refresh token.
+async function shopeeAccessToken(conn: any, partnerKey: string, marginMs = 5 * 60 * 1000): Promise<string> {
   const expires = conn.token_expires_at ? new Date(conn.token_expires_at).getTime() : 0;
-  if (expires - Date.now() > 5 * 60 * 1000) {
+  if (expires - Date.now() > marginMs) {
     const current = await readSecret(secretName(conn.id, 'access_token'));
     if (current) return current;
   }
@@ -4118,6 +4118,25 @@ async function shopeeAccessToken(conn: any, partnerKey: string): Promise<string>
   return body.access_token;
 }
 
+// Penjaga token toko Shopee: refresh saat sisa < 30 menit, tanpa menunggu job berikutnya memakai token.
+// Access token Shopee hanya 4 jam; tanpa ini token sempat lewat masa berlaku di sela job dan memicu peringatan needs_reauth.
+// Koneksi akun seller (Livestream, Video) memakai token sendiri (shopeeLiveToken), jadi tidak ikut di sini.
+const SHOPEE_TOKEN_MARGIN_MS = 30 * 60 * 1000;
+// Jeda bersama setelah kena batas laju Shopee (lihat shopeeGet dan syncAll)
+const SHOPEE_RL_KEY = (connId: string) => `shopee_rl:${connId}:until`;
+const SHOPEE_RL_PAUSE_MS = 15 * 60 * 1000;
+async function shopeeTokenKeeperSafe(conn: any): Promise<void> {
+  try {
+    if (conn.marketplace !== 'shopee' || ['shopee_live', 'shopee_video'].includes(conn.label) || !conn.app_secret_vault_name || !conn.token_expires_at) return;
+    if (new Date(conn.token_expires_at).getTime() - Date.now() > SHOPEE_TOKEN_MARGIN_MS) return;
+    const partnerKey = await readSecret(conn.app_secret_vault_name);
+    if (!partnerKey) return;
+    await shopeeAccessToken(conn, partnerKey, SHOPEE_TOKEN_MARGIN_MS);
+  } catch (e) {
+    await db.from('marketplace_connections').update({ last_error: `Refresh token: ${(e as Error).message}`.slice(0, 500) }).eq('id', conn.id);
+  }
+}
+
 async function shopeeGet(conn: any, partnerKey: string, token: string, path: string, params: Record<string, string | number>): Promise<any> {
   const ts = Math.floor(Date.now() / 1000);
   const sign = await hmacHex(partnerKey, `${conn.partner_id}${path}${ts}${token}${conn.shop_id}`);
@@ -4132,7 +4151,13 @@ async function shopeeGet(conn: any, partnerKey: string, token: string, path: str
   const res = await fetch(`${SHOPEE_HOSTS[conn.environment]}${path}?${qs}`);
   const body = await res.json();
   rawLog('shopee', conn.id, path, params, res.status, body);
-  if (!res.ok || body.error) throw new Error(`Shopee ${path}: ${body.error ?? res.status} ${body.message ?? ''}`.trim());
+  if (!res.ok || body.error) {
+    // Batas laju Shopee berlaku per aplikasi: catat jeda bersama supaya semua job koneksi ini ikut berhenti sebentar
+    if (res.status === 429 || /rate_limit|too_many|error_frequent/i.test(String(body.error ?? ''))) {
+      await setState(SHOPEE_RL_KEY(conn.id), String(Date.now() + SHOPEE_RL_PAUSE_MS)).catch(() => {});
+    }
+    throw new Error(`Shopee ${path}: ${body.error ?? res.status} ${body.message ?? ''}`.trim());
+  }
   return body.response ?? body;
 }
 
@@ -4762,6 +4787,12 @@ async function syncAll(req: Request, h: Record<string, string>): Promise<Respons
   // jadi tanpa filter ini data yang sama akan tersimpan berkali-kali).
   const isSecondaryShopee = (c: any) => c.marketplace === 'shopee' && c.label !== SHOPEE_DATA_LABEL;
   for (const c of conns ?? []) {
+    // Koneksi Shopee yang baru kena batas laju: lewati semua job sampai jeda habis (penjaga token tetap jalan)
+    if (c.marketplace === 'shopee' && Number(await getState(SHOPEE_RL_KEY(c.id))) > Date.now()) {
+      const tk = shopeeTokenKeeperSafe(c);
+      if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(tk); else await tk;
+      continue;
+    }
     const job = isSecondaryShopee(c) || c.marketplace === 'tiktok_ads' ? Promise.resolve() : c.marketplace === 'meta_ads' ? runMetaAdsSafe(c, true) : c.marketplace === 'wacommerce' ? runWaSyncSafe(c, true) : runJobSafe(c, 45000);
     const adsJob = c.marketplace === 'tiktok_ads' ? runAdsSafe(c, true) : c.label === 'shopee_ads' ? runShopeeAdsSafe(c, true) : null;
     const liveJob = c.marketplace === 'tiktok' ? runLiveIncrementalSafe(c, 60000) : null;
@@ -4774,6 +4805,7 @@ async function syncAll(req: Request, h: Record<string, string>): Promise<Respons
     const tcJob = (c.marketplace === 'tiktok' && c.label === 'tiktok_shop') ? testCampaignProbe(c) : null;
     const slJob = c.label === 'shopee_live' ? shopeeLiveSafe(c) : null;
     const svJob = c.label === 'shopee_video' ? shopeeVideoSafe(c) : null;
+    const tkJob = c.marketplace === 'shopee' ? shopeeTokenKeeperSafe(c) : null;
     const vpJob = (c.marketplace === 'tiktok' && c.label === 'tiktok_shop') ? videoPerfProbe(c) : null;
     const epJob = (c.label === 'shopee_ads' || (c.marketplace === 'tiktok' && c.label === 'tiktok_shop')) ? endpointProbe(c) : null;
     const vdJob = (c.marketplace === 'tiktok' && c.label === 'tiktok_shop') ? videoProductsSafe(c) : null;
@@ -4793,7 +4825,7 @@ async function syncAll(req: Request, h: Record<string, string>): Promise<Respons
     const finJob2 = (c.marketplace === 'tiktok' && c.label === 'tiktok_shop') ? finSafe(c) : null;
     const liveItemsJob = c.label === 'shopee_live' ? Promise.all([liveItemsSafe(c), liveExtrasProbe(c).catch((e) => setState(`probe9:${c.id}:fatal`, String((e as Error)?.message ?? e).slice(0, 300)))]) : null;
     const outreachJob = (c.marketplace === 'tiktok' && c.label === 'tiktok_shop') ? Promise.all([outreachSafe(c), outreachTimeProbe(c).catch((e) => setState(`probe8:${c.id}:fatal`, String((e as Error)?.message ?? e).slice(0, 300)))]) : null;
-    const extra = [liveMetJob, vidJob, logJob, bfJob, sampleJob, amsDayJob, liveJob, prodJob, retJob, affJob, finJob, adsJob, phJob, apJob, tcJob, slJob, vpJob, epJob, vdJob, apv6Job, affoJob, convJob, optJob, finJob2, outreachJob, liveItemsJob, adsCampJob, svJob].filter(Boolean) as Promise<unknown>[];
+    const extra = [liveMetJob, vidJob, logJob, bfJob, sampleJob, amsDayJob, liveJob, prodJob, retJob, affJob, finJob, adsJob, phJob, apJob, tcJob, slJob, vpJob, epJob, vdJob, apv6Job, affoJob, convJob, optJob, finJob2, outreachJob, liveItemsJob, adsCampJob, svJob, tkJob].filter(Boolean) as Promise<unknown>[];
     if (typeof EdgeRuntime !== 'undefined') {
       EdgeRuntime.waitUntil(job);
       for (const x of extra) EdgeRuntime.waitUntil(x);
