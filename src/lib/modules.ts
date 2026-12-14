@@ -53,6 +53,11 @@ export const MODULES: Module[] = [
   },
   { key: 'gudang', label: 'Gudang', subs: [{ key: 'sku', label: 'SKU & Bundling', href: '/sku' }] },
   {
+    key: 'happiness', label: 'Customer Happiness', subs: [
+      { key: 'overview', label: 'Overview', href: '/happiness' },
+    ],
+  },
+  {
     // Khusus akun akses penuh: perhitungan & kontrol Wild Series tanggung jawab pemilik (keputusan 7 Des 2026).
     key: 'wild', label: 'Wild Series', fullOnly: true, subs: [
       { key: 'ringkasan', label: 'Ringkasan', href: '/wild' },
