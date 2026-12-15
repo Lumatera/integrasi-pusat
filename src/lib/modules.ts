@@ -48,6 +48,7 @@ export const MODULES: Module[] = [
   },
   {
     key: 'crm', label: 'CRM', subs: [
+      { key: 'ringkasan', label: 'Ringkasan CRM', href: '/crm/ringkasan' },
       { key: 'komisi', label: 'Komisi CS', href: '/crm', leaderOnly: true },
       { key: 'saya', label: 'Performa Saya', href: '/crm/saya' },
       { key: 'happiness', label: 'Customer Happiness', href: '/happiness' },
@@ -112,7 +113,7 @@ export const NAV_GROUPS: NavGroupDef[] = [
   },
   { key: 'kol', label: 'KOL & Affiliate', items: [['kol', 'ringkasan'], ['kol', 'samples'], ['kol', 'affiliate'], ['kol', 'tren'], ['kol', 'crm']] },
   { key: 'promosi', label: 'Iklan & Promosi', items: [['ads', 'performa'], ['ads', 'target'], ['promo', 'promosi'], ['promo', 'campaign']] },
-  { key: 'crm', label: 'CRM', items: [['crm', 'komisi'], ['crm', 'saya'], ['crm', 'happiness']] },
+  { key: 'crm', label: 'CRM', items: [['crm', 'ringkasan'], ['crm', 'komisi'], ['crm', 'saya'], ['crm', 'happiness']] },
   { key: 'gudang', label: 'Gudang & Produk', items: [['gudang', 'ringkasan'], ['gudang', 'sku']] },
   {
     key: 'wild', label: 'Wild Series', items: [
