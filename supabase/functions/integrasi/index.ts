@@ -6388,7 +6388,7 @@ const MP_WRITE_ACTIONS: Record<string, MpWriteAction> = {
   'shopee.flash_sale.delete_items': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/shop_flash_sale/delete_shop_flash_sale_items', label: 'Hapus produk flash sale Shopee' },
   'shopee.flash_sale.delete': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/shop_flash_sale/delete_shop_flash_sale', label: 'Hapus flash sale Shopee' },
   'shopee.ads.edit_manual': { mod: 'ads', conn: 'shopee_ads', kind: 'shopee', method: 'POST', path: '/api/v2/ads/edit_manual_product_ads', label: 'Ubah iklan manual Shopee' },
-  'shopee.ads.edit_auto': { mod: 'ads', conn: 'shopee_ads', kind: 'shopee', method: 'POST', path: '/api/v2/ads/edit_auto_product_ads', label: 'Ubah iklan otomatis Shopee' },
+  // edit_auto_product_ads sudah deprecated oleh Shopee (uji izin 15 Des 2026)
   'shopee.ads.edit_gms': { mod: 'ads', conn: 'shopee_ads', kind: 'shopee', method: 'POST', path: '/api/v2/ads/edit_gms_product_campaign', label: 'Ubah iklan GMS Shopee' },
   'tiktok.activity.create': { mod: 'promo', conn: 'tiktok_shop', kind: 'tiktok', method: 'POST', path: '/promotion/202309/activities', label: 'Buat promo TikTok Shop' },
   'tiktok.activity.update': { mod: 'promo', conn: 'tiktok_shop', kind: 'tiktok', method: 'PUT', path: '/promotion/202309/activities/{id}', label: 'Ubah promo TikTok Shop' },
@@ -6397,7 +6397,7 @@ const MP_WRITE_ACTIONS: Record<string, MpWriteAction> = {
   'tiktok.activity.products_remove': { mod: 'promo', conn: 'tiktok_shop', kind: 'tiktok', method: 'DELETE', path: '/promotion/202309/activities/{id}/products', label: 'Hapus produk promo TikTok Shop' },
   'ttads.campaign.status': { mod: 'ads', conn: 'tiktok_ads', kind: 'ttads', method: 'POST', path: '/campaign/status/update/', label: 'Ubah status campaign TikTok Ads' },
   'ttads.campaign.update': { mod: 'ads', conn: 'tiktok_ads', kind: 'ttads', method: 'POST', path: '/campaign/update/', label: 'Ubah campaign TikTok Ads' },
-  'ttads.gmv_max.update': { mod: 'ads', conn: 'tiktok_ads', kind: 'ttads', method: 'POST', path: '/gmv_max/campaign/update/', label: 'Ubah campaign GMV Max TikTok Ads' },
+  'ttads.gmv_max.update': { mod: 'ads', conn: 'tiktok_ads', kind: 'ttads', method: 'POST', path: '/campaign/gmv_max/update/', label: 'Ubah campaign GMV Max TikTok Ads' },
 };
 
 function mpWriteAllowed(me: AdminMe, a: MpWriteAction): boolean {
