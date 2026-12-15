@@ -8,7 +8,7 @@
 //   anggaran      = round(total dasar × plafon_total)
 
 // shift_wajib = cadangan untuk host yang tipe kerjanya belum diatur; shift_wajib_tipe = shift wajib per tipe kerja.
-export interface Params { tarif_utama: number; faktor_divisi_bawah: number; plafon_total: number; plafon_bonus: number; shift_wajib: number; shift_wajib_tipe?: Partial<Record<WorkType, number>> }
+export interface Params { tarif_utama: number; faktor_divisi_bawah: number; plafon_total: number; plafon_bonus: number; shift_wajib: number; shift_wajib_tipe?: Partial<Record<WorkType, number>>; leaders?: string[] }
 export interface HostMonth { host_code: string; tt_omzet: number | null; sp_omzet: number | null; tt_sessions: number; sp_sessions: number }
 export interface AdsMonth { tt_total: number | null; tt_source: string | null; sp_total: number | null; sp_source: string | null; tt_host: Record<string, number> }
 export interface MonthData { month: string; hosts: HostMonth[]; ads: AdsMonth | null }
@@ -127,5 +127,33 @@ export function liveCommissionMonth(d: LiveMonthInput) {
   const tg = hostTargets(cur.map((r) => r.host), d.targets, d.history.slice(1));
   const wtOf = new Map(d.hosts.map((h) => [h.code, h.work_type ?? null]));
   const noComm = new Set(cur.map((r) => r.host).filter((h) => !earnsCommission(wtOf.get(h))));
-  return { c: commission(cur, tg, d.attendance, d.params, noComm, wtOf), tg, wtOf, ads: d.history[0].ads };
+  const c = commission(cur, tg, d.attendance, d.params, noComm, wtOf);
+  const leaders = d.params.leaders?.length ? d.params.leaders : LEADERS_DEFAULT;
+  return { c, tg, wtOf, ads: d.history[0].ads, lead: leaderCommission(c, leaders) };
+}
+
+// Komisi leader Live (Karin & Tommy), dari kinerja satu divisi. Tiap leader menerima jumlah penuh:
+//   tarif         = capaian divisi < 70% → 0; < 85% → 0,05%; < 100% → 0,1%; ≥ 100% → 0,15% (× total dasar organik)
+//   bonus disiplin= 0,02% × total dasar bila rata-rata kehadiran host Full-Time & Freelance ≥ 90%
+//   anggaran      = dibayar dari sisa anggaran setelah komisi host; bila tidak cukup, sisa dibagi rata ke semua leader
+export const LEADER_RULES = { bonusRate: 0.0002, minKehadiran: 0.9 };
+export const LEADERS_DEFAULT = ['KARIN', 'TOMMY'];
+export const leaderRate = (cap: number) => (cap < 0.7 ? 0 : cap < 0.85 ? 0.0005 : cap < 1 ? 0.001 : 0.0015);
+
+export function leaderCommission(c: ReturnType<typeof commission>, leaders: string[]) {
+  const { totalDasar, capDiv, sisa } = c.summary;
+  const tarif = capDiv == null ? null : leaderRate(capDiv);
+  const hadir = c.rows.filter((r) => r.eligible && r.kehadiran != null).map((r) => r.kehadiran as number);
+  const avgHadir = hadir.length ? hadir.reduce((a, b) => a + b, 0) / hadir.length : null;
+  const utama = tarif == null ? null : Math.floor(totalDasar * tarif);
+  const bonus = avgHadir == null ? null : avgHadir >= LEADER_RULES.minKehadiran ? Math.floor(totalDasar * LEADER_RULES.bonusRate) : 0;
+  const perLeader = utama == null && bonus == null ? null : n(utama) + n(bonus);
+  const tersedia = Math.max(0, sisa);
+  const dipotong = perLeader != null && leaders.length > 0 && perLeader * leaders.length > tersedia;
+  const dibayar = perLeader == null ? null : dipotong ? Math.floor(tersedia / leaders.length) : perLeader;
+  const total = n(dibayar) * leaders.length;
+  return {
+    tarif, avgHadir, utama, bonus, perLeader, dibayar, dipotong, total, sisaAkhir: sisa - total,
+    rows: leaders.map((name) => ({ name, tarif, utama, bonus, hitung: perLeader, dibayar, ket: dipotong ? 'Dibatasi sisa anggaran' : null })),
+  };
 }

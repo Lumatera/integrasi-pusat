@@ -156,12 +156,14 @@ export async function saveParamsAction(_: LState | undefined, f: FormData): Prom
   if (!shiftOk(tipe.freelance)) bad.push('shift wajib Freelance (1–93)');
   if (!shiftOk(tipe.part_time)) bad.push('shift minimal Part-Time (1–93)');
   if (!shiftOk(p.shift_wajib)) bad.push('shift wajib tipe belum diatur (1–93)');
+  const leaders = str(f, 'leaders').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean).slice(0, 10);
+  if (!leaders.length) bad.push('leader penerima komisi (minimal satu nama)');
   if (bad.length) return { error: `Periksa lagi isian: ${bad.join(', ')}.` };
   const { data: cur } = await db().from('ops_settings').select('value').eq('key', 'live_commission').maybeSingle();
-  const value = { ...(cur?.value ?? {}), ...p, shift_wajib_tipe: tipe };
+  const value = { ...(cur?.value ?? {}), ...p, shift_wajib_tipe: tipe, leaders };
   const { error } = await db().from('ops_settings').upsert({ key: 'live_commission', value, updated_at: new Date().toISOString() });
   if (error) return { error: 'Gagal menyimpan parameter.' };
-  await log('live_commission_params', { ...p, shift_wajib_tipe: tipe, by: g.me.username });
+  await log('live_commission_params', { ...p, shift_wajib_tipe: tipe, leaders, by: g.me.username });
   return done('Parameter komisi disimpan.');
 }
 

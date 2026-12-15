@@ -2,7 +2,7 @@ import { canEditModule, requirePage } from '@/lib/access';
 import { ActionForm } from '@/components/action-form';
 import { TargetFill } from './target-fill';
 import { MonthYearPicker } from './month-year';
-import { hostTargets, shiftWajib } from '@/lib/live-commission';
+import { LEADERS_DEFAULT, hostTargets, shiftWajib } from '@/lib/live-commission';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { dateTime, int, rp } from '@/lib/format';
@@ -386,6 +386,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
               <label className="stack small" style={{ gap: 4 }}>Shift wajib Freelance<input name="shift_freelance" defaultValue={String(shiftWajib(p, 'freelance'))} inputMode="numeric" /></label>
               <label className="stack small" style={{ gap: 4 }}>Shift minimal Part-Time<input name="shift_part_time" defaultValue={String(shiftWajib(p, 'part_time'))} inputMode="numeric" /></label>
               <label className="stack small" style={{ gap: 4 }}>Shift wajib (tipe belum diatur)<input name="shift_wajib" defaultValue={String(p.shift_wajib)} inputMode="numeric" /></label>
+              <label className="stack small" style={{ gap: 4 }}>Leader penerima komisi (pisahkan koma)<input name="leaders" defaultValue={(p.leaders?.length ? p.leaders : LEADERS_DEFAULT).join(', ')} /></label>
             </fieldset>
           </ActionForm>
         </section>

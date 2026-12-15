@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHIFT_WAJIB_DEFAULT, shiftWajib, type Params } from './live-commission';
+import { SHIFT_WAJIB_DEFAULT, leaderCommission, leaderRate, shiftWajib, type Params } from './live-commission';
 
 const base: Params = { tarif_utama: 0.013, faktor_divisi_bawah: 0.8, plafon_total: 0.015, plafon_bonus: 0.002, shift_wajib: 26 };
 
@@ -17,5 +17,39 @@ describe('shiftWajib', () => {
   it('host tanpa tipe kerja memakai shift_wajib umum', () => {
     expect(shiftWajib(base, null)).toBe(26);
     expect(shiftWajib({ ...base, shift_wajib: 30 }, undefined)).toBe(30);
+  });
+});
+
+describe('leaderCommission', () => {
+  const base = (capDiv: number | null, sisa: number, kehadiran: (number | null)[]) => ({
+    rows: kehadiran.map((k, i) => ({ host: `H${i}`, eligible: true, kehadiran: k })),
+    summary: { totalDasar: 3_000_000_000, capDiv, sisa },
+  }) as unknown as Parameters<typeof leaderCommission>[0];
+
+  it('tarif berjenjang menurut capaian divisi', () => {
+    expect(leaderRate(0.69)).toBe(0);
+    expect(leaderRate(0.7)).toBe(0.0005);
+    expect(leaderRate(0.9)).toBe(0.001);
+    expect(leaderRate(1)).toBe(0.0015);
+  });
+  it('tiap leader dapat penuh + bonus disiplin bila kehadiran rata-rata >= 90%', () => {
+    const l = leaderCommission(base(0.9, 50_000_000, [0.95, 0.9]), ['KARIN', 'TOMMY']);
+    expect(l.utama).toBe(3_000_000);
+    expect(l.bonus).toBe(600_000);
+    expect(l.dibayar).toBe(3_600_000);
+    expect(l.total).toBe(7_200_000);
+    expect(l.dipotong).toBe(false);
+  });
+  it('dibatasi sisa anggaran, dibagi rata', () => {
+    const l = leaderCommission(base(1.05, 5_000_001, [0.8]), ['KARIN', 'TOMMY']);
+    expect(l.bonus).toBe(0);
+    expect(l.dipotong).toBe(true);
+    expect(l.dibayar).toBe(2_500_000);
+    expect(l.sisaAkhir).toBe(1);
+  });
+  it('tanpa target divisi -> belum bisa dihitung', () => {
+    const l = leaderCommission(base(null, 1_000_000, []), ['KARIN']);
+    expect(l.dibayar).toBeNull();
+    expect(l.total).toBe(0);
   });
 });
