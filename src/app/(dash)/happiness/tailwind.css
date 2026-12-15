@@ -28,6 +28,12 @@
   :where(.team-dea-scope button) {
     cursor: pointer;
   }
+
+  :where(.team-dea-scope) img,
+  :where(.team-dea-scope) video {
+    display: block;
+    max-width: 100%;
+  }
 }
 
 .main:has(.team-dea-scope) > .topbar {
