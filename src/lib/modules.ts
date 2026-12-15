@@ -69,7 +69,14 @@ export const MODULES: Module[] = [
   { key: 'gudang', label: 'Gudang', subs: [{ key: 'sku', label: 'SKU & Bundling', href: '/sku' }] },
   {
     key: 'creative', label: 'Creative', subs: [
-      { key: 'studio', label: 'Creative Studio', href: '/creative' },
+      { key: 'studio', label: 'Studio Overview', href: '/creative' },
+      { key: 'reels', label: 'Katalog Video Resmi', href: '/creative?tab=reels' },
+      { key: 'funnel', label: 'Performa Funnel', href: '/creative?tab=funnel' },
+      { key: 'pillars', label: 'Pillars & Products', href: '/creative?tab=pillars' },
+      { key: 'intelligence', label: 'Creative Library', href: '/creative?tab=intelligence' },
+      { key: 'market', label: 'Referensi Market', href: '/creative?tab=market' },
+      { key: 'radar', label: 'Radar Kompetitor', href: '/creative?tab=radar' },
+      { key: 'status', label: 'Status Data', href: '/creative?tab=status' },
     ],
   },
   {

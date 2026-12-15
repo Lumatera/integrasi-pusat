@@ -1,24 +1,18 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Activity,
   AlertCircle,
   BarChart3,
-  Clock,
-  Database,
   Film,
   Globe,
   Layers,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   Radar,
-  ShieldCheck,
   Sparkles,
   Target,
   Upload,
-  X,
 } from 'lucide-react';
 import {
   ContentPillar,
@@ -232,24 +226,20 @@ export function App() {
       // ignore storage quota errors
     }
   };
-  const [activeSection, setActiveSection] = useState<StudioSection>('overview');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawTab = searchParams.get('tab') as StudioSection | null;
+  const activeSection: StudioSection =
+    rawTab && NAV_ITEMS.some((n) => n.id === rawTab) ? rawTab : 'overview';
+  const setActiveSection = (next: StudioSection) => {
+    router.push(next === 'overview' ? '/creative' : `/creative?tab=${next}`, { scroll: false });
+  };
   const [selectedPillar, setSelectedPillar] = useState<ContentPillar | 'ALL'>('ALL');
   const [lastUpdated, setLastUpdated] = useState<string>('05 Dec 2026, 12:39 WIB');
 
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [mobileMenuOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -704,188 +694,14 @@ export function App() {
     ? `${formatShortDate(dateRange.from)} – ${formatShortDate(dateRange.to)} ${rangeYear}${periodScopeHint}`
     : 'Memuat periode';
 
-  const renderSidebarNav = (isMobile = false) => (
-    <div className="flex flex-col h-full bg-white">
-      {/* Brand Header */}
-      <div
-        className={`flex items-center justify-between px-4 py-4 border-b border-zinc-200 ${
-          !isMobile && sidebarCollapsed ? 'justify-center px-2' : ''
-        }`}
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div
-            className="w-8 h-8 rounded-lg bg-zinc-950 text-white font-bold text-sm flex items-center justify-center shrink-0 tracking-tight shadow-xs"
-            aria-hidden="true"
-          >
-            S
-          </div>
-          {(isMobile || !sidebarCollapsed) && (
-            <div className="min-w-0">
-              <div className="font-bold text-sm tracking-tight text-zinc-900 truncate">
-                Scentplus Studio
-              </div>
-              <div className="text-[11px] text-zinc-500 truncate">
-                Creative Intelligence
-              </div>
-            </div>
-          )}
-        </div>
-        {isMobile ? (
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(false)}
-            aria-label="Tutup navigasi"
-            className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
-        ) : (
-          !sidebarCollapsed && (
-            <button
-              type="button"
-              onClick={() => setSidebarCollapsed(true)}
-              aria-expanded={!sidebarCollapsed}
-              aria-label="Perkecil sidebar"
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 transition-colors"
-            >
-              <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
-            </button>
-          )
-        )}
-      </div>
-
-      {/* Navigation Groups */}
-      <nav aria-label="Navigasi Studio" className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
-        {(['Core Studio', 'Intelligence', 'Sistem'] as const).map((group) => (
-          <div key={group} className="space-y-1">
-            {(isMobile || !sidebarCollapsed) && (
-              <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                {group}
-              </div>
-            )}
-            {NAV_ITEMS.filter((item) => item.group === group).map((item) => {
-              const Icon = item.icon;
-              const active = activeSection === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveSection(item.id);
-                    if (isMobile) setMobileMenuOpen(false);
-                  }}
-                  title={item.label}
-                  aria-current={active ? 'page' : undefined}
-                  className={`w-full flex items-center gap-2.5 rounded-lg transition-all text-left ${
-                    !isMobile && sidebarCollapsed
-                      ? 'justify-center p-2.5'
-                      : 'px-3 py-2'
-                  } ${
-                    active
-                      ? 'bg-zinc-100 text-zinc-950 font-semibold border border-zinc-200/80 shadow-2xs'
-                      : 'text-zinc-600 hover:text-zinc-950 hover:bg-zinc-50 border border-transparent'
-                  }`}
-                >
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      active ? 'text-emerald-600' : 'text-zinc-400'
-                    }`}
-                  />
-                  {(isMobile || !sidebarCollapsed) && (
-                    <span className="text-xs truncate">{item.label}</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
-
-      {/* Bottom Account & Sync Status */}
-      <div className="p-3 border-t border-zinc-200 space-y-2">
-        {!isMobile && sidebarCollapsed ? (
-          <button
-            type="button"
-            onClick={() => setSidebarCollapsed(false)}
-            aria-expanded={!sidebarCollapsed}
-            aria-label="Perluas sidebar"
-            className="w-full flex justify-center p-2 rounded-lg text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100"
-          >
-            <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
-          </button>
-        ) : (
-          <div className="rounded-xl bg-zinc-50 border border-zinc-200 p-3 space-y-1.5 text-[11px]">
-            <div className="flex items-center justify-between gap-2">
-              <a
-                href="https://www.tiktok.com/@scentplus"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 font-semibold text-zinc-900 hover:text-emerald-600"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-                @scentplus
-              </a>
-              <span className="inline-flex items-center gap-1 text-zinc-500 font-mono text-[10px]">
-                <Database className="w-3 h-3 text-emerald-600" aria-hidden="true" />
-                {dbMode === 'nocodb' ? 'NocoDB Live' : 'Local'}
-              </span>
-            </div>
-            <div className="text-zinc-500 leading-snug">
-              Official Video API • Excl. Affiliate & LIVE
-            </div>
-            <div className="pt-1.5 border-t border-zinc-200/60 flex items-center gap-1 text-zinc-400 tabular-nums-mono text-[10px]">
-              <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span className="truncate">{lastUpdated}</span>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-900 flex">
-      {/* Desktop Studio Sidebar */}
-      <aside
-        className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-screen bg-white border-r border-zinc-200 transition-[width] duration-200 ${
-          sidebarCollapsed ? 'w-16' : 'w-60'
-        }`}
-      >
-        {renderSidebarNav(false)}
-      </aside>
-
-      {/* Mobile Sidebar Drawer */}
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-50 lg:hidden flex bg-black/40 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Menu navigasi"
-          onClick={() => setMobileMenuOpen(false)}
-        >
-          <div
-            className="w-64 max-w-[82vw] bg-white h-full border-r border-zinc-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {renderSidebarNav(true)}
-          </div>
-        </div>
-      )}
-
-      {/* Main Content Shell */}
+    <div className="bg-zinc-50 text-zinc-900 flex">
+      {/* Main Content Shell (navigation integrated into Pusat Integrasi sidebar) */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Modern Sticky Top Bar */}
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs border-b border-zinc-200">
+        <header className="sticky top-0 z-10 bg-white/95 backdrop-blur-xs border-b border-zinc-200">
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                aria-label="Buka navigasi"
-                className="lg:hidden p-2 rounded-lg border border-zinc-200 bg-white text-zinc-900"
-              >
-                <Menu className="w-4 h-4" aria-hidden="true" />
-              </button>
               <div className="min-w-0">
                 <h1 className="text-xl font-bold tracking-tight text-zinc-900 truncate">
                   {currentNav.label}

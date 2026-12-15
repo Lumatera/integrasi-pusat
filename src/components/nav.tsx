@@ -38,10 +38,16 @@ export function Nav({ groups }: { groups: NavGroup[] }) {
   const sp = useSearchParams();
   const qs = new URLSearchParams();
   for (const k of KEEP) { const v = sp.get(k); if (v) qs.set(k, v); }
-  const suffix = qs.toString() ? `?${qs}` : '';
+  const suffix = qs.toString() ? `${qs}` : '';
+  const tab = sp.get('tab');
+  const curFull = tab ? `${path}?tab=${tab}` : path;
   // Sub-modul aktif = alamat terpanjang yang cocok (supaya /kol/samples tidak ikut menandai /kol)
   const hrefs = groups.flatMap((g) => g.subs.map((s) => s.href));
-  const active = hrefs.filter((h) => (h === '/' ? path === '/' : path === h || path.startsWith(`${h}/`))).sort((a, b) => b.length - a.length)[0];
+  const active = hrefs.filter((h) => {
+    if (h.includes('?')) return curFull === h;
+    if (h === '/') return path === '/';
+    return path === h || path.startsWith(`${h}/`);
+  }).sort((a, b) => b.length - a.length)[0];
   const activeGroup = groups.find((g) => g.subs.some((s) => s.href === active))?.key;
   // Modul yang sedang dibuka terbuka otomatis; sisanya mengikuti klik pengguna
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -60,11 +66,14 @@ export function Nav({ groups }: { groups: NavGroup[] }) {
             </button>
             {o ? (
               <div className="nav-subs" id={id}>
-                {g.subs.map((it) => (
-                  <Link key={it.href} href={`${it.href}${suffix}`} aria-current={it.href === active ? 'page' : undefined}>
-                    {it.label}
-                  </Link>
-                ))}
+                {g.subs.map((it) => {
+                  const href = suffix ? `${it.href}${it.href.includes('?') ? '&' : '?'}${suffix}` : it.href;
+                  return (
+                    <Link key={it.href} href={href} aria-current={it.href === active ? 'page' : undefined}>
+                      {it.label}
+                    </Link>
+                  );
+                })}
               </div>
             ) : null}
           </div>
