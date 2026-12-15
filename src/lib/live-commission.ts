@@ -117,7 +117,7 @@ export function commission(cur: ReturnType<typeof organic>, tg: ReturnType<typeo
     totalUtama, totalBonus, totalDibayar: totalUtama + totalBonus, sisa: anggaran - (totalUtama + totalBonus) } };
 }
 
-// Satu langkah lengkap untuk satu bulan (dipakai halaman Komisi Host dan PDF-nya agar angkanya selalu sama)
+// Satu langkah lengkap untuk satu bulan (dipakai halaman Komisi Live dan PDF-nya agar angkanya selalu sama)
 export interface LiveMonthInput {
   params: Params; history: MonthData[]; targets: TargetRow[]; attendance: Attendance[];
   hosts: { code: string; work_type?: string | null }[];

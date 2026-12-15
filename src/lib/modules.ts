@@ -28,7 +28,7 @@ export const MODULES: Module[] = [
     key: 'live', label: 'Live', subs: [
       { key: 'dashboard', label: 'Dashboard Live', href: '/live' },
       { key: 'host', label: 'Performa Host', href: '/live/host' },
-      { key: 'komisi', label: 'Komisi Host', href: '/live/komisi', leaderOnly: true },
+      { key: 'komisi', label: 'Komisi Live', href: '/live/komisi', leaderOnly: true },
       { key: 'kalender', label: 'Kalender', href: '/live/kalender' },
       { key: 'kehadiran', label: 'Kehadiran Host', href: '/live/kehadiran' },
       { key: 'pengajuan', label: 'Pengajuan Host', href: '/live/pengajuan', leaderOnly: true },

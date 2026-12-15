@@ -2,8 +2,8 @@ import { Document, Page, Text, View, renderToBuffer } from '@react-pdf/renderer'
 import { SHIFT_WAJIB_DEFAULT, WORK_TYPE_LABEL, liveCommissionMonth, shiftWajib, type LiveMonthInput, type WorkType } from '@/lib/live-commission';
 import { intTxt, makeKit, money, moneyOrDash, pctTxt, wib, type Cell, type Signer } from '@/lib/pdf-kit';
 
-// PDF "Hasil Perhitungan Komisi Host Live · Review Tim" untuk satu bulan. Angka dihitung dengan
-// liveCommissionMonth() yang sama dengan halaman Komisi Host. Live belum punya fitur kunci,
+// PDF "Hasil Perhitungan Komisi Live · Review Tim" untuk satu bulan. Angka dihitung dengan
+// liveCommissionMonth() yang sama dengan halaman Komisi Live. Live belum punya fitur kunci,
 // jadi dokumen selalu berstatus draf (data live).
 
 export interface LivePdfInput {
@@ -54,10 +54,10 @@ function LivePdf({ month, d, signers }: LivePdfInput) {
   komisiRows.push([{ main: 'TOTAL' }, money(sm.totalDasar), pctTxt(sm.capDiv), ratio(sm.faktor), money(sm.totalUtama), money(sm.totalBonus), money(sm.totalDibayar)]);
 
   return (
-    <Document title={`Hasil Perhitungan Komisi Host Live ${month}`} author="Pusat Integrasi" creator="Pusat Integrasi">
+    <Document title={`Hasil Perhitungan Komisi Live ${month}`} author="Pusat Integrasi" creator="Pusat Integrasi">
       <Page size="A4" orientation="landscape" style={s.page}>
         <View style={s.band} />
-        <Text style={s.title}>Hasil Perhitungan Komisi Host Live · Review Tim</Text>
+        <Text style={s.title}>Hasil Perhitungan Komisi Live · Review Tim</Text>
         <Text style={s.subtitle}>Scentplus Live Commerce · Periode {month} · Draf (data live)</Text>
         <View style={s.cards}>
           {cards.map(([label, value, note]) => (

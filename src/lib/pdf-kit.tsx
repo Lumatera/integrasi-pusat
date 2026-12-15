@@ -1,7 +1,7 @@
 import { Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import type { ReactNode } from 'react';
 
-// Komponen dasar dokumen PDF review (Komisi CS, Komisi Host): A4 landscape, satu bagian per halaman,
+// Komponen dasar dokumen PDF review (Komisi CS, Komisi Live): A4 landscape, satu bagian per halaman,
 // tabel bergaris, kartu ringkasan, dan kolom tanda tangan. Warna aksen per dokumen lewat makeKit().
 // Font bawaan Helvetica hanya punya karakter Latin-1: pakai "-" dan ">=" (bukan tanda minus atau ≥ Unicode).
 

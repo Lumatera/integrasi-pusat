@@ -9,7 +9,7 @@ import { loadLiveMonth } from '../live/_lib/data';
 import { bulanLabel, shiftMonth } from './_lib';
 
 // Performa host di Beranda portal: omzet (bukan dasar organik), target, gap ke target, perkiraan komisi (Full-Time/Freelance saja), dan sesi live.
-// Komisi tetap memakai rumus Komisi Host (brief v5); host hanya melihat barisnya sendiri.
+// Komisi tetap memakai rumus Komisi Live (brief v5); host hanya melihat barisnya sendiri.
 export async function PerformaSection({ host, month, href }: { host: string; month: string; href: (m: string) => string }) {
   const [y, mo] = month.split('-').map(Number);
   const daysInMonth = new Date(Date.UTC(y, mo, 0)).getUTCDate();

@@ -13,7 +13,7 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
   const f = parseFilters(await searchParams);
   const month = monthOf(f.to);
   let d;
-  try { d = await loadLiveMonth(month); } catch (e) { return <><PageHead title="Komisi Host" /><ErrorPanel error={e} /></>; }
+  try { d = await loadLiveMonth(month); } catch (e) { return <><PageHead title="Komisi Live" /><ErrorPanel error={e} /></>; }
   const { c, tg, wtOf, ads } = liveCommissionMonth(d);
   const s = c.summary;
   const missing: string[] = [];
@@ -27,7 +27,7 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
   });
   return (
     <>
-      <PageHead title="Komisi Host" desc={`Perhitungan komisi host live ${monthLabel(month)}, alur brief v5: dasar organik × tarif utama × pengali capaian × faktor divisi, ditambah bonus kehadiran.`} bare />
+      <PageHead title="Komisi Live" desc={`Perhitungan komisi host live ${monthLabel(month)}, alur brief v5: dasar organik × tarif utama × pengali capaian × faktor divisi, ditambah bonus kehadiran.`} bare />
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <span className="small muted">Komisi dihitung per bulan kalender: <b>{monthLabel(month)}</b> (bulan dari tanggal akhir filter). Pakai pilihan &quot;Bulan ini&quot; atau &quot;Bulan lalu&quot; di filter atas.</span>
         <span className="row" style={{ gap: 12, alignItems: 'center' }}>

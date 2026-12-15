@@ -167,7 +167,7 @@ export default async function KehadiranHostPage({ searchParams }: PageProps<'/li
         </section>
 
         <section className="panel stack">
-          <div className="panel-head"><h2>Rekap kehadiran {month}</h2><p>Dipakai untuk bonus kehadiran di Komisi Host. Diperbarui otomatis tiap 5 menit dari absen yang disetujui; baris yang diedit manual di Pengaturan Live tidak ditimpa.</p></div>
+          <div className="panel-head"><h2>Rekap kehadiran {month}</h2><p>Dipakai untuk bonus kehadiran di Komisi Live. Diperbarui otomatis tiap 5 menit dari absen yang disetujui; baris yang diedit manual di Pengaturan Live tidak ditimpa.</p></div>
           <div className="table-wrap">
             <table className="t">
               <thead><tr><th>Host</th><th className="num">Hadir (hari)</th><th className="num">Izin</th><th className="num">Sakit</th><th className="num">Cuti</th><th className="num">Alpa</th><th className="num">Telat (shift)</th><th>Sumber</th></tr></thead>

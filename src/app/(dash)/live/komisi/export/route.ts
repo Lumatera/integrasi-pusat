@@ -5,7 +5,7 @@ import { renderLivePdf } from '@/lib/live-pdf';
 import type { Signer } from '@/lib/pdf-kit';
 import { loadLiveMonth } from '../../_lib/data';
 
-// Hasil perhitungan Komisi Host satu bulan sebagai PDF "Review Tim".
+// Hasil perhitungan Komisi Live satu bulan sebagai PDF "Review Tim".
 // Penandatangan dibaca dari ops_settings key 'live_report_signers' agar nama dan email tidak tersimpan di kode.
 export async function GET(req: Request) {
   const me = await getMe();
@@ -22,7 +22,7 @@ export async function GET(req: Request) {
   return new Response(new Uint8Array(pdf), {
     headers: {
       'content-type': 'application/pdf',
-      'content-disposition': `inline; filename="Hasil-Perhitungan-Komisi-Host-${month}-draf.pdf"`,
+      'content-disposition': `inline; filename="Hasil-Perhitungan-Komisi-Live-${month}-draf.pdf"`,
       'cache-control': 'no-store',
     },
   });

@@ -39,7 +39,7 @@ export default async function MisiHostPage({ searchParams }: PageProps<'/live/mi
 
   return (
     <>
-      <PageHead title="Misi Host" desc="Misi bonus video untuk host. Capaian (jumlah video, views, like, dan lainnya) dihitung otomatis dari video akun toko; bonus dicatat terpisah dari Komisi Host." bare />
+      <PageHead title="Misi Host" desc="Misi bonus video untuk host. Capaian (jumlah video, views, like, dan lainnya) dihitung otomatis dari video akun toko; bonus dicatat terpisah dari Komisi Live." bare />
       <div className="notice" role="note">
         Host menandai videonya dengan menulis <b>#host&lt;kode&gt;</b> di judul video, contoh <b>#hostsasaa</b>. Capaian dihitung dari video yang di-post dalam periode misi dan diperbarui tiap 5 menit.
         Video Shopee akun toko belum tersedia dari API Shopee; untuk misi Shopee isi angkanya lewat <i>Angka manual</i>.
