@@ -18,6 +18,8 @@ const ICON_PATHS: Record<string, string> = {
   live: 'M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5',
   kol: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
   gudang: 'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8',
+  creative: 'M15 10l4.55-2.28A1 1 0 0 1 21 8.62v6.76a1 1 0 0 1-1.45.9L15 14M5 8h8a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z',
+  happiness: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z',
   sistem: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
 };
 function NavIcon({ k }: { k: string }) {
@@ -39,10 +41,16 @@ export function Nav({ groups }: { groups: NavGroup[] }) {
   const sp = useSearchParams();
   const qs = new URLSearchParams();
   for (const k of KEEP) { const v = sp.get(k); if (v) qs.set(k, v); }
-  const suffix = qs.toString() ? `?${qs}` : '';
+  const suffix = qs.toString() ? `${qs}` : '';
+  const tab = sp.get('tab');
+  const curFull = tab ? `${path}?tab=${tab}` : path;
   // Sub-modul aktif = alamat terpanjang yang cocok (supaya /kol/samples tidak ikut menandai /kol)
   const hrefs = groups.flatMap((g) => g.subs.map((s) => s.href));
-  const active = hrefs.filter((h) => (h === '/' ? path === '/' : path === h || path.startsWith(`${h}/`))).sort((a, b) => b.length - a.length)[0];
+  const active = hrefs.filter((h) => {
+    if (h.includes('?')) return curFull === h;
+    if (h === '/') return path === '/';
+    return path === h || path.startsWith(`${h}/`);
+  }).sort((a, b) => b.length - a.length)[0];
   const activeGroup = groups.find((g) => g.subs.some((s) => s.href === active))?.key;
   // Modul yang sedang dibuka terbuka otomatis; sisanya mengikuti klik pengguna
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -61,11 +69,14 @@ export function Nav({ groups }: { groups: NavGroup[] }) {
             </button>
             {o ? (
               <div className="nav-subs" id={id}>
-                {g.subs.map((it) => (
-                  <Link key={it.href} href={`${it.href}${suffix}`} aria-current={it.href === active ? 'page' : undefined}>
-                    {it.label}
-                  </Link>
-                ))}
+                {g.subs.map((it) => {
+                  const href = suffix ? `${it.href}${it.href.includes('?') ? '&' : '?'}${suffix}` : it.href;
+                  return (
+                    <Link key={it.href} href={href} aria-current={it.href === active ? 'page' : undefined}>
+                      {it.label}
+                    </Link>
+                  );
+                })}
               </div>
             ) : null}
           </div>

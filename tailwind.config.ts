@@ -7,9 +7,18 @@ const config: Config = {
   content: [
     './src/components/team-dea/**/*.{ts,tsx}',
     './src/app/(dash)/happiness/**/*.{ts,tsx}',
+    './src/components/creative/**/*.{ts,tsx}',
+    './src/app/(dash)/creative/**/*.{ts,tsx}',
   ],
   theme: {
     extend: {
+      spacing: {
+        15: '3.75rem',
+        18: '4.5rem',
+        22: '5.5rem',
+        26: '6.5rem',
+        30: '7.5rem',
+      },
       colors: {
         scentplus: {
           forest: '#133326',

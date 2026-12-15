@@ -69,6 +69,18 @@ export const MODULES: Module[] = [
   },
   { key: 'gudang', label: 'Gudang', subs: [{ key: 'ringkasan', label: 'Ringkasan Gudang', href: '/gudang' }, { key: 'sku', label: 'SKU & Bundling', href: '/sku' }] },
   {
+    key: 'creative', label: 'Creative', subs: [
+      { key: 'studio', label: 'Studio Overview', href: '/creative' },
+      { key: 'reels', label: 'Katalog Video Resmi', href: '/creative?tab=reels' },
+      { key: 'funnel', label: 'Performa Funnel', href: '/creative?tab=funnel' },
+      { key: 'pillars', label: 'Pillars & Products', href: '/creative?tab=pillars' },
+      { key: 'intelligence', label: 'Creative Library', href: '/creative?tab=intelligence' },
+      { key: 'market', label: 'Referensi Market', href: '/creative?tab=market' },
+      { key: 'radar', label: 'Radar Kompetitor', href: '/creative?tab=radar' },
+      { key: 'status', label: 'Status Data', href: '/creative?tab=status' },
+    ],
+  },
+  {
     // Khusus akun akses penuh: perhitungan & kontrol Wild Series tanggung jawab pemilik (keputusan 7 Des 2026).
     key: 'wild', label: 'Wild Series', fullOnly: true, subs: [
       { key: 'ringkasan', label: 'Ringkasan', href: '/wild' },
@@ -115,6 +127,12 @@ export const NAV_GROUPS: NavGroupDef[] = [
   { key: 'promosi', label: 'Iklan & Promosi', items: [['ads', 'performa'], ['ads', 'target'], ['promo', 'promosi'], ['promo', 'campaign']] },
   { key: 'crm', label: 'CRM', items: [['crm', 'ringkasan'], ['crm', 'komisi'], ['crm', 'saya'], ['crm', 'happiness']] },
   { key: 'gudang', label: 'Gudang & Produk', items: [['gudang', 'ringkasan'], ['gudang', 'sku']] },
+  {
+    key: 'creative', label: 'Creative', items: [
+      ['creative', 'studio'], ['creative', 'reels'], ['creative', 'funnel'], ['creative', 'pillars'],
+      ['creative', 'intelligence'], ['creative', 'market'], ['creative', 'radar'], ['creative', 'status'],
+    ],
+  },
   {
     key: 'wild', label: 'Wild Series', items: [
       ['wild', 'ringkasan'], ['wild', 'penjualan'], ['wild', 'target'], ['wild', 'kontrol'], ['wild', 'pengajuan'], ['wild', 'stok'],
