@@ -133,9 +133,24 @@ export async function saveAdsCostAction(_: LState | undefined, f: FormData): Pro
 
 export async function saveParamsAction(_: LState | undefined, f: FormData): Promise<LState> {
   const g = await editGuard('live'); if ('error' in g) return { error: g.error };
-  const pctv = (k: string) => { const n = Number(str(f, k).replace(',', '.')); return Number.isFinite(n) && n >= 0 && n <= 100 ? n / 100 : NaN; };
-  const p = { tarif_utama: pctv('tarif_utama'), faktor_divisi_bawah: Number(str(f, 'faktor_divisi_bawah').replace(',', '.')), plafon_total: pctv('plafon_total'), plafon_bonus: pctv('plafon_bonus'), shift_wajib: Number(str(f, 'shift_wajib')) };
-  if (Object.values(p).some((v) => !Number.isFinite(v)) || p.faktor_divisi_bawah > 1 || p.shift_wajib < 1 || p.shift_wajib > 31) return { error: 'Periksa lagi isian parameter.' };
+  // Terima "1,3", "1.3", "1,3 %"; kosong atau teks lain ditolak dengan nama kolomnya.
+  const dec = (k: string) => { const v = str(f, k).replace(/[%\s]/g, '').replace(',', '.'); return v === '' ? NaN : Number(v); };
+  const pc = (k: string) => Math.round(dec(k) * 10_000) / 1_000_000; // persen → pecahan, tanpa sisa floating point
+  const p = {
+    tarif_utama: pc('tarif_utama'), faktor_divisi_bawah: dec('faktor_divisi_bawah'),
+    plafon_total: pc('plafon_total'), plafon_bonus: pc('plafon_bonus'),
+    // Kolom shift diformat ribuan oleh NumberInputs ("1.000"), jadi buang pemisah sebelum dibaca
+    shift_wajib: Number(str(f, 'shift_wajib').replace(/\D/g, '') || NaN),
+  };
+  const bad: string[] = [];
+  const pctOk = (v: number) => Number.isFinite(v) && v >= 0 && v <= 1;
+  if (!pctOk(p.tarif_utama)) bad.push('tarif utama (0–100%)');
+  if (!(Number.isFinite(p.faktor_divisi_bawah) && p.faktor_divisi_bawah >= 0 && p.faktor_divisi_bawah <= 1)) bad.push('faktor divisi (0–1, mis. 0,8)');
+  if (!pctOk(p.plafon_total)) bad.push('plafon total (0–100%)');
+  if (!pctOk(p.plafon_bonus)) bad.push('plafon bonus (0–100%)');
+  // Satu hari bisa lebih dari satu shift, jadi batas atasnya 3 shift × 31 hari
+  if (!(Number.isInteger(p.shift_wajib) && p.shift_wajib >= 1 && p.shift_wajib <= 93)) bad.push('shift wajib (bilangan bulat 1–93)');
+  if (bad.length) return { error: `Periksa lagi isian: ${bad.join(', ')}.` };
   const { data: cur } = await db().from('ops_settings').select('value').eq('key', 'live_commission').maybeSingle();
   const value = { ...(cur?.value ?? {}), ...p };
   const { error } = await db().from('ops_settings').upsert({ key: 'live_commission', value, updated_at: new Date().toISOString() });

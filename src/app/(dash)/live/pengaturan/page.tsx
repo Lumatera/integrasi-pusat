@@ -375,7 +375,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
 
         <section className="panel stack">
           <h2>Parameter komisi</h2>
-          <p className="small muted">Berlaku untuk semua bulan. Nilai awal sama dengan Dashboard Live Host (brief v5).</p>
+          <p className="small muted">Berlaku untuk semua bulan. Persen boleh pakai koma (1,3); faktor divisi 0–1; shift wajib = jumlah shift per bulan (1–93, boleh lebih dari jumlah hari bila ada 2 shift sehari).</p>
           <ActionForm action={saveParamsAction} submit="Simpan parameter">
             <fieldset disabled={disabled} className="row" style={{ border: 0, padding: 0, margin: 0, gap: 12, flexWrap: 'wrap' }}>
               <label className="stack small" style={{ gap: 4 }}>Tarif utama (%)<input name="tarif_utama" defaultValue={String(+(p.tarif_utama * 100).toFixed(3))} /></label>
