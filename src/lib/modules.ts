@@ -105,6 +105,7 @@ export const MODULES: Module[] = [
     key: 'sistem', label: 'Sistem', fullOnly: true, subs: [
       { key: 'health', label: 'Sync & Data Health', href: '/health' },
       { key: 'decisions', label: 'Decision Center', href: '/decisions' },
+      { key: 'audit', label: 'Audit & Chat', href: '/audit' },
       { key: 'settings', label: 'Settings', href: '/settings' },
       { key: 'api', label: 'Dokumentasi API', href: '/dokumentasi-api' },
     ],
@@ -144,7 +145,7 @@ export const NAV_GROUPS: NavGroupDef[] = [
       ['wild', 'pembayaran'], ['wild', 'finance'], ['wild', 'report'], ['wild', 'rekonsiliasi'], ['wild', 'panduan'],
     ],
   },
-  { key: 'sistem', label: 'Sistem', items: [['sistem', 'health'], ['sistem', 'decisions'], ['sistem', 'settings'], ['sistem', 'api']] },
+  { key: 'sistem', label: 'Sistem', items: [['sistem', 'health'], ['sistem', 'decisions'], ['sistem', 'audit'], ['sistem', 'settings'], ['sistem', 'api']] },
 ];
 
 export const ACCESS_MODULES =MODULES.filter((m) => !m.fullOnly && !m.hostOnly).map((m) => ({ key: m.key, label: m.label }));
