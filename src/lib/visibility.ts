@@ -39,22 +39,34 @@ const PHONE_KEY = /(phone|hp|msisdn|whatsapp|wa_?(number|id)|telp|telepon|nomor|
 // "name"/"nama" hanya disamarkan bila objeknya juga berisi nomor telepon (supaya nama produk tidak ikut tersamar)
 const NAME_KEY = /^(name|nama|display_?name|title)$/i;
 
-function maskString(key: string, v: string, hasPhone: boolean): string {
+function maskString(key: string, v: string, hasPhone: boolean, inPerson = false): string {
   if (/email/i.test(key)) return maskEmail(v);
-  if (PERSON_KEY.test(key) || (hasPhone && NAME_KEY.test(key))) return maskPhone(maskName(v));
+  if (inPerson || PERSON_KEY.test(key) || (hasPhone && NAME_KEY.test(key))) return maskEmail(maskPhone(maskName(v)));
   return maskEmail(maskPhone(v));   // teks bebas (isi chat, catatan): nomor & email di dalamnya ikut tersamar
 }
 
-/** Samarkan data pribadi pembeli di hasil JSON (rekursif). Angka dan struktur tidak berubah. */
-export function maskPii<T>(value: T, key = ''): T {
-  if (typeof value === 'string') return maskString(key, value, false) as T;
-  if (Array.isArray(value)) return value.map((x) => maskPii(x, key)) as T;
+const phoneLike = (v: unknown) => (typeof v === 'string' || typeof v === 'number') && String(v).replace(/\D/g, '').length >= 8;
+
+/**
+ * Samarkan data pribadi pembeli di hasil JSON (rekursif). Struktur tetap; angka biasa tetap.
+ * - nomor di kunci telepon disamarkan walau tipenya number (jadi string tersamar)
+ * - semua teks di bawah kunci orang (customer: { name, city, … }) ikut disamarkan (inPerson diwariskan ke anak)
+ */
+export function maskPii<T>(value: T, key = '', inPerson = false): T {
+  if (typeof value === 'string') return maskString(key, value, false, inPerson) as T;
+  if (typeof value === 'number') return (PHONE_KEY.test(key) && phoneLike(value) ? maskPhone(String(value)) : value) as T;
+  if (Array.isArray(value)) return value.map((x) => maskPii(x, key, inPerson)) as T;
   if (value && typeof value === 'object') {
     const obj = value as Record<string, unknown>;
-    const hasPhone = Object.entries(obj).some(([k, v]) => PHONE_KEY.test(k) && typeof v === 'string' && /\d{8,}/.test(v.replace(/\D/g, '')));
+    const hasPhone = Object.entries(obj).some(([k, v]) => PHONE_KEY.test(k) && phoneLike(v));
     const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(obj)) out[k] = typeof v === 'string' ? maskString(k, v, hasPhone) : maskPii(v, k);
+    for (const [k, v] of Object.entries(obj)) {
+      out[k] = typeof v === 'string' ? maskString(k, v, hasPhone, inPerson) : maskPii(v, k, inPerson || PERSON_KEY.test(k));
+    }
     return out as T;
   }
   return value;
 }
+
+/** Payload Customer Happiness untuk akun ini: utuh bila boleh melihat data pembeli, selain itu disamarkan. */
+export const piiFor = <T>(me: Who, payload: T): T => (seesPii(me) ? payload : maskPii(payload));

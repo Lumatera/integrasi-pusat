@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getMe, canViewSub } from '@/lib/access';
 import { findSub } from '@/lib/modules';
+import { piiFor } from '@/lib/visibility';
 import { fetchWacommerceOrdersServer } from '@/lib/happiness/wacommerce';
 
 export async function GET() {
@@ -12,11 +13,11 @@ export async function GET() {
   }
 
   const res = await fetchWacommerceOrdersServer();
-  return NextResponse.json({
+  return NextResponse.json(piiFor(me, {
     ok: true,
     source: res.source,
     syncedAt: res.syncedAt,
     reason: res.reason,
     data: res.orders,
-  });
+  }));
 }

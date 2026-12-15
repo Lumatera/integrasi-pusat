@@ -1,5 +1,6 @@
 import { canEditModule, requirePage } from '@/lib/access';
 import { db } from '@/lib/db';
+import { piiFor } from '@/lib/visibility';
 import { TRI_KPI_KEY, type TriKpiInput } from '@/lib/happiness/tri-kpi';
 import { PageHead } from '@/components/page-head';
 import {
@@ -61,7 +62,7 @@ export default async function CustomerHappinessPage() {
       />
 
       <HappinessShell
-        initialOrders={ordersRes.orders}
+        initialOrders={piiFor(me, ordersRes.orders)}
         initialChatsByDate={chatsRes.byDate}
         initialWahaStatus={chatsRes.wahaStatus}
         initialSource={ordersRes.source}

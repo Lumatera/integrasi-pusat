@@ -40,3 +40,16 @@ describe('penyamaran', () => {
     expect(maskPii({ customer_name: 'Siti Aminah', alamat: 'Jl Melati 5' })).toEqual({ customer_name: 'Si** Am****', alamat: 'J* Me**** 5' });
   });
 });
+
+describe('maskPii — celah dari review keamanan', () => {
+  it('menyamarkan nomor bertipe number di kunci telepon', () => {
+    expect(maskPii({ phone: 6281234567889, qty: 12345678 })).toEqual({ phone: '6281******889', qty: 12345678 });
+  });
+  it('menyamarkan semua teks di dalam objek pelanggan', () => {
+    const out = maskPii({ customer: { name: 'Budi Santoso', city: 'Bandung', mail: 'budi@mail.com' }, product: { name: 'Parfum Wangi' } });
+    expect(out.customer.name).toBe('Bu** Sa*****');
+    expect(out.customer.city).toBe('Ba*****');
+    expect(out.customer.mail).not.toContain('budi@');
+    expect(out.product.name).toBe('Parfum Wangi');
+  });
+});
