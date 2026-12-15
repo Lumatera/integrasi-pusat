@@ -55,7 +55,7 @@ import { ProductDrilldownDrawer } from './components/ProductDrilldownDrawer';
 import { CsvImportModal } from './components/CsvImportModal';
 import { FunnelPerformanceSection } from './components/FunnelPerformanceSection';
 import { StatusDataSection } from './components/StatusDataSection';
-import { DateRangePicker, DateRangeValue, buildPresetRange } from './components/DateRangePicker';
+import { DateRangePicker, DateRangeValue, DatePresetId, buildPresetRange } from './components/DateRangePicker';
 import { MarketReferenceSection } from './components/MarketReferenceSection';
 import { CompetitorRadarSection } from './components/CompetitorRadarSection';
 
@@ -216,7 +216,18 @@ export function App() {
   const [dbMode, setDbMode] = useState<'nocodb' | 'local'>('nocodb');
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
-  const [dateRange, setDateRange] = useState<DateRangeValue>(loadSavedDateRange);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [dateRange, setDateRange] = useState<DateRangeValue>(() => {
+    const p = searchParams.get('preset') as DatePresetId | null;
+    const f = searchParams.get('from');
+    const t = searchParams.get('to');
+    const validPresets: DatePresetId[] = ['last_30', 'last_7', 'this_month', 'last_month', 'all', 'custom'];
+    if (p && validPresets.includes(p) && f && t && /^\d{4}-\d{2}-\d{2}$/.test(f) && /^\d{4}-\d{2}-\d{2}$/.test(t)) {
+      return p === 'custom' ? { preset: 'custom', from: f, to: t, label: `${f} – ${t}` } : buildPresetRange(p, f, t);
+    }
+    return loadSavedDateRange();
+  });
 
   const handleDateRangeChange = (next: DateRangeValue) => {
     setDateRange(next);
@@ -225,14 +236,22 @@ export function App() {
     } catch {
       // ignore storage quota errors
     }
+    const qs = new URLSearchParams(searchParams.toString());
+    qs.set('preset', next.preset);
+    qs.set('from', next.from);
+    qs.set('to', next.to);
+    router.replace(`/creative?${qs.toString()}`, { scroll: false });
   };
-  const router = useRouter();
-  const searchParams = useSearchParams();
+
   const rawTab = searchParams.get('tab') as StudioSection | null;
   const activeSection: StudioSection =
     rawTab && NAV_ITEMS.some((n) => n.id === rawTab) ? rawTab : 'overview';
   const setActiveSection = (next: StudioSection) => {
-    router.push(next === 'overview' ? '/creative' : `/creative?tab=${next}`, { scroll: false });
+    const qs = new URLSearchParams(searchParams.toString());
+    if (next === 'overview') qs.delete('tab');
+    else qs.set('tab', next);
+    const q = qs.toString();
+    router.push(q ? `/creative?${q}` : '/creative', { scroll: false });
   };
   const [selectedPillar, setSelectedPillar] = useState<ContentPillar | 'ALL'>('ALL');
   const [lastUpdated, setLastUpdated] = useState<string>('05 Dec 2026, 12:39 WIB');

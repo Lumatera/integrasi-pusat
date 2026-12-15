@@ -1,7 +1,7 @@
 'use client';
 
 import './tailwind.css';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CustomerHappinessModule } from '@/components/team-dea/components/CustomerHappinessModule';
 import { mockCustomerHappinessSummary } from '@/components/team-dea/data/mockData';
@@ -65,17 +65,19 @@ export function HappinessShell({
       <HappinessTabs active="overview" />
 
       <div className="team-dea-scope bg-[#F8FAFC] text-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80">
-        <CustomerHappinessModule
-          summary={mockCustomerHappinessSummary}
-          orders={orders}
-          chatsByDate={chatsByDate}
-          wahaStatus={wahaStatus}
-          dataSource={dataSource}
-          syncedAt={syncedAt}
-          isSyncing={isSyncing}
-          onRefreshLive={handleRefreshLive}
-          onOpenLiveChats={() => router.push('/happiness/live-chat')}
-        />
+        <Suspense fallback={<div className="p-6 text-xs text-slate-500">Memuat Overview…</div>}>
+          <CustomerHappinessModule
+            summary={mockCustomerHappinessSummary}
+            orders={orders}
+            chatsByDate={chatsByDate}
+            wahaStatus={wahaStatus}
+            dataSource={dataSource}
+            syncedAt={syncedAt}
+            isSyncing={isSyncing}
+            onRefreshLive={handleRefreshLive}
+            onOpenLiveChats={() => router.push('/happiness/live-chat')}
+          />
+        </Suspense>
       </div>
     </div>
   );

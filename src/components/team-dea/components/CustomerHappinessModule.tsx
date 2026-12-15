@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { CustomerHappinessSummary, DatePreset } from '../types';
 import { WacommerceOrderRecord, DailyChatSummary, WahaSyncStatus } from '../services/crmDataSource';
 import { computeHappinessFromOrders } from '../services/happinessDataSource';
@@ -106,21 +107,72 @@ export const CustomerHappinessModule: React.FC<CustomerHappinessModuleProps> = (
   const [isCheckingDb, setIsCheckingDb] = useState<boolean>(false);
   const checkedPhonesRef = useRef<Set<string>>(new Set());
 
-  // Date Range Filter State (Default to current WIB month MTD)
+  // Date Range Filter State (persisted in URL query params & localStorage)
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [wibToday] = useState<string>(() =>
     new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10)
   );
   const wibMonthStart = `${wibToday.slice(0, 7)}-01`;
-  const [datePreset, setDatePreset] = useState<DatePreset>('mtd');
-  const [startDate, setStartDate] = useState<string>(wibMonthStart);
-  const [endDate, setEndDate] = useState<string>(wibToday);
+  const [initialDateState] = useState<{ preset: DatePreset; start: string; end: string }>(() => {
+    const validPresets: DatePreset[] = ['all', '30d', '7d', 'mtd', 'prev_month', 'custom'];
+    const spPreset = searchParams.get('preset') as DatePreset | null;
+    const spFrom = searchParams.get('from');
+    const spTo = searchParams.get('to');
+    if (
+      spPreset &&
+      validPresets.includes(spPreset) &&
+      spFrom &&
+      spTo &&
+      /^\d{4}-\d{2}-\d{2}$/.test(spFrom) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(spTo)
+    ) {
+      return { preset: spPreset, start: spFrom, end: spTo };
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('teamdea_happiness_date_range_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw) as { preset?: DatePreset; start?: string; end?: string };
+          if (parsed?.preset && validPresets.includes(parsed.preset) && parsed.start && parsed.end) {
+            return { preset: parsed.preset, start: parsed.start, end: parsed.end };
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+    return { preset: 'mtd', start: wibMonthStart, end: wibToday };
+  });
+  const [datePreset, setDatePreset] = useState<DatePreset>(initialDateState.preset);
+  const [startDate, setStartDate] = useState<string>(initialDateState.start);
+  const [endDate, setEndDate] = useState<string>(initialDateState.end);
 
   const handleApplyDateRange = (start?: string, end?: string, preset?: DatePreset) => {
+    const nextPreset = preset ?? datePreset;
+    const nextStart = start ?? startDate;
+    const nextEnd = end ?? endDate;
     if (preset) setDatePreset(preset);
     if (start) setStartDate(start);
     if (end) setEndDate(end);
     setPage(0);
     setSelectedCampaignId(null);
+    try {
+      localStorage.setItem(
+        'teamdea_happiness_date_range_v1',
+        JSON.stringify({ preset: nextPreset, start: nextStart, end: nextEnd })
+      );
+    } catch {
+      // ignore storage errors
+    }
+    const qs = new URLSearchParams(searchParams.toString());
+    qs.set('preset', nextPreset);
+    if (nextStart) qs.set('from', nextStart);
+    else qs.delete('from');
+    if (nextEnd) qs.set('to', nextEnd);
+    else qs.delete('to');
+    router.replace(`${pathname}?${qs.toString()}`, { scroll: false });
   };
 
   // Compute live datasets directly from WACommerce API orders + chats summary + NocoDB repeat cross-check
