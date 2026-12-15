@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { cplRatio, ratioScore, roasRatio, scoreTriKpi, TRI_BASELINE_OKT, TRI_DEFAULT_INPUT, withTriDefaults } from './tri-kpi';
+import { cplRatio, ratioScore, roasRatio, scoreTriKpi, withTriDefaults } from './tri-kpi';
 
-const act = { revenue: TRI_BASELINE_OKT.revenue, chats: 448, leads: 209, paid: 222, campaigns: 28 };
+const act = { revenue: 100_000_000, chats: 500, leads: 40, paid: 450, campaigns: 30 };
+// Bulan lalu sama persis dengan bulan ini → target default = actual → capaian 100%.
+const TRI_DEFAULT_INPUT = withTriDefaults(null, act);
 
 describe('tri-kpi', () => {
   it('rasio dibatasi 120%', () => {
@@ -21,7 +23,7 @@ describe('tri-kpi', () => {
     expect(cplRatio(20000, 10000)).toBe(0.5);
   });
 
-  it('baseline Oktober = 100% untuk revenue, chat, eksekusi campaign', () => {
+  it('target default = actual bulan lalu → 100% untuk revenue, chat, eksekusi campaign', () => {
     const r = scoreTriKpi(TRI_DEFAULT_INPUT, act, null);
     const by = Object.fromEntries(r.rows.map((x) => [x.key, x.skor]));
     expect(by.revenue).toBe(30);
@@ -34,7 +36,7 @@ describe('tri-kpi', () => {
   });
 
   it('semua terisi penuh = 100, maksimal 120', () => {
-    const full = withTriDefaults({
+    const full = withTriDefaults({ ...TRI_DEFAULT_INPUT,
       planningPct: 100, trackingPct: 100, adSpend: 6_000_000, paidRevenue: 9_000_000, paidLeads: 600, cplTarget: 10_000, efficiencyPct: 100,
       community: { plan: 4, actual: 4 }, social: { plan: 10, actual: 10 }, cta: { plan: 5, actual: 5 },
     });
@@ -44,8 +46,14 @@ describe('tri-kpi', () => {
     expect(scoreTriKpi(max, { ...act, revenue: 1e9, chats: 9999, campaigns: 99 }, null).total).toBe(120);
   });
 
+  it('target kosong tanpa data bulan lalu → skor null, isian manual menang', () => {
+    expect(withTriDefaults(null, null).targetRevenue).toBe(0);
+    expect(scoreTriKpi(withTriDefaults(null, null), act, null).rows[0].skor).toBeNull();
+    expect(withTriDefaults({ targetRevenue: 80e6 }, act).targetRevenue).toBe(80e6);
+  });
+
   it('growth bonus ≥30%, isian manual mengalahkan otomatis', () => {
-    const r = scoreTriKpi(withTriDefaults({ prevRevenue: 40_000_000 }), { ...act, revenue: 52_000_000 }, 1);
+    const r = scoreTriKpi(withTriDefaults({ prevRevenue: 40_000_000 }, act), { ...act, revenue: 52_000_000 }, 1);
     expect(r.growth).toBeCloseTo(0.3);
     expect(r.growthEligible).toBe(true);
     expect(scoreTriKpi(TRI_DEFAULT_INPUT, { ...act, revenue: 60e6 }, 50e6).growthEligible).toBe(false);

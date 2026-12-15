@@ -6,8 +6,9 @@ export const TRI_KPI_KEY = 'happiness_tri_kpi';
 export const TRI_CAP = 1.2;
 export const TRI_GROWTH_MIN = 0.3;
 
-/** Baseline Oktober 2026 (dari attribution okt: 28 campaign). Dipakai sebagai target default. */
-export const TRI_BASELINE_OKT = { revenue: 53_275_260, chats: 448, leads: 209, paid: 222, campaigns: 28 };
+// Semua actual berasal dari data dashboard (order WACommerce ber-campaign).
+// Target default = actual bulan sebelumnya (dokumen KPI: target dasar = baseline bulan lalu).
+// Komisi pertama yang dihitung: November 2026.
 
 export type EngagementItem = { plan: number; actual: number };
 
@@ -36,9 +37,9 @@ export type TriKpiInput = {
 };
 
 export const TRI_DEFAULT_INPUT: TriKpiInput = {
-  targetRevenue: TRI_BASELINE_OKT.revenue,
-  targetChats: TRI_BASELINE_OKT.chats,
-  targetCampaigns: TRI_BASELINE_OKT.campaigns,
+  targetRevenue: 0,
+  targetChats: 0,
+  targetCampaigns: 0,
   prevRevenue: null,
   planningPct: null,
   trackingPct: null,
@@ -172,12 +173,18 @@ export function scoreTriKpi(inp: TriKpiInput, act: TriKpiActuals, prevRevenueAut
   return { rows, total, bobotTerisi, roas, cpl, growth, growthEligible: growth == null ? null : growth >= TRI_GROWTH_MIN };
 }
 
-/** Gabungkan isian tersimpan dengan default (isian lama/parsial tetap aman). */
-export function withTriDefaults(v: Partial<TriKpiInput> | null | undefined): TriKpiInput {
+/**
+ * Gabungkan isian tersimpan dengan default (isian lama/parsial tetap aman).
+ * Target yang belum diisi memakai actual bulan sebelumnya (`prev`).
+ */
+export function withTriDefaults(v: Partial<TriKpiInput> | null | undefined, prev?: TriKpiActuals | null): TriKpiInput {
   const d = TRI_DEFAULT_INPUT;
   return {
     ...d,
     ...(v ?? {}),
+    targetRevenue: v?.targetRevenue || prev?.revenue || 0,
+    targetChats: v?.targetChats || prev?.chats || 0,
+    targetCampaigns: v?.targetCampaigns || prev?.campaigns || 0,
     community: { ...d.community, ...(v?.community ?? {}) },
     social: { ...d.social, ...(v?.social ?? {}) },
     cta: { ...d.cta, ...(v?.cta ?? {}) },

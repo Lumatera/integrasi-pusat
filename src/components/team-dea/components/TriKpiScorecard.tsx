@@ -2,7 +2,7 @@
 
 import { useActionState, useMemo, useState } from 'react';
 import { saveTriKpiAction } from '@/app/(dash)/happiness/actions';
-import { scoreTriKpi, TRI_BASELINE_OKT, TRI_CAP, TRI_GROWTH_MIN, withTriDefaults, type TriKpiInput } from '@/lib/happiness/tri-kpi';
+import { scoreTriKpi, TRI_CAP, TRI_GROWTH_MIN, withTriDefaults, type TriKpiInput } from '@/lib/happiness/tri-kpi';
 import type { WacommerceOrderRecord } from '../services/crmDataSource';
 import { computeTriKpiActuals } from '../services/happinessDataSource';
 import { formatCurrencyIDR } from '../utils/formatters';
@@ -38,17 +38,14 @@ function Field({ name, label, value, hint, decimal }: { name: string; label: str
 }
 
 export function TriKpiScorecard({ orders, months, canEdit }: Props) {
-  const [month, setMonth] = useState(wibMonth());
+  // Komisi dihitung untuk bulan yang sudah selesai → default bulan lalu (Desember dibuka = November).
+  const [month, setMonth] = useState(() => prevMonthOf(wibMonth()));
   const [state, action, pending] = useActionState(saveTriKpiAction, undefined);
 
-  const input = useMemo(() => withTriDefaults(months[month]), [months, month]);
   const act = useMemo(() => computeTriKpiActuals(orders, month), [orders, month]);
-  const prevAuto = useMemo(() => {
-    const p = prevMonthOf(month);
-    // Oktober 2026 = baseline resmi dokumen KPI (Rp53.275.260).
-    if (p === '2026-10') return TRI_BASELINE_OKT.revenue;
-    return computeTriKpiActuals(orders, p).revenue || null;
-  }, [orders, month]);
+  const prevAct = useMemo(() => computeTriKpiActuals(orders, prevMonthOf(month)), [orders, month]);
+  const prevAuto = prevAct.revenue || null;
+  const input = useMemo(() => withTriDefaults(months[month], prevAct), [months, month, prevAct]);
   const res = useMemo(() => scoreTriKpi(input, act, prevAuto), [input, act, prevAuto]);
   const saved = !!months[month];
 
@@ -136,22 +133,22 @@ export function TriKpiScorecard({ orders, months, canEdit }: Props) {
       </div>
       <p className="text-2xs text-slate-500">
         Skor = min(Actual ÷ Target, 120%) × Bobot. Actual revenue, chat, dan campaign dihitung otomatis dari order ber-campaign resmi
-        (sama dengan tabel Performa Seluruh Campaign; Meta Ads dan tanpa atribusi tidak dihitung). Bulan ini: {act.leads} leads, {act.paid} paid.
+        (sama dengan tabel Performa Seluruh Campaign; Meta Ads dan tanpa atribusi tidak dihitung). Data dashboard {month}: {act.leads} leads, {act.paid} paid.
         Paid revenue adalah bagian dari total revenue, tidak dihitung dua kali. ROAS di bawah minimum diberi skor 0.
       </p>
 
       {canEdit ? (
         <details className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5" open={!saved}>
           <summary className="cursor-pointer text-xs font-bold text-slate-900">
-            Isian KPI {month} {saved ? '' : '(belum disimpan, memakai target baseline Oktober)'}
+            Isian KPI {month} {saved ? '' : `(belum disimpan, target = actual ${prevMonthOf(month)})`}
           </summary>
           <form key={month} action={action} className="mt-3 space-y-4">
             <input type="hidden" name="month" value={month} />
             <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <legend className="mb-1 text-2xs font-bold text-slate-700">Target</legend>
-              <Field name="targetRevenue" label="Target revenue (Rp)" value={input.targetRevenue} />
-              <Field name="targetChats" label="Target chat" value={input.targetChats} />
-              <Field name="targetCampaigns" label="Target campaign" value={input.targetCampaigns} />
+              <Field name="targetRevenue" label="Target revenue (Rp)" value={input.targetRevenue} hint={`Actual ${prevMonthOf(month)}: ${formatCurrencyIDR(prevAct.revenue)}`} />
+              <Field name="targetChats" label="Target chat" value={input.targetChats} hint={`Actual ${prevMonthOf(month)}: ${prevAct.chats}`} />
+              <Field name="targetCampaigns" label="Target campaign" value={input.targetCampaigns} hint={`Actual ${prevMonthOf(month)}: ${prevAct.campaigns}`} />
               <Field name="prevRevenue" label="Revenue bulan lalu (Rp)" value={input.prevRevenue} hint={`Kosong = otomatis (${prevAuto ? formatCurrencyIDR(prevAuto) : 'tidak ada data'})`} />
             </fieldset>
             <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-4">

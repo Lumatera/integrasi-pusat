@@ -1819,7 +1819,7 @@ export const CustomerHappinessModule: React.FC<CustomerHappinessModuleProps> = (
               </p>
             </div>
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-2xs font-semibold bg-[#e6f4ee] text-[#127a60] border border-emerald-200">
-              Baseline Oktober 2026
+              Target = actual bulan lalu
             </span>
           </div>
 
