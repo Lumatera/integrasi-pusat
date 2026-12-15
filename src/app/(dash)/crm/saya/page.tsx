@@ -6,7 +6,7 @@ import { dateTime, int, pct, rp, rp2 } from '@/lib/format';
 import { parseFilters } from '@/lib/filters';
 import { RULES, crmCommission } from '@/lib/crm-commission';
 import { monthLabel, monthOf } from '../../live/_lib/data';
-import { loadCrmMonth, resolveCs } from '../_data';
+import { loadCrmBanks, loadCrmMonth, resolveCs } from '../_data';
 
 const TIERS = [15_000_000, 40_000_000, 65_000_000, 100_000_000];
 const TIER_RATE = ['1%', '1,5%', '2%', '2,5%'];
@@ -55,6 +55,8 @@ export default async function CrmSayaPage({ searchParams }: PageProps<'/crm/saya
   const omzet = r?.omzet ?? 0;
   const next = TIERS.findIndex((t) => omzet < t);
   const t = c.team;
+  // Hanya rekening milik CS ini (difilter di query, bukan di tampilan).
+  const myBank = (await loadCrmBanks(csId).catch(() => null))?.byCs.get(csId) ?? null;
 
   return (
     <>
@@ -72,6 +74,13 @@ export default async function CrmSayaPage({ searchParams }: PageProps<'/crm/saya
         <Kpi label="Lead baru" cur={m ? (m.counts?.new_lead ?? 0) : null} f="int" />
         <Kpi label="Outbound" cur={m ? m.outbound : null} f="int" />
         <Kpi label="Perkiraan komisi bersih" cur={r?.bersih ?? 0} f="rp" note={lock ? 'final' : 'sementara'} />
+      </section>
+
+      <section className="panel">
+        <div className="panel-head"><h2>Rekening penerima komisi</h2><p>Komisi bersih ditransfer ke rekening ini. Kalau ada yang salah, hubungi leader CRM.</p></div>
+        {myBank
+          ? <p>{myBank.bank} · <span className="mono">{myBank.account_no}</span> · a.n. {myBank.account_name}</p>
+          : <p className="muted">Rekening belum terdaftar. Kirim data rekening ke leader CRM.</p>}
       </section>
 
       <div className="grid grid-2">

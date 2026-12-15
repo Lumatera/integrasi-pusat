@@ -10,11 +10,13 @@ export interface CrmPdfInput {
   month: string;
   d: CrmMonth;
   lock: { locked_by: string | null; locked_at: string } | null;
+  // Rekening penerima per ID CS Wacommerce, plus leader. Kosong = bagian rekening tidak dicetak.
+  banks?: { byCs: Map<number, { bank: string; account_no: string; account_name: string }>; leader: { bank: string; account_no: string; account_name: string } | null };
 }
 
 const { s, Table, Section } = makeKit({ accent: '#0f6b5c', head: '#edf3f4', card: '#f3f7f7', line: '#a9b7bf' });
 
-function CrmPdf({ month, d, lock }: CrmPdfInput) {
+function CrmPdf({ month, d, lock, banks }: CrmPdfInput) {
   const c = crmCommission(d);
   const t = c.team;
   const status = lock ? 'Final (terkunci)' : 'Draf';
@@ -34,6 +36,12 @@ function CrmPdf({ month, d, lock }: CrmPdfInput) {
     ...c.rows.map((r) => [r.name.toUpperCase(), money(r.bruto), money(r.pph), money(r.bersih)]),
     [leaderLabel.toUpperCase(), money(c.leader.bruto), money(c.leader.pph), money(c.leader.bersih)],
   ];
+  const bankRow = (name: string, bersih: number, b: { bank: string; account_no: string; account_name: string } | null | undefined): Cell[] =>
+    [name.toUpperCase(), money(bersih), b?.bank ?? '-', b?.account_no ?? 'belum ada', b?.account_name ?? '-'];
+  const bankRows: Cell[][] = banks ? [
+    ...c.rows.map((r) => bankRow(r.name, r.bersih, banks.byCs.get(r.id))),
+    bankRow(leaderLabel, c.leader.bersih, banks.leader),
+  ] : [];
 
   return (
     <Document title={`Hasil Perhitungan Komisi CRM ${month}`} author="Pusat Integrasi" creator="Pusat Integrasi">
@@ -73,6 +81,15 @@ function CrmPdf({ month, d, lock }: CrmPdfInput) {
           { label: 'Komisi bersih (Rp)', w: 25.5, right: true, bold: true, shade: true },
         ]} />
       </Section>
+
+      {bankRows.length ? (
+        <Section title="Rekening penerima">
+          <Table rows={bankRows} cols={[
+            { label: 'Penerima', w: 24 }, { label: 'Komisi bersih (Rp)', w: 18, right: true, bold: true }, { label: 'Bank', w: 12 },
+            { label: 'Nomor rekening', w: 20 }, { label: 'Nama pemilik rekening', w: 26 },
+          ]} />
+        </Section>
+      ) : null}
 
       <Section title="Dasar perhitungan">
         <Table cols={[{ label: 'Keterangan', w: 58 }, { label: 'Nilai', w: 42 }]} rows={[

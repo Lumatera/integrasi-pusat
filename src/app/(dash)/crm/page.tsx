@@ -9,7 +9,7 @@ import { RULES, crmCommission } from '@/lib/crm-commission';
 import { monthLabel, monthOf } from '../live/_lib/data';
 import { db } from '@/lib/db';
 import { linkCrmAccount, lockCrmMonth, saveCrmCheck, saveCrmTarget, unlockCrmMonth } from './actions';
-import { loadCrmMonth } from './_data';
+import { loadCrmBanks, loadCrmMonth, type CrmBank } from './_data';
 
 
 export default async function CrmKomisiPage({ searchParams }: PageProps<'/crm'>) {
@@ -26,8 +26,12 @@ export default async function CrmKomisiPage({ searchParams }: PageProps<'/crm'>)
   if (!c.hasMetrics) missing.push('metrik poin, lead, dan outbound dari Wacommerce');
   if (t.target == null) missing.push('target omzet tim');
   const rows = c.rows.map((r) => ({ ...r, lolosTxt: r.lolos ? 'Lolos' : 'Belum' }));
-  const payout = [...c.rows.map((r) => ({ name: r.name, bruto: r.bruto, pph: r.pph, bersih: r.bersih })),
-    { name: `${c.leader.name} (leader)`, bruto: c.leader.bruto, pph: c.leader.pph, bersih: c.leader.bersih }];
+  // Rekening penerima: halaman ini leaderOnly (leader CRM, CEO, akses penuh) sehingga nomor tampil utuh.
+  const banks = await loadCrmBanks().catch(() => ({ byCs: new Map<number, CrmBank>(), leader: null }));
+  const payout: { name: string; bruto: number; pph: number; bersih: number; bank: CrmBank | null }[] = [
+    ...c.rows.map((r) => ({ name: r.name, bruto: r.bruto, pph: r.pph, bersih: r.bersih, bank: banks.byCs.get(r.id) ?? null })),
+    { name: `${c.leader.name} (leader)`, bruto: c.leader.bruto, pph: c.leader.pph, bersih: c.leader.bersih, bank: banks.leader }];
+  const noBank = payout.filter((p) => !p.bank).map((p) => p.name);
   // Akun staff divisi CRM dan daftar CS (dari metrik Wacommerce) untuk penautan portal Performa Saya
   const { data: accounts } = canEdit
     ? await db().from('admin_users').select('id, username, crm_user_id').eq('role', 'member').eq('division', 'crm').eq('division_role', 'staff').order('username')
@@ -97,13 +101,13 @@ export default async function CrmKomisiPage({ searchParams }: PageProps<'/crm'>)
         </section>
       </section>
       <section className="panel">
-        <div className="panel-head"><h2>PPh 21 dan komisi bersih</h2><p>Potongan 5% dari total komisi bruto setiap penerima, dibulatkan ke dua desimal.</p></div>
+        <div className="panel-head"><h2>PPh 21 dan komisi bersih</h2><p>Potongan 5% dari total komisi bruto setiap penerima, dibulatkan ke dua desimal. Komisi bersih ditransfer ke rekening di kolom kanan.{noBank.length ? ` Belum ada rekening: ${noBank.join(', ')}.` : ''}</p></div>
         <div className="table-wrap">
           <table className="t">
-            <thead><tr><th>Penerima</th><th className="num">Komisi bruto</th><th className="num">PPh 21 (5%)</th><th className="num">Komisi bersih</th></tr></thead>
+            <thead><tr><th>Penerima</th><th className="num">Komisi bruto</th><th className="num">PPh 21 (5%)</th><th className="num">Komisi bersih</th><th>Bank</th><th>Nomor rekening</th><th>Nama pemilik rekening</th></tr></thead>
             <tbody>
-              {payout.map((p) => <tr key={p.name}><td>{p.name}</td><td className="num">{rp2(p.bruto)}</td><td className="num">{rp2(p.pph)}</td><td className="num"><b>{rp2(p.bersih)}</b></td></tr>)}
-              <tr><td><b>Total</b></td><td className="num"><b>{rp2(c.totalBruto)}</b></td><td className="num"><b>{rp2(c.totalPph)}</b></td><td className="num"><b>{rp2(c.totalPayout)}</b></td></tr>
+              {payout.map((p) => <tr key={p.name}><td>{p.name}</td><td className="num">{rp2(p.bruto)}</td><td className="num">{rp2(p.pph)}</td><td className="num"><b>{rp2(p.bersih)}</b></td><td>{p.bank?.bank ?? '–'}</td><td className="mono">{p.bank?.account_no ?? <span className="muted">belum ada</span>}</td><td>{p.bank?.account_name ?? '–'}</td></tr>)}
+              <tr><td><b>Total</b></td><td className="num"><b>{rp2(c.totalBruto)}</b></td><td className="num"><b>{rp2(c.totalPph)}</b></td><td className="num"><b>{rp2(c.totalPayout)}</b></td><td colSpan={3} /></tr>
             </tbody>
           </table>
         </div>
