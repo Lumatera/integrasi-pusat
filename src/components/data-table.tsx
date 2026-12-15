@@ -29,10 +29,14 @@ function render(v: unknown, f: ColFmt = 'text') {
 const isNum = (f?: ColFmt) => f === 'rp' || f === 'int' || f === 'pct' || f === 'ratio';
 
 // Nilai mentah untuk CSV: angka tanpa format (bisa dihitung di spreadsheet), teks di-escape.
+// Teks yang diawali = + - @ tab/CR dianggap rumus oleh Excel/Sheets (CSV injection): diberi awalan ' dan selalu dikutip.
+// Angka (termasuk negatif) tidak disentuh.
 const csvCell = (v: unknown) => {
   if (v == null) return '';
-  const s = String(v);
-  return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const raw = String(v);
+  const formula = typeof v === 'string' && /^[=+\-@\t\r]/.test(raw);
+  const s = formula ? `'${raw}` : raw;
+  return formula || /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
 // Tabel dibagi per halaman (50 baris) supaya daftar ribuan baris tetap ringan; cari, urut, dan ekspor CSV tetap atas semua baris.

@@ -1,12 +1,13 @@
 import Link from 'next/link';
-import { requirePage } from '@/lib/access';
+import { canViewSub, requirePage } from '@/lib/access';
+import { findSub } from '@/lib/modules';
 import { Kpi } from '@/components/kpi';
 import { TrendChart } from '@/components/charts';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { rpc } from '@/lib/db';
 import { dateTime, int, num, platformLabel, rp, safeDiv } from '@/lib/format';
-import { maskName, seesPii } from '@/lib/visibility';
+import { maskEmail, maskName, maskPhone, seesPii } from '@/lib/visibility';
 
 type Row = Record<string, unknown>;
 interface Detail {
@@ -51,11 +52,18 @@ export default async function LiveSessionPage({ searchParams }: PageProps<'/live
   if (!d) return <><PageHead title="Detail sesi live" />{back}<div className="notice">Sesi tidak ditemukan.</div></>;
 
   const s = d.session;
+  // Sesi live kreator affiliate adalah data modul KOL: hanya dibuka bila akun juga boleh melihat KOL.
+  if (s.host_type !== 'toko') {
+    const k = findSub('kol', 'ringkasan');
+    if (!k || !canViewSub(me, k.mod, k.sub)) return <><PageHead title="Detail sesi live" />{back}<div className="notice">Sesi ini milik kreator affiliate (modul KOL & Affiliate) dan tidak termasuk akses akunmu.</div></>;
+  }
   const tiktok = platform === 'tiktok_shop';
   const curve = bucket(d.minutes);
   const step = Math.max(1, Math.ceil(d.minutes.length / MAX_POINTS));
   const pii = seesPii(me);
-  const comments = d.comments.map((c) => ({ ...c, username: pii || !c.username ? c.username : maskName(c.username) }));
+  const comments = pii ? d.comments : d.comments.map((c) => ({
+    ...c, username: c.username ? maskName(c.username) : c.username, content: c.content ? maskEmail(maskPhone(c.content)) : c.content,
+  }));
   const productGmv = d.products.reduce((t, r) => t + num(r.gmv), 0);
 
   return (
@@ -133,7 +141,7 @@ export default async function LiveSessionPage({ searchParams }: PageProps<'/live
           <div className="panel-head"><h2>Komentar penonton</h2>
             <p>{d.comment_count ? `${int(d.comment_count)} komentar tersimpan${d.comment_count > comments.length ? `, ${int(comments.length)} terbaru ditampilkan` : ''}.` : 'Belum ada komentar tersimpan.'}
               {d.watch ? ` Dipantau ${int(d.watch.pull_count)}× (terakhir ${dateTime(d.watch.last_pulled_at)})${d.watch.last_error ? `, error terakhir: ${String(d.watch.last_error).slice(0, 120)}` : ''}.` : ''}
-              {pii ? '' : ' Nama penonton disamarkan.'}</p></div>
+              {pii ? '' : ' Nama penonton serta nomor/email di komentar disamarkan.'}</p></div>
           {comments.length ? <DataTable rows={comments} csv={`komentar-sesi-${id}`} label="Komentar" initialSort={{ key: 't' }} cols={[
             { key: 't', label: 'Waktu', fmt: 'datetime' }, { key: 'username', label: 'Penonton' }, { key: 'content', label: 'Komentar' },
           ]} /> : null}
