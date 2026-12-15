@@ -1,6 +1,6 @@
 import { Document, Page, Text, View, renderToBuffer } from '@react-pdf/renderer';
 import { LEADER_RULES, SHIFT_WAJIB_DEFAULT, WORK_TYPE_LABEL, liveCommissionMonth, shiftWajib, type LiveMonthInput, type WorkType } from '@/lib/live-commission';
-import { intTxt, makeKit, money, moneyOrDash, pctTxt, wib, type Cell, type Signer } from '@/lib/pdf-kit';
+import { intTxt, makeKit, money, moneyOrDash, pctTxt, wib, type Cell } from '@/lib/pdf-kit';
 
 // PDF "Hasil Perhitungan Komisi Live · Review Tim" untuk satu bulan. Angka dihitung dengan
 // liveCommissionMonth() yang sama dengan halaman Komisi Live. Live belum punya fitur kunci,
@@ -9,15 +9,14 @@ import { intTxt, makeKit, money, moneyOrDash, pctTxt, wib, type Cell, type Signe
 export interface LivePdfInput {
   month: string;
   d: Omit<LiveMonthInput, 'hosts'> & { hosts: { code: string; name: string | null; work_type?: string | null }[] };
-  signers: Signer[];
 }
 
-const { s, Table, Section, Signatures } = makeKit({ accent: '#a3245b', head: '#f7ecf1', card: '#fbf5f8', line: '#d8bfca' });
+const { s, Table, Section } = makeKit({ accent: '#a3245b', head: '#f7ecf1', card: '#fbf5f8', line: '#d8bfca' });
 
 const ratio = (v: number | null | undefined) => (v == null ? '-' : v.toLocaleString('id-ID', { maximumFractionDigits: 2 }));
 const SRC: Record<string, string> = { manual: 'manual', histori: 'histori', belum: 'belum' };
 
-function LivePdf({ month, d, signers }: LivePdfInput) {
+function LivePdf({ month, d }: LivePdfInput) {
   const { c, tg, wtOf, ads, lead } = liveCommissionMonth(d);
   const sm = c.summary;
   const p = d.params;
@@ -28,7 +27,6 @@ function LivePdf({ month, d, signers }: LivePdfInput) {
   const totalOmzet = c.rows.reduce((t, r) => t + r.totalOmzet, 0);
   // Host berkomisi di atas, Part-Time di bawah; dalam tiap kelompok urut total komisi
   const rows = [...c.rows].sort((a, b) => Number(b.eligible) - Number(a.eligible) || (b.total ?? -1) - (a.total ?? -1));
-  const signerAt = () => 'Belum dilakukan';
 
   const cards: [string, string, string?][] = [
     ['Total omzet live', money(totalOmzet), 'TikTok + Shopee, semua host'],
@@ -97,8 +95,6 @@ function LivePdf({ month, d, signers }: LivePdfInput) {
         </Text>
       </Section>
 
-      <Signatures signers={signers} statusOf={() => 'Menunggu'} timeOf={signerAt} />
-
       <Section title="Dasar perhitungan">
         <Table cols={[{ label: 'Keterangan', w: 58 }, { label: 'Nilai', w: 42 }]} rows={[
           ['Tarif komisi utama', pctTxt(p.tarif_utama)],
@@ -142,22 +138,6 @@ function LivePdf({ month, d, signers }: LivePdfInput) {
           Tarif bonus dari kehadiran (hadir / shift wajib): di bawah 80% = 0; di bawah 90% = 0,1%; di bawah 100% = 0,15%; 100% = 0,2% dari dasar organik.
           Part-Time: shift di atas minimal dihitung lembur.
         </Text>
-      </Section>
-
-      <Section title="Review hasil perhitungan">
-        <Table cols={[{ label: 'Tahap', w: 50 }, { label: 'Nama / tanggal / catatan', w: 50 }]} rows={[
-          ['Direview oleh', 'Belum direview'], ['Tanggal review', '-'], ['Catatan / koreksi hasil', '-'], ['Persetujuan hasil', 'Belum disetujui'],
-        ]} />
-        <View style={{ marginTop: 22 }}>
-          <Text style={s.h2}>Penugasan reporting dan payment</Text>
-          <Table cols={[{ label: 'Role', w: 22 }, { label: 'Nama', w: 36 }, { label: 'Email', w: 42 }]}
-            rows={signers.map((g) => [g.role, g.name, g.email ?? '-'])} />
-        </View>
-      </Section>
-
-      <Section title="Persetujuan komisi">
-        <Table cols={[{ label: 'Tahap', w: 30 }, { label: 'Nama', w: 42 }, { label: 'Waktu (WIB)', w: 28 }]}
-          rows={signers.map((g) => [g.role, g.name, signerAt()])} />
       </Section>
 
       <Section title="Sumber dan cakupan data">
