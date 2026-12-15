@@ -61,10 +61,11 @@ export const MODULES: Module[] = [
     ],
   },
   {
-    // Kontrol promo per divisi + campaign bertarget. Hanya membaca dari marketplace & WhatsApp (keputusan Ajay 14 Des 2026).
+    // Kontrol promo per divisi + campaign bertarget. Sejak 15 Des 2026 leader bisa mengubah promo & iklan langsung ke marketplace (Kelola).
     key: 'promo', label: 'Promosi & Campaign', subs: [
       { key: 'promosi', label: 'Promosi', href: '/promo' },
       { key: 'campaign', label: 'Campaign', href: '/promo/campaign' },
+      { key: 'kelola', label: 'Kelola Promo & Iklan', href: '/promo/kelola', leaderOnly: true },
     ],
   },
   { key: 'gudang', label: 'Gudang', subs: [{ key: 'ringkasan', label: 'Ringkasan Gudang', href: '/gudang' }, { key: 'sku', label: 'SKU & Bundling', href: '/sku' }] },
@@ -124,7 +125,7 @@ export const NAV_GROUPS: NavGroupDef[] = [
     ],
   },
   { key: 'kol', label: 'KOL & Affiliate', items: [['kol', 'ringkasan'], ['kol', 'samples'], ['kol', 'affiliate'], ['kol', 'tren'], ['kol', 'crm']] },
-  { key: 'promosi', label: 'Iklan & Promosi', items: [['ads', 'performa'], ['ads', 'target'], ['promo', 'promosi'], ['promo', 'campaign']] },
+  { key: 'promosi', label: 'Iklan & Promosi', items: [['ads', 'performa'], ['ads', 'target'], ['promo', 'promosi'], ['promo', 'campaign'], ['promo', 'kelola']] },
   { key: 'crm', label: 'CRM', items: [['crm', 'ringkasan'], ['crm', 'komisi'], ['crm', 'saya'], ['crm', 'happiness']] },
   { key: 'gudang', label: 'Gudang & Produk', items: [['gudang', 'ringkasan'], ['gudang', 'sku']] },
   {

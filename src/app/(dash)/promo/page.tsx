@@ -45,7 +45,7 @@ export default async function PromoPage({ searchParams }: PageProps<'/promo'>) {
   return (
     <>
       <PageHead title="Promosi" f={f} updated={d.synced_at} source="promo Shopee & TikTok (sinkron tiap 3 jam) · campaign pesanan WA Commerce"
-        desc="Promo yang aktif di rentang tanggal, dikelompokkan per divisi. Hanya dibaca dari marketplace dan WhatsApp; perubahan promo tetap dilakukan di Seller Center." />
+        desc="Promo yang aktif di rentang tanggal, dikelompokkan per divisi. Leader bisa mengakhiri atau menonaktifkan promo di menu Kelola Promo & Iklan." />
 
       <section className="kpis">
         <Kpi lead label="Promo marketplace berjalan" cur={running()} f="int" note={`dari ${int(all.length)} promo yang aktif di rentang ini`} />
