@@ -7,7 +7,8 @@
 //   bonus hadir   = floor(dasar × tarif hadir); tarif: hadir/shift < 80% → 0; < 90% → 0,1%; < 100% → 0,15%; 100% → 0,2%
 //   anggaran      = round(total dasar × plafon_total)
 
-export interface Params { tarif_utama: number; faktor_divisi_bawah: number; plafon_total: number; plafon_bonus: number; shift_wajib: number }
+// shift_wajib = cadangan untuk host yang tipe kerjanya belum diatur; shift_wajib_tipe = shift wajib per tipe kerja.
+export interface Params { tarif_utama: number; faktor_divisi_bawah: number; plafon_total: number; plafon_bonus: number; shift_wajib: number; shift_wajib_tipe?: Partial<Record<WorkType, number>> }
 export interface HostMonth { host_code: string; tt_omzet: number | null; sp_omzet: number | null; tt_sessions: number; sp_sessions: number }
 export interface AdsMonth { tt_total: number | null; tt_source: string | null; sp_total: number | null; sp_source: string | null; tt_host: Record<string, number> }
 export interface MonthData { month: string; hosts: HostMonth[]; ads: AdsMonth | null }
@@ -78,8 +79,14 @@ export type WorkType = 'full_time' | 'freelance' | 'part_time';
 export const WORK_TYPE_LABEL: Record<WorkType, string> = { full_time: 'Full-Time', freelance: 'Freelance', part_time: 'Part-Time' };
 export const WORK_TYPES: WorkType[] = ['full_time', 'freelance', 'part_time'];
 export const earnsCommission = (wt: string | null | undefined) => wt !== 'part_time';
+// Shift wajib per bulan menurut tipe kerja: Full-Time 36, Freelance 26, Part-Time 12 (minimal; di atasnya lembur).
+export const SHIFT_WAJIB_DEFAULT: Record<WorkType, number> = { full_time: 36, freelance: 26, part_time: 12 };
+export function shiftWajib(p: Params, wt: string | null | undefined): number {
+  if (wt === 'full_time' || wt === 'freelance' || wt === 'part_time') return p.shift_wajib_tipe?.[wt] ?? SHIFT_WAJIB_DEFAULT[wt];
+  return p.shift_wajib;
+}
 
-export function commission(cur: ReturnType<typeof organic>, tg: ReturnType<typeof hostTargets>, att: Attendance[], p: Params, noCommission: Set<string> = new Set()) {
+export function commission(cur: ReturnType<typeof organic>, tg: ReturnType<typeof hostTargets>, att: Attendance[], p: Params, noCommission: Set<string> = new Set(), workType: Map<string, string | null> = new Map()) {
   const totalDasar = cur.reduce((s, r) => s + r.dasar, 0);
   const capDiv = tg.division && tg.division > 0 ? totalDasar / tg.division : null;
   const faktor = capDiv == null ? null : capDiv < 1 ? p.faktor_divisi_bawah : 1;
@@ -89,15 +96,19 @@ export function commission(cur: ReturnType<typeof organic>, tg: ReturnType<typeo
     const mult = capaian == null ? null : pengali(capaian);
     const a = att.find((x) => x.host_code === r.host);
     const hadir = a?.hadir;
-    const kehadiran = hadir == null || p.shift_wajib <= 0 ? null : Math.min(1, hadir / p.shift_wajib);
+    const wt = workType.get(r.host) ?? null;
+    const wajib = shiftWajib(p, wt);
+    const kehadiran = hadir == null || wajib <= 0 ? null : Math.min(1, hadir / wajib);
+    // Part-Time: shift di atas minimal dihitung lembur
+    const lembur = wt === 'part_time' && hadir != null ? Math.max(0, hadir - wajib) : null;
     const tHadir = kehadiran == null ? null : tarifHadir(kehadiran);
     const eligible = !noCommission.has(r.host);
     const utama = !eligible || mult == null || faktor == null ? null : Math.floor(r.dasar * p.tarif_utama * mult * faktor);
     const bonus = !eligible || tHadir == null ? null : Math.floor(r.dasar * tHadir);
     const total = utama == null && bonus == null ? null : n(utama) + n(bonus);
     const absen = a ? n(a.hadir) + n(a.izin) + n(a.sakit) + n(a.cuti) + n(a.alpa) : null;
-    return { ...r, eligible, target: t?.total ?? null, targetSrc: t ? `${t.srcTT}/${t.srcSP}` : '', capaian, pengali: mult, hadir: hadir ?? null, kehadiran, tarifHadir: tHadir,
-      komisiUtama: utama, bonus, total, warningHadir: a && absen != null && absen < p.shift_wajib ? `Total hadir+izin+sakit+cuti+alpa ${absen} < ${p.shift_wajib}` : null };
+    return { ...r, eligible, target: t?.total ?? null, targetSrc: t ? `${t.srcTT}/${t.srcSP}` : '', capaian, pengali: mult, hadir: hadir ?? null, wajib, lembur, kehadiran, tarifHadir: tHadir,
+      komisiUtama: utama, bonus, total, warningHadir: a && absen != null && absen < wajib ? `Total hadir+izin+sakit+cuti+alpa ${absen} < ${wajib}` : null };
   });
   const totalUtama = rows.reduce((s, r) => s + n(r.komisiUtama), 0);
   const totalBonus = rows.reduce((s, r) => s + n(r.bonus), 0);

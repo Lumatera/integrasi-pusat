@@ -142,6 +142,8 @@ export async function saveParamsAction(_: LState | undefined, f: FormData): Prom
     // Kolom shift diformat ribuan oleh NumberInputs ("1.000"), jadi buang pemisah sebelum dibaca
     shift_wajib: Number(str(f, 'shift_wajib').replace(/\D/g, '') || NaN),
   };
+  const shiftOf = (k: string) => Number(str(f, k).replace(/\D/g, '') || NaN);
+  const tipe = { full_time: shiftOf('shift_full_time'), freelance: shiftOf('shift_freelance'), part_time: shiftOf('shift_part_time') };
   const bad: string[] = [];
   const pctOk = (v: number) => Number.isFinite(v) && v >= 0 && v <= 1;
   if (!pctOk(p.tarif_utama)) bad.push('tarif utama (0–100%)');
@@ -149,13 +151,17 @@ export async function saveParamsAction(_: LState | undefined, f: FormData): Prom
   if (!pctOk(p.plafon_total)) bad.push('plafon total (0–100%)');
   if (!pctOk(p.plafon_bonus)) bad.push('plafon bonus (0–100%)');
   // Satu hari bisa lebih dari satu shift, jadi batas atasnya 3 shift × 31 hari
-  if (!(Number.isInteger(p.shift_wajib) && p.shift_wajib >= 1 && p.shift_wajib <= 93)) bad.push('shift wajib (bilangan bulat 1–93)');
+  const shiftOk = (v: number) => Number.isInteger(v) && v >= 1 && v <= 93;
+  if (!shiftOk(tipe.full_time)) bad.push('shift wajib Full-Time (1–93)');
+  if (!shiftOk(tipe.freelance)) bad.push('shift wajib Freelance (1–93)');
+  if (!shiftOk(tipe.part_time)) bad.push('shift minimal Part-Time (1–93)');
+  if (!shiftOk(p.shift_wajib)) bad.push('shift wajib tipe belum diatur (1–93)');
   if (bad.length) return { error: `Periksa lagi isian: ${bad.join(', ')}.` };
   const { data: cur } = await db().from('ops_settings').select('value').eq('key', 'live_commission').maybeSingle();
-  const value = { ...(cur?.value ?? {}), ...p };
+  const value = { ...(cur?.value ?? {}), ...p, shift_wajib_tipe: tipe };
   const { error } = await db().from('ops_settings').upsert({ key: 'live_commission', value, updated_at: new Date().toISOString() });
   if (error) return { error: 'Gagal menyimpan parameter.' };
-  await log('live_commission_params', { ...p, by: g.me.username });
+  await log('live_commission_params', { ...p, shift_wajib_tipe: tipe, by: g.me.username });
   return done('Parameter komisi disimpan.');
 }
 

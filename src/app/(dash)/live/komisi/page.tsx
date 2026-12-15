@@ -4,7 +4,7 @@ import { Kpi } from '@/components/kpi';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { pct, rp } from '@/lib/format';
-import { WORK_TYPE_LABEL, commission, earnsCommission, hostTargets, organic, type WorkType } from '@/lib/live-commission';
+import { SHIFT_WAJIB_DEFAULT, WORK_TYPE_LABEL, commission, earnsCommission, hostTargets, organic, type WorkType } from '@/lib/live-commission';
 import { loadLiveMonth, monthLabel, monthOf } from '../_lib/data';
 import { parseFilters } from '@/lib/filters';
 
@@ -18,7 +18,7 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
   const tg = hostTargets(cur.map((r) => r.host), d.targets, d.history.slice(1));
   const wtOf = new Map(d.hosts.map((h) => [h.code, (h as { work_type?: string | null }).work_type ?? null]));
   const noComm = new Set(cur.map((r) => r.host).filter((h) => !earnsCommission(wtOf.get(h))));
-  const c = commission(cur, tg, d.attendance, d.params, noComm);
+  const c = commission(cur, tg, d.attendance, d.params, noComm, wtOf);
   const s = c.summary; const ads = d.history[0].ads;
   const missing: string[] = [];
   if (tg.division == null) missing.push('target divisi TikTok dan Shopee');
@@ -27,7 +27,7 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
   if (!d.attendance.length) missing.push('kehadiran host');
   const rows = c.rows.map((r) => {
     const wt = wtOf.get(r.host) as WorkType | null;
-    return { ...r, tipe: wt ? WORK_TYPE_LABEL[wt] ?? wt : 'Belum diatur', hadirTxt: r.hadir == null ? null : `${r.hadir} / ${d.params.shift_wajib}`, ket: r.eligible ? null : 'Part-Time: tanpa komisi' };
+    return { ...r, tipe: wt ? WORK_TYPE_LABEL[wt] ?? wt : 'Belum diatur', hadirTxt: r.hadir == null ? `– / ${r.wajib}` : `${r.hadir} / ${r.wajib}`, ket: r.eligible ? null : 'Part-Time: tanpa komisi' };
   });
   return (
     <>
@@ -49,7 +49,7 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
       <section className="panel">
         <div className="panel-head">
           <h2>Rincian komisi per host</h2>
-          <p>Biaya iklan TikTok: {ads?.tt_total == null ? 'belum ada' : `${rp(ads.tt_total, true)} (${ads.tt_source}), dibagi menurut omzet kecuali host dengan input sendiri`} · Shopee: {ads?.sp_total == null ? 'belum ada' : `${rp(ads.sp_total, true)} (${ads.sp_source === 'manual' ? 'manual' : 'total Shopee Ads, otomatis'}), dibagi menurut omzet Shopee`}</p>
+          <p>Shift wajib per bulan: Full-Time {d.params.shift_wajib_tipe?.full_time ?? SHIFT_WAJIB_DEFAULT.full_time}, Freelance {d.params.shift_wajib_tipe?.freelance ?? SHIFT_WAJIB_DEFAULT.freelance}, Part-Time minimal {d.params.shift_wajib_tipe?.part_time ?? SHIFT_WAJIB_DEFAULT.part_time} (lebihnya dihitung lembur). Biaya iklan TikTok: {ads?.tt_total == null ? 'belum ada' : `${rp(ads.tt_total, true)} (${ads.tt_source}), dibagi menurut omzet kecuali host dengan input sendiri`} · Shopee: {ads?.sp_total == null ? 'belum ada' : `${rp(ads.sp_total, true)} (${ads.sp_source === 'manual' ? 'manual' : 'total Shopee Ads, otomatis'}), dibagi menurut omzet Shopee`}</p>
         </div>
         <DataTable rows={rows} initialSort={{ key: 'total' }} cols={[
           { key: 'host', label: 'Host' },
@@ -63,7 +63,8 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
           { key: 'target', label: 'Target host', fmt: 'rp' },
           { key: 'capaian', label: 'Capaian', fmt: 'pct' },
           { key: 'pengali', label: 'Pengali', fmt: 'ratio' },
-          { key: 'hadirTxt', label: `Hadir / ${d.params.shift_wajib}` },
+          { key: 'hadirTxt', label: 'Hadir / wajib' },
+          { key: 'lembur', label: 'Lembur (Part-Time)', fmt: 'int' },
           { key: 'komisiUtama', label: 'Komisi utama', fmt: 'rp' },
           { key: 'bonus', label: 'Bonus hadir', fmt: 'rp' },
           { key: 'total', label: 'Total', fmt: 'rp' },

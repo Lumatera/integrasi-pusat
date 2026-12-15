@@ -23,7 +23,7 @@ export async function PerformaSection({ host, month, href }: { host: string; mon
   const cur = organic(d.history[0]);
   const tg = hostTargets(cur.map((r) => r.host).concat(cur.some((r) => r.host === host) ? [] : [host]), d.targets, d.history.slice(1));
   const myType = (d.hosts.find((h) => h.code === host) as { work_type?: string | null } | undefined)?.work_type ?? null;
-  const c = commission(cur, tg, d.attendance, d.params, new Set(earnsCommission(myType) ? [] : [host]));
+  const c = commission(cur, tg, d.attendance, d.params, new Set(earnsCommission(myType) ? [] : [host]), new Map([[host, myType]]));
   const me = c.rows.find((r) => r.host === host);
   const prevRow = d.history[1] ? organic(d.history[1]).find((r) => r.host === host) : undefined;
   const gmvSessions = sessions.reduce((s, x) => s + Number(x.gmv ?? 0), 0);
@@ -68,8 +68,10 @@ export async function PerformaSection({ host, month, href }: { host: string; mon
           </> : null}
           {paid ? <>
             <Kpi label="Perkiraan komisi" cur={me?.total ?? null} f="rp" note={me?.total == null ? 'menunggu data target/biaya iklan/kehadiran' : 'angka final ditetapkan leader'} />
-            <Kpi label="Bonus kehadiran" cur={me?.bonus ?? null} f="rp" note={me?.hadir != null ? `hadir ${me.hadir} / ${d.params.shift_wajib}` : 'kehadiran belum diisi'} />
+            <Kpi label="Bonus kehadiran" cur={me?.bonus ?? null} f="rp" note={me?.hadir != null ? `hadir ${me.hadir} / ${me.wajib} shift wajib` : 'kehadiran belum diisi'} />
           </> : null}
+          {!paid && me ? <Kpi label="Shift bulan ini" cur={me.hadir} f="int"
+            note={me.hadir == null ? `minimal ${me.wajib} shift · kehadiran belum diisi` : me.lembur ? `minimal ${me.wajib} shift · lembur ${me.lembur} shift` : `minimal ${me.wajib} shift`} /> : null}
         </div>
       </section>
       <details className="panel">

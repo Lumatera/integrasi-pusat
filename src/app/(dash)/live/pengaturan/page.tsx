@@ -2,7 +2,7 @@ import { canEditModule, requirePage } from '@/lib/access';
 import { ActionForm } from '@/components/action-form';
 import { TargetFill } from './target-fill';
 import { MonthYearPicker } from './month-year';
-import { hostTargets } from '@/lib/live-commission';
+import { hostTargets, shiftWajib } from '@/lib/live-commission';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { dateTime, int, rp } from '@/lib/format';
@@ -320,7 +320,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
 
         <section className="panel stack">
           <h2>Kehadiran {monthLabel(month)}</h2>
-          <p className="small muted">Shift wajib {p.shift_wajib}. Bonus kehadiran: hadir/shift ≥ 80% → 0,1%; ≥ 90% → 0,15%; 100% → 0,2% dari dasar organik.</p>
+          <p className="small muted">Shift wajib per bulan: Full-Time {shiftWajib(p, 'full_time')}, Freelance {shiftWajib(p, 'freelance')}, Part-Time minimal {shiftWajib(p, 'part_time')} (lebihnya lembur), tipe belum diatur {p.shift_wajib}. Bonus kehadiran: hadir/shift ≥ 80% → 0,1%; ≥ 90% → 0,15%; 100% → 0,2% dari dasar organik.</p>
           <ActionForm action={saveAttendanceAction} submit="Simpan kehadiran">
             <input type="hidden" name="month" value={month} />
             <fieldset disabled={disabled} className="table-wrap" style={{ border: 0, padding: 0, margin: 0 }}>
@@ -375,14 +375,17 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
 
         <section className="panel stack">
           <h2>Parameter komisi</h2>
-          <p className="small muted">Berlaku untuk semua bulan. Persen boleh pakai koma (1,3); faktor divisi 0–1; shift wajib = jumlah shift per bulan (1–93, boleh lebih dari jumlah hari bila ada 2 shift sehari).</p>
+          <p className="small muted">Berlaku untuk semua bulan. Persen boleh pakai koma (1,3); faktor divisi 0–1. Shift wajib = jumlah shift per bulan (1–93) menurut tipe kerja host; untuk Part-Time ini batas minimal, shift di atasnya dihitung lembur.</p>
           <ActionForm action={saveParamsAction} submit="Simpan parameter">
             <fieldset disabled={disabled} className="row" style={{ border: 0, padding: 0, margin: 0, gap: 12, flexWrap: 'wrap' }}>
               <label className="stack small" style={{ gap: 4 }}>Tarif utama (%)<input name="tarif_utama" defaultValue={String(+(p.tarif_utama * 100).toFixed(3))} /></label>
               <label className="stack small" style={{ gap: 4 }}>Faktor divisi di bawah target<input name="faktor_divisi_bawah" defaultValue={String(p.faktor_divisi_bawah)} /></label>
               <label className="stack small" style={{ gap: 4 }}>Plafon total (%)<input name="plafon_total" defaultValue={String(+(p.plafon_total * 100).toFixed(3))} /></label>
               <label className="stack small" style={{ gap: 4 }}>Plafon bonus (%)<input name="plafon_bonus" defaultValue={String(+(p.plafon_bonus * 100).toFixed(3))} /></label>
-              <label className="stack small" style={{ gap: 4 }}>Shift wajib / bulan<input name="shift_wajib" defaultValue={String(p.shift_wajib)} inputMode="numeric" /></label>
+              <label className="stack small" style={{ gap: 4 }}>Shift wajib Full-Time<input name="shift_full_time" defaultValue={String(shiftWajib(p, 'full_time'))} inputMode="numeric" /></label>
+              <label className="stack small" style={{ gap: 4 }}>Shift wajib Freelance<input name="shift_freelance" defaultValue={String(shiftWajib(p, 'freelance'))} inputMode="numeric" /></label>
+              <label className="stack small" style={{ gap: 4 }}>Shift minimal Part-Time<input name="shift_part_time" defaultValue={String(shiftWajib(p, 'part_time'))} inputMode="numeric" /></label>
+              <label className="stack small" style={{ gap: 4 }}>Shift wajib (tipe belum diatur)<input name="shift_wajib" defaultValue={String(p.shift_wajib)} inputMode="numeric" /></label>
             </fieldset>
           </ActionForm>
         </section>
