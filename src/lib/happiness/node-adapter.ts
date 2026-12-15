@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMe, canViewSub } from '@/lib/access';
 import { findSub } from '@/lib/modules';
+import { maskPii, seesPii } from '@/lib/visibility';
 
 type LegacyHandler = (
   req: {
@@ -29,6 +30,16 @@ export async function runLegacyHandler(
   const f = findSub('crm', 'happiness');
   if (!f || !canViewSub(me, f.mod, f.sub)) {
     return NextResponse.json({ ok: false, error: 'Forbidden' }, { status: 403 });
+  }
+
+  // Data pembeli utuh hanya untuk divisi CRM & developer. Peninjau lain (CEO): hanya baca, nama/nomor disamarkan,
+  // dan media chat (foto/berkas dari pelanggan) tidak dibuka.
+  const pii = seesPii(me);
+  if (!pii && req.method !== 'GET' && req.method !== 'HEAD') {
+    return NextResponse.json({ ok: false, error: 'Akun ini hanya bisa melihat Customer Happiness.' }, { status: 403 });
+  }
+  if (!pii && req.nextUrl.pathname.startsWith('/api/waha/media')) {
+    return NextResponse.json({ ok: false, error: 'Media chat pelanggan hanya untuk divisi CRM.' }, { status: 403 });
   }
 
   let bodyText: string | undefined;
@@ -78,6 +89,17 @@ export async function runLegacyHandler(
   }
   if (!resHeaders.has('Content-Type')) {
     resHeaders.set('Content-Type', 'application/json; charset=utf-8');
+  }
+
+  // Samarkan sebelum keluar dari server; respons non-JSON (jarang) ditolak supaya tidak ada data mentah yang lolos.
+  if (!pii && responseBody !== null) {
+    const text = typeof responseBody === 'string' ? responseBody : new TextDecoder().decode(responseBody);
+    try {
+      responseBody = JSON.stringify(maskPii(JSON.parse(text)));
+      resHeaders.delete('Content-Length');
+    } catch {
+      return NextResponse.json({ ok: false, error: 'Respons ini tidak bisa ditampilkan untuk akun lihat saja.' }, { status: 403 });
+    }
   }
 
   const bodyInit: BodyInit | null =

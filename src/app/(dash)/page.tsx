@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { canViewSub, firstHref, getMe } from '@/lib/access';
+import { seesMoney } from '@/lib/visibility';
 import { findSub } from '@/lib/modules';
 import Link from 'next/link';
 import { Kpi } from '@/components/kpi';
@@ -83,7 +84,7 @@ export default async function OverviewPage({ searchParams }: PageProps<'/'>) {
           <Kpi key={pl.id} label={`Campaign · ${pl.name}`} cur={pl.gmv} f="rp" href="/promo/campaign"
             note={pl.target_gmv ? `${pct(safeDiv(pl.gmv, pl.target_gmv))} dari target ${rp(pl.target_gmv, true)}` : `hari ${int(pl.days_elapsed)} dari ${int(pl.days_total)} · target belum diisi`} />
         )) : <Kpi label="Campaign aktif" cur={0} f="int" href="/promo/campaign" note="tidak ada campaign yang berjalan hari ini" />) : null}
-        {gudang ? <Kpi label="Nilai stok (HPP)" cur={gudang.summary.stock_value} f="rp" href="/gudang" note={`${int(gudang.summary.stock_units, true)} unit tersedia · kondisi saat ini`} /> : null}
+        {gudang && seesMoney(me) ? <Kpi label="Nilai stok (HPP)" cur={gudang.summary.stock_value} f="rp" href="/gudang" note={`${int(gudang.summary.stock_units, true)} unit tersedia · kondisi saat ini`} /> : null}
         {gudang ? <Kpi label="Stok menipis" cur={gudang.summary.low_alerts} f="int" href="/gudang"
           note={`${int(gudang.summary.out_of_stock)} SKU habis${gudang.cur.unmapped_items ? ` · ${int(gudang.cur.unmapped_items)} item belum terpetakan` : ''}`} /> : null}
       </section>

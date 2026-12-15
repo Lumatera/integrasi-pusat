@@ -121,7 +121,7 @@ export async function finalizeReport(_: State, f: FormData): Promise<State> {
 // Peran: akun akses penuh = Pemilik; selain itu dari ws_team_roles (diatur Pemilik). Melihat modul Wild wajib punya akses modul.
 async function viewGuard(): Promise<{ me: Me; role: Role | null }> {
   const me = await getMe();
-  if (!me || me.hostCode || !(me.full || me.modules.has('wild'))) throw new Error('Tidak punya akses ke modul Wild Series.');
+  if (!me || me.hostCode || !(me.full || me.ceo || me.modules.has('wild'))) throw new Error('Tidak punya akses ke modul Wild Series.');
   return { me, role: await wildRole(me) };
 }
 const num0 = (f: FormData, k: string) => { const v = str(f, k, 30); if (!v) return null; const n = parseIdNumber(v); return n == null || !Number.isFinite(n) ? NaN : n; };

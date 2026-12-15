@@ -14,7 +14,7 @@ function Msg({ s }: { s?: ActionState }) {
   return s.error ? <span className="small neg" role="alert">{s.error}</span> : s.ok ? <span className="small pos" role="status">{s.ok}</span> : null;
 }
 
-function SingleEditRow({ r }: { r: SingleRow }) {
+function SingleEditRow({ r, money }: { r: SingleRow; money: boolean }) {
   const [state, action, pending] = useActionState(saveSingle, undefined);
   const available = r.stock - r.allocated;
   return (
@@ -28,7 +28,7 @@ function SingleEditRow({ r }: { r: SingleRow }) {
         <form action={action} className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
           <input type="hidden" name="id" value={r.id} />
           <input className="input num" name="stock" defaultValue={r.stock_tracked ? r.stock : ''} placeholder={r.stock_tracked ? undefined : 'tidak dilacak'} title={r.stock_tracked ? undefined : 'Isi angka (termasuk 0) lalu Simpan untuk mulai melacak stok'} aria-label={`Stok ${r.sku_code}`} style={{ width: 80 }} inputMode="numeric" />
-          <input className="input num" name="hpp" data-format="decimal-id" defaultValue={r.hpp} aria-label={`HPP ${r.sku_code}`} style={{ width: 96 }} inputMode="decimal" />
+          {money ? <input className="input num" name="hpp" data-format="decimal-id" defaultValue={r.hpp} aria-label={`HPP ${r.sku_code}`} style={{ width: 96 }} inputMode="decimal" /> : null}
           <input className="input num" name="price" data-format="decimal-id" defaultValue={r.price ?? ''} placeholder="harga" aria-label={`Harga ${r.sku_code}`} style={{ width: 104 }} inputMode="decimal" />
           <button className="btn ghost" type="submit" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan'}</button>
           <Msg s={state} />
@@ -38,7 +38,8 @@ function SingleEditRow({ r }: { r: SingleRow }) {
   );
 }
 
-export function SingleTable({ rows }: { rows: SingleRow[] }) {
+// money=false (staff): kolom HPP tidak dirender; nilainya juga sudah dikosongkan di server.
+export function SingleTable({ rows, money }: { rows: SingleRow[]; money: boolean }) {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('AKTIF');
   const shown = useMemo(() => rows.filter((r) => (status === 'all' || r.status === status)
@@ -50,17 +51,17 @@ export function SingleTable({ rows }: { rows: SingleRow[] }) {
         <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
           <option value="AKTIF">Aktif</option><option value="NON AKTIF">Non aktif</option><option value="all">Semua</option>
         </select>
-        <span className="muted small">{int(shown.length)} SKU · edit stok, HPP, atau harga lalu Simpan. Setiap perubahan tercatat di log.</span>
+        <span className="muted small">{int(shown.length)} SKU · edit stok{money ? ', HPP,' : ''} atau harga lalu Simpan. Setiap perubahan tercatat di log.</span>
       </div>
       <div className="table-wrap">
         <table className="t">
           <thead>
             <tr>
               <th>Kode SKU</th><th>Nama</th><th>Status</th><th className="num">Stok tersedia</th><th className="num">Dialokasikan</th>
-              <th>Stok · HPP · Harga</th>
+              <th>{money ? 'Stok · HPP · Harga' : 'Stok · Harga'}</th>
             </tr>
           </thead>
-          <tbody>{shown.length ? shown.map((r) => <SingleEditRow key={r.id} r={r} />) : <tr><td colSpan={6} className="empty">Tidak ada SKU yang cocok. Ubah kata kunci atau pilih status &quot;Semua&quot;.</td></tr>}</tbody>
+          <tbody>{shown.length ? shown.map((r) => <SingleEditRow key={r.id} r={r} money={money} />) : <tr><td colSpan={6} className="empty">Tidak ada SKU yang cocok. Ubah kata kunci atau pilih status &quot;Semua&quot;.</td></tr>}</tbody>
         </table>
       </div>
     </div>
@@ -84,18 +85,18 @@ function BundlePriceForm({ r }: { r: BundleRow }) {
   );
 }
 
-export function BundleTable({ rows }: { rows: BundleRow[] }) {
+export function BundleTable({ rows, money }: { rows: BundleRow[]; money: boolean }) {
   const [q, setQ] = useState('');
   const shown = useMemo(() => rows.filter((r) => !q || `${r.bundle_code} ${r.name} ${r.components.map((c) => c.sku_code).join(' ')}`.toLowerCase().includes(q.toLowerCase())), [rows, q]);
   return (
     <div className="stack">
       <div className="row">
         <input className="input" placeholder="Cari kode bundling, nama, atau komponen…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari bundling" />
-        <span className="muted small">{int(shown.length)} bundling · HPP = jumlah HPP komponen × qty · stok = min(stok komponen ÷ qty)</span>
+        <span className="muted small">{int(shown.length)} bundling{money ? ' · HPP = jumlah HPP komponen × qty' : ''} · stok = min(stok komponen ÷ qty)</span>
       </div>
       <div className="table-wrap">
         <table className="t">
-          <thead><tr><th>Kode</th><th>Nama</th><th>Komponen</th><th className="num">HPP</th><th className="num">Stok</th><th>Harga</th></tr></thead>
+          <thead><tr><th>Kode</th><th>Nama</th><th>Komponen</th>{money ? <th className="num">HPP</th> : null}<th className="num">Stok</th><th>Harga</th></tr></thead>
           <tbody>
             {shown.map((r) => (
               <tr key={r.id}>
@@ -106,7 +107,7 @@ export function BundleTable({ rows }: { rows: BundleRow[] }) {
                     <div key={c.sku_code}>{c.qty}× {c.sku_code}{c.tracked ? '' : <span className="muted"> (tidak dilacak)</span>}</div>
                   ))}
                 </td>
-                <td className="num">{rp(r.hpp)}{r.hpp_estimated ? <div className="small muted" title="Memakai pouch/tas/stiker dengan HPP 0">belum akurat</div> : null}</td>
+                {money ? <td className="num">{rp(r.hpp)}{r.hpp_estimated ? <div className="small muted" title="Memakai pouch/tas/stiker dengan HPP 0">belum akurat</div> : null}</td> : null}
                 <td className="num">{r.stock == null ? <span className="muted">tidak dilacak</span> : int(r.stock)}</td>
                 <td><BundlePriceForm r={r} /></td>
               </tr>

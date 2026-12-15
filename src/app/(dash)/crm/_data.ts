@@ -16,7 +16,7 @@ export async function loadCrmMonth(month: string): Promise<{ d: CrmMonth; lock: 
 // boleh melihat seorang CS lewat ?sebagai=<ID CS Wacommerce> (pratinjau, hanya baca).
 export function resolveCs(me: Me, sp: Record<string, string | string[] | undefined>): { csId: number | null; preview: boolean; canPreview: boolean } {
   if (me.crmUserId != null) return { csId: me.crmUserId, preview: false, canPreview: false };
-  const canPreview = me.full || (me.modules.has('crm') && me.divisionRole === 'leader');
+  const canPreview = me.full || me.ceo || (me.modules.has('crm') && me.divisionRole === 'leader');
   const as = typeof sp.sebagai === 'string' && /^\d{1,9}$/.test(sp.sebagai) ? Number(sp.sebagai) : null;
   return { csId: canPreview ? as : null, preview: canPreview && as != null, canPreview };
 }

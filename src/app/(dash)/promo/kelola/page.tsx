@@ -36,10 +36,11 @@ export default async function KelolaPage({ searchParams }: PageProps<'/promo/kel
   const me = await requirePage('promo', 'kelola');
   const sp = await searchParams;
   const q = typeof sp.q === 'string' ? sp.q.trim().toLowerCase().slice(0, 80) : '';
-  const canPromo = canEditModule(me, 'promo');
-  const canAds = canEditModule(me, 'ads');
+  // CEO hanya memantau di sini; Edge Function /admin/mp-write juga menolak akun CEO.
+  const canPromo = !me.ceo && canEditModule(me, 'promo');
+  const canAds = !me.ceo && canEditModule(me, 'ads');
   // Data iklan (spend/omzet campaign) hanya untuk akun yang punya modul Ads
-  const seeAds = me.full || me.modules.has('ads');
+  const seeAds = me.full || me.ceo || me.modules.has('ads');
   const today = wib();
   let promo: Promo, ads: Ads;
   try {

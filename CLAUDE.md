@@ -77,6 +77,8 @@ Each run is logged to `ops_sync_runs` and shown on the **Sync & Data Health** pa
 - Roles on `admin_users`: `developer` and `superadmin` have **full** access (`me.full`). `member` belongs to a division (`division`) with `divisionRole` `leader` or `staff`.
 - A member sees a module only if it is in `me.modules` (from the `app_context` RPC), and only sub-modules not marked `leaderOnly` unless they are leader.
 - `fullOnly` modules (`sistem`: Health, Decisions, Settings) are for full-access accounts only.
+- Role `ceo`: sees every business module (including `fullOnly` ones, read-only), may edit non-`fullOnly` modules, but marketplace writes on `/promo/kelola` stay with division leaders (the Edge Function also rejects CEO).
+- Data visibility rules live in `src/lib/visibility.ts`: `seesMoney` (HPP, margin, stock value: full, CEO, leaders; staff do not), `seesPii` (full buyer data: full + CRM division; others get masked JSON via `maskPii` in the Happiness adapter). A module with `staffOwners` (Ads) is hidden from staff of other divisions.
 - **Host accounts** (`host_code` set) see only the `saya` module (portal). `requirePage()` redirects them to `/saya`. Full-access and Live leaders can preview a host with `?sebagai=KODE` (read-only).
 - Writes: `canEditModule()` = full access, or a leader of a division that has the module. Pages call `requirePage(module, sub)` before reading data; server actions call `editGuard(module)`.
 - To add a page: add an entry to `MODULES` in `src/lib/modules.ts` (this drives the access check), add the same `[module, sub]` pair to `NAV_GROUPS` in the same file (this drives the sidebar grouping; `src/lib/modules.test.ts` fails if a sub is missing or listed twice), then call `requirePage` in the page. Menu groups are by business function and may mix subs from different access modules; access per item still follows its own module.
@@ -91,7 +93,7 @@ Each run is logged to `ops_sync_runs` and shown on the **Sync & Data Health** pa
 
 ## Database migrations
 
-- `supabase/migrations/0001_…` to `0105_…`. Numbers 0007 and 0011 do not exist (gaps are intentional history). Next free number: **0106**.
+- `supabase/migrations/0001_…` to `0110_…`. Numbers 0007 and 0011 do not exist (gaps are intentional history). Next free number: **0111**.
 - Migrations 0015+ are the "rebuild" (foundation, normalization, marts, alerts, dash read functions). The rebuild plan is in `docs/REBUILD-PLAN.md`.
 - Migrations are plain SQL files; this repo has no migration runner script. How they get applied to the remote project (Supabase CLI, dashboard SQL editor, or MCP) is not recorded in the repo. `supabase/.temp` (CLI link state) is gitignored.
 - Adding a module (from README): raw storage → `<module>_*` tables + idempotent `<module>_normalize(p_since)` that logs to `ops_sync_runs` → call it from `pipeline_tick()` → read function `dash_<module>(p_from, p_to, p_platform)` → page under `src/app/(dash)/<module>/`.

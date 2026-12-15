@@ -14,6 +14,8 @@ export async function mpWriteAction(_: State, fd: FormData): Promise<State> {
   if (!isOp(op)) return { error: 'Aksi tidak dikenal.' };
   const g = await editGuard(OPS[op].mod);
   if ('error' in g) return { error: g.error };
+  // Ubah iklan/promo di marketplace tetap tugas leader divisi; Edge Function juga menolak akun CEO.
+  if (g.me.ceo) return { error: 'Akun CEO hanya melihat. Perubahan promo/iklan dilakukan leader divisi.' };
   const rawBudget = String(fd.get('budget') ?? '').replace(/[^\d]/g, '');
   const body = buildMpWrite(op, String(fd.get('target') ?? ''), {
     account: String(fd.get('account') ?? ''),

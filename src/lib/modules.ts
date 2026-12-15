@@ -3,7 +3,9 @@
 //   fullOnly   : modul hanya untuk akun akses penuh (developer/superadmin), mis. Sistem dan Wild Series
 export interface SubModule { key: string; label: string; href: string; leaderOnly?: boolean }
 //   hostOnly   : modul khusus akun host (portal "Saya"); akun host hanya bisa membuka modul ini
-export interface Module { key: string; label: string; subs: SubModule[]; fullOnly?: boolean; hostOnly?: boolean }
+export interface Module { key: string; label: string; subs: SubModule[]; fullOnly?: boolean; hostOnly?: boolean;
+  // staffOwners: staff hanya melihat modul ini bila divisinya ada di daftar (leader tetap ikut me.modules)
+  staffOwners?: string[] }
 
 export const MODULES: Module[] = [
   {
@@ -55,7 +57,7 @@ export const MODULES: Module[] = [
     ],
   },
   {
-    key: 'ads', label: 'Ads', subs: [
+    key: 'ads', label: 'Ads', staffOwners: ['ads', 'marketplace'], subs: [
       { key: 'performa', label: 'Performa Ads', href: '/ads' },
       { key: 'target', label: 'Target Ads', href: '/ads/target' },
     ],

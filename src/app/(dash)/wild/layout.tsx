@@ -9,7 +9,7 @@ import { recordDailyCheck } from './actions';
 // Bar status di atas semua halaman Wild: tanggal data sales terakhir, status sinkron sheet, dan pemeriksaan harian.
 export default async function WildLayout({ children }: LayoutProps<'/wild'>) {
   const me = await getMe();
-  if (!me || me.hostCode || !(me.full || me.modules.has('wild'))) return children;   // halaman sendiri yang mengarahkan
+  if (!me || me.hostCode || !(me.full || me.ceo || me.modules.has('wild'))) return children;   // halaman sendiri yang mengarahkan
   const sb = db();
   const today = todayWib();
   const [{ data: last }, { data: check }, { data: srcs }] = await Promise.all([

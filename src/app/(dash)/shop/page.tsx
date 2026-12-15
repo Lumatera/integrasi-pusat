@@ -1,4 +1,5 @@
 import { requirePage } from '@/lib/access';
+import { seesMoney } from '@/lib/visibility';
 import { Kpi } from '@/components/kpi';
 import { TrendChart } from '@/components/charts';
 import { DataTable } from '@/components/data-table';
@@ -14,7 +15,8 @@ interface Shop { cur: Agg; prev: Agg; daily: Record<string, unknown>[]; by_platf
 const margin = (a: Agg) => (a ? safeDiv(num(a.hpp_covered_revenue) - num(a.hpp), a.hpp_covered_revenue) : null);
 
 export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
-  await requirePage('marketplace', 'shop');
+  const me = await requirePage('marketplace', 'shop');
+  const money = seesMoney(me);   // staff: tanpa HPP & margin
   const f = parseFilters(await searchParams);
   let d: Shop;
   try {
@@ -28,9 +30,10 @@ export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
   const returns = showReturns ? await rpc<{ count: number; by_status: Record<string, number> }>('tiktok_returns_summary', { p_from: f.from, p_to: f.to }).catch(() => null) : null;
   const returnRows = Object.entries(returns?.by_status ?? {}).map(([status, n]) => ({ status, n })).sort((a, b) => b.n - a.n);
   const coverage = safeDiv(c.hpp_covered_revenue, c.net_revenue);
-  const byPlatform = d.by_platform.map((r): Record<string, unknown> => ({
+  // Baris dikirim ke tabel klien: kolom HPP dibuang untuk staff, bukan hanya disembunyikan.
+  const byPlatform = d.by_platform.map(({ hpp, hpp_covered_revenue, ...r }): Record<string, unknown> => ({
     ...r, aov: safeDiv(r.gmv, r.orders), cancel_rate: safeDiv(r.cancel_amount, r.gmv),
-    margin: safeDiv(num(r.hpp_covered_revenue) - num(r.hpp), r.hpp_covered_revenue),
+    ...(money ? { margin: safeDiv(num(hpp_covered_revenue) - num(hpp), hpp_covered_revenue) } : {}),
   }));
   // 5 produk teratas per marketplace (query terpisah, supaya Wacommerce tidak tenggelam di peringkat gabungan)
   const MARKETS: { platform: MarketGroup['platform']; label: string }[] = [
@@ -58,8 +61,8 @@ export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
         <Kpi label="Order batal" cur={c.cancelled_orders} prev={p.cancelled_orders} f="int" invert />
         <Kpi label="Unit terjual" cur={c.units} prev={p.units} f="int" />
         <Kpi label="AOV" cur={safeDiv(c.gmv, c.orders)} prev={safeDiv(p.gmv, p.orders)} f="rp" />
-        <Kpi label="Gross margin" cur={margin(d.cur)} prev={margin(d.prev)} f="pct" ratioDelta
-          note={coverage != null ? `HPP lengkap untuk ${pct(coverage)} net revenue` : undefined} />
+        {money ? <Kpi label="Gross margin" cur={margin(d.cur)} prev={margin(d.prev)} f="pct" ratioDelta
+          note={coverage != null ? `HPP lengkap untuk ${pct(coverage)} net revenue` : undefined} /> : null}
       </section>
 
       {num(c.unmapped_orders) > 0 ? (
@@ -89,7 +92,7 @@ export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
           { key: 'refund_amount', label: 'Refund', fmt: 'rp' },
           { key: 'net_revenue', label: 'Net revenue', fmt: 'rp' },
           { key: 'aov', label: 'AOV', fmt: 'rp' },
-          { key: 'margin', label: 'Gross margin', fmt: 'pct', title: 'Dari order yang semua itemnya punya HPP' },
+          ...(money ? [{ key: 'margin', label: 'Gross margin', fmt: 'pct' as const, title: 'Dari order yang semua itemnya punya HPP' }] : []),
           { key: 'unmapped_orders', label: 'Order belum ter-mapping', fmt: 'int' },
         ]} />
       </section>

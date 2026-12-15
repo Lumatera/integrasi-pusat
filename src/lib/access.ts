@@ -7,8 +7,9 @@ import { SESSION_COOKIE } from './auth';
 import { MODULES, NAV_GROUPS, findSub, type Module, type SubModule } from './modules';
 
 export interface Me {
-  id: string; username: string; role: 'developer' | 'superadmin' | 'member';
-  division: string | null; divisionRole: 'leader' | 'staff' | null; full: boolean; modules: Set<string>;
+  id: string; username: string; role: 'developer' | 'superadmin' | 'ceo' | 'member';
+  // ceo: lihat semua data bisnis + Sistem hanya baca (aturan lengkap di src/lib/visibility.ts)
+  division: string | null; divisionRole: 'leader' | 'staff' | null; full: boolean; ceo: boolean; modules: Set<string>;
   shops: { id: string; label: string; shop_id: string | null }[];
   hostCode: string | null; crmUserId: number | null; unread: number;
   pendingSignups: number;
@@ -26,9 +27,10 @@ export const getMe = cache(async (): Promise<Me | null> => {
   // Akun host (portal Saya): tanpa akses penuh dan tanpa modul divisi, di semua lapisan
   const isHost = !!u.host_code;
   const full = !isHost && (u.role === 'developer' || u.role === 'superadmin');
+  const ceo = !isHost && u.role === 'ceo';
   return {
-    id: u.id, username: u.username, role: u.role, division: u.division, divisionRole: u.division_role, full,
-    modules: new Set(full || isHost ? [] : (data.modules as string[])), shops: isHost ? [] : data.shops ?? [],
+    id: u.id, username: u.username, role: u.role, division: u.division, divisionRole: u.division_role, full, ceo,
+    modules: new Set(full || ceo || isHost ? [] : (data.modules as string[])), shops: isHost ? [] : data.shops ?? [],
     hostCode: u.host_code ?? null, crmUserId: u.crm_user_id ?? null, unread: Number(data.unread ?? 0),
     pendingSignups: Number(data.pending_signups ?? 0),
   };
@@ -38,8 +40,10 @@ export function canViewSub(me: Me, mod: Module, sub: SubModule): boolean {
   // Akun host hanya membuka portal "Saya"; akun lain tidak melihat portal di menu
   if (me.hostCode) return !!mod.hostOnly;
   if (mod.hostOnly) return false;
-  if (me.full) return true;
+  if (me.full || me.ceo) return true;   // CEO juga membuka modul akses penuh (Sistem, Wild) — hanya baca
   if (mod.fullOnly) return false;
+  // Staff divisi lain tidak melihat modul milik divisi tertentu (mis. Ads: spend iklan seluruh toko)
+  if (mod.staffOwners && me.divisionRole !== 'leader' && !mod.staffOwners.includes(me.division ?? '')) return false;
   // Izin per sub-halaman ("modul:sub"), mis. divisi Reviewer Shopee yang hanya boleh membuka Marketplace › Video
   if (me.modules.has(`${mod.key}:${sub.key}`)) return true;
   if (!me.modules.has(mod.key)) return false;
@@ -51,6 +55,7 @@ export function canEditModule(me: Me, moduleKey: string): boolean {
   if (me.hostCode) return false;
   if (me.full) return true;
   const mod = MODULES.find((m) => m.key === moduleKey);
+  if (me.ceo) return !!mod && !mod.fullOnly;   // CEO: ubah data bisnis, Sistem tetap hanya baca
   return !!mod && !mod.fullOnly && me.modules.has(moduleKey) && me.divisionRole === 'leader';
 }
 

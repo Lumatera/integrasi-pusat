@@ -31,6 +31,7 @@ export function AccessFields({ divisions, role, division, divisionRole, canDev }
       <select name="role" defaultValue={role ?? 'member'} aria-label="Peran">
         <option value="member">Anggota divisi</option>
         <option value="superadmin">Superadmin</option>
+        <option value="ceo">CEO (lihat semua, Sistem hanya baca)</option>
         {canDev || role === 'developer' ? <option value="developer">Developer</option> : null}
       </select>
       <select name="division" defaultValue={division ?? ''} aria-label="Divisi">

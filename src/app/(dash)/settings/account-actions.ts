@@ -28,7 +28,7 @@ export async function approveSignupAction(_: AccountState | undefined, f: FormDa
     if (taken) return { error: `Host ${host} sudah punya akun.` };
     role = 'member'; division = 'live'; divRole = 'staff';
   } else {
-    if (!['member', 'superadmin', 'developer'].includes(role)) return { error: 'Peran tidak valid.' };
+    if (!['member', 'ceo', 'superadmin', 'developer'].includes(role)) return { error: 'Peran tidak valid.' };
     if (role === 'developer' && g.me.role !== 'developer') return { error: 'Peran Developer hanya bisa diberikan oleh Developer.' };
     if (role === 'member' && (!division || !divRole || !['leader', 'staff'].includes(divRole))) return { error: 'Anggota divisi wajib punya divisi dan peran (Leader/Staff).' };
     if (role !== 'member') { division = null; divRole = null; }

@@ -40,7 +40,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   // Metadata bisa dirender terpisah dari halaman: cek akses dulu sebelum membaca data report.
   const me = await getMe();
-  if (!me || me.hostCode || !me.full) return { title: { absolute: 'Report NAI' } };
+  if (!me || me.hostCode || !(me.full || me.ceo)) return { title: { absolute: 'Report NAI' } };
   if (s(sp, 'id')) {
     const { data } = await db().from('ws_reports').select('kind, period_from, period_to, version').eq('id', Number(s(sp, 'id'))).maybeSingle();
     if (data) return { title: { absolute: `${docTitle(data.kind, data.period_from, data.period_to)}${data.version > 1 ? ` v${data.version}` : ''}` } };

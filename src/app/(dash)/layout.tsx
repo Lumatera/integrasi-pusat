@@ -19,6 +19,7 @@ function ROLE_LABEL(me: { role: string; division: string | null; divisionRole: s
   if (me.hostCode) return `Host ${me.hostCode}`;
   if (me.role === 'developer') return 'Developer';
   if (me.role === 'superadmin') return 'Superadmin';
+  if (me.role === 'ceo') return 'CEO';
   return me.division ? `${me.division} · ${me.divisionRole === 'leader' ? 'Leader' : 'Staff'}` : 'Belum ada divisi';
 }
 

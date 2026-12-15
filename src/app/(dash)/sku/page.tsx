@@ -1,4 +1,5 @@
 import { canEditModule, requirePage } from '@/lib/access';
+import { seesMoney } from '@/lib/visibility';
 import Link from 'next/link';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
@@ -19,6 +20,7 @@ const TABS = [
 export default async function SkuPage({ searchParams }: PageProps<'/sku'>) {
   const me = await requirePage('gudang', 'sku');
   const canEdit = canEditModule(me, 'gudang');
+  const money = seesMoney(me);   // staff: HPP & nilai stok disembunyikan
   const sp = await searchParams;
   const tab = TABS.some((t) => t.id === sp.tab) ? String(sp.tab) : 'single';
   const sb = db();
@@ -36,10 +38,11 @@ export default async function SkuPage({ searchParams }: PageProps<'/sku'>) {
     const low = active.filter((r) => r.stock_tracked && r.stock - r.allocated < 10).length;
 
     let body: React.ReactNode = null;
-    if (tab === 'single') body = <SingleTable rows={s} />;
+    if (tab === 'single') body = <SingleTable money={money} rows={money ? s : s.map((r) => ({ ...r, hpp: 0 }))} />;
     if (tab === 'bundle') {
       const { data } = await sb.from('sku_bundle_view').select('id, bundle_code, name, status, price, hpp, stock, untracked_components, hpp_estimated, components').order('bundle_code').limit(5000);
-      body = <BundleTable rows={(data ?? []) as BundleRow[]} />;
+      const rows = (data ?? []) as BundleRow[];
+      body = <BundleTable money={money} rows={money ? rows : rows.map((r) => ({ ...r, hpp: 0, components: r.components.map((c) => ({ ...c, hpp: 0 })) }))} />;
     }
     if (tab === 'tambah') {
       const health = await rpc<{ unmapped: { platform: string; platform_sku_id: string; seller_sku: string | null; name: string; units: number; last_order_date: string }[] }>('dash_health');
@@ -174,8 +177,8 @@ export default async function SkuPage({ searchParams }: PageProps<'/sku'>) {
             ]} />
           </section>
           <section className="panel stack">
-            <h2>Log harga & HPP</h2>
-            <DataTable rows={(priceLog ?? []).map((l): Record<string, unknown> => ({ ...l, sku: l.target_type === 'bundle' ? `bundling #${l.target_id}` : code.get(l.target_id) }))} cols={[
+            <h2>{money ? 'Log harga & HPP' : 'Log harga'}</h2>
+            <DataTable rows={(priceLog ?? []).filter((l) => money || l.target_type !== 'single_hpp').map((l): Record<string, unknown> => ({ ...l, sku: l.target_type === 'bundle' ? `bundling #${l.target_id}` : code.get(l.target_id) }))} cols={[
               { key: 'changed_at', label: 'Waktu', fmt: 'datetime' }, { key: 'target_type', label: 'Jenis' }, { key: 'sku', label: 'SKU' },
               { key: 'old_price', label: 'Lama', fmt: 'rp' }, { key: 'new_price', label: 'Baru', fmt: 'rp' },
             ]} />
@@ -193,7 +196,7 @@ export default async function SkuPage({ searchParams }: PageProps<'/sku'>) {
           <div className="kpi lead"><span className="label">SKU tunggal aktif</span><span className="value">{int(active.length)}</span><span className="sub">dari {int(s.length)} SKU</span></div>
           <div className="kpi"><span className="label">Bundling</span><span className="value">{int(bundleCount ?? 0)}</span></div>
           <div className="kpi"><span className="label">Mapping marketplace</span><span className="value">{int(mapCount ?? 0)}</span></div>
-          <div className="kpi"><span className="label">Nilai stok (HPP)</span><span className="value">{rp(stockValue, true)}</span></div>
+          {money ? <div className="kpi"><span className="label">Nilai stok (HPP)</span><span className="value">{rp(stockValue, true)}</span></div> : null}
           <div className="kpi"><span className="label">Stok &lt; 10 unit</span><span className="value">{int(low)}</span><span className="sub">SKU aktif yang dilacak</span></div>
         </section>
         <nav className="tabs" aria-label="Bagian SKU">

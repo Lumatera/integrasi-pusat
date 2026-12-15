@@ -43,7 +43,7 @@ export async function addUserAction(_: AdminState | undefined, form: FormData): 
   if (username.length < 3) return { error: 'Username minimal 3 karakter.' };
   if (password.length < 8) return { error: 'Password minimal 8 karakter.' };
   const role = str(form, 'role') || 'member'; const division = str(form, 'division') || null; const divRole = str(form, 'division_role') || null;
-  if (!['superadmin', 'member', 'developer'].includes(role)) return { error: 'Peran tidak valid.' };
+  if (!['superadmin', 'ceo', 'member', 'developer'].includes(role)) return { error: 'Peran tidak valid.' };
   if (role === 'developer' && g.me.role !== 'developer') return { error: 'Peran Developer hanya bisa diberikan oleh Developer.' };
   if (role === 'member' && (!division || !divRole)) return { error: 'Anggota divisi wajib punya divisi dan peran (Leader/Staff).' };
   if (!!division !== !!divRole) return { error: 'Isi divisi dan peran divisi bersamaan, atau kosongkan keduanya.' };
@@ -167,7 +167,7 @@ export async function changePasswordAction(_: AdminState | undefined, form: Form
   return { ok: 'Password diganti. Sesi login di perangkat lain sudah dikeluarkan.' };
 }
 
-const ROLES = ['developer', 'superadmin', 'member'];
+const ROLES = ['developer', 'superadmin', 'ceo', 'member'];
 const DIV_ROLES = ['leader', 'staff'];
 
 // Atur peran, divisi, dan peran divisi satu akun. Peran Developer hanya bisa diberikan/dicabut oleh Developer.

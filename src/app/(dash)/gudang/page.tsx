@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { requirePage } from '@/lib/access';
+import { seesMoney } from '@/lib/visibility';
 import { TrendChart } from '@/components/charts';
 import { DataTable } from '@/components/data-table';
 import { Kpi } from '@/components/kpi';
@@ -24,7 +25,8 @@ type Gudang = {
 };
 
 export default async function GudangPage({ searchParams }: PageProps<'/gudang'>) {
-  await requirePage('gudang', 'ringkasan');
+  const me = await requirePage('gudang', 'ringkasan');
+  const money = seesMoney(me);   // staff: tanpa nilai HPP
   const f = parseFilters(await searchParams);
   let d: Gudang;
   try {
@@ -33,6 +35,7 @@ export default async function GudangPage({ searchParams }: PageProps<'/gudang'>)
     return <><PageHead title="Ringkasan Gudang" f={f} /><ErrorPanel error={e} /></>;
   }
   const s = d.summary;
+  const top = money ? d.top : d.top.map(({ hpp_value: _h, ...r }) => r);
   const unmapped = d.unmapped.map((r) => ({ ...r, platform: platformLabel(r.platform) }));
   return (
     <>
@@ -40,7 +43,8 @@ export default async function GudangPage({ searchParams }: PageProps<'/gudang'>)
         desc="Posisi stok, nilai stok, dan pergerakan barang. Posisi stok selalu kondisi saat ini; unit keluar, SKU terlaris, dan pesanan belum terpetakan mengikuti filter tanggal & platform." />
 
       <section className="kpis">
-        <Kpi lead label="Nilai stok (HPP)" cur={s.stock_value} f="rp" note={`${int(s.stock_units)} unit tersedia di ${int(s.single_tracked)} SKU yang dilacak`} />
+        {money ? <Kpi lead label="Nilai stok (HPP)" cur={s.stock_value} f="rp" note={`${int(s.stock_units)} unit tersedia di ${int(s.single_tracked)} SKU yang dilacak`} />
+          : <Kpi lead label="Unit stok tersedia" cur={s.stock_units} f="int" note={`di ${int(s.single_tracked)} SKU yang dilacak`} />}
         <Kpi label="Unit keluar dari pesanan" cur={d.cur.units_out} prev={d.prev.units_out} f="int" note="dibanding periode sebelumnya" />
         <Kpi label="Stok menipis" cur={s.low_alerts} f="int" invert note="alert stok menipis yang masih terbuka" />
         <Kpi label="Stok habis" cur={s.out_of_stock} f="int" invert note="SKU aktif & dilacak dengan stok tersedia 0" />
@@ -62,11 +66,11 @@ export default async function GudangPage({ searchParams }: PageProps<'/gudang'>)
       <div className="grid-2">
         <section className="panel stack">
           <div className="panel-head"><h2>SKU terlaris</h2><p>Unit keluar per SKU tunggal di rentang ini (bundling sudah dipecah ke komponennya). Perkiraan habis memakai rata-rata 30 hari terakhir.</p></div>
-          <DataTable rows={d.top} csv="gudang-terlaris" label="SKU terlaris" initialSort={{ key: 'qty' }} cols={[
+          <DataTable rows={top} csv="gudang-terlaris" label="SKU terlaris" initialSort={{ key: 'qty' }} cols={[
             { key: 'sku_code', label: 'SKU' },
             { key: 'name', label: 'Nama', fmt: 'clip' },
             { key: 'qty', label: 'Unit keluar', fmt: 'int' },
-            { key: 'hpp_value', label: 'Nilai HPP', fmt: 'rp' },
+            ...(money ? [{ key: 'hpp_value', label: 'Nilai HPP', fmt: 'rp' as const }] : []),
             { key: 'stock', label: 'Stok', fmt: 'int' },
             { key: 'days_left', label: 'Habis (hari)', fmt: 'int' },
           ]} />
@@ -104,7 +108,7 @@ export default async function GudangPage({ searchParams }: PageProps<'/gudang'>)
           ]} empty="Semua item pesanan di rentang ini sudah terpetakan." />
         </section>
       </div>
-      <p className="muted small">Nilai stok = stok tersedia (stok − teralokasi) × HPP, hanya SKU aktif yang dilacak; total {rp(s.stock_value)}.</p>
+      {money ? <p className="muted small">Nilai stok = stok tersedia (stok − teralokasi) × HPP, hanya SKU aktif yang dilacak; total {rp(s.stock_value)}.</p> : null}
     </>
   );
 }
