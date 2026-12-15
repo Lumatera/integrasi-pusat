@@ -1,4 +1,6 @@
-import { requirePage } from '@/lib/access';
+import { canEditModule, requirePage } from '@/lib/access';
+import { db } from '@/lib/db';
+import { TRI_KPI_KEY, type TriKpiInput } from '@/lib/happiness/tri-kpi';
 import { PageHead } from '@/components/page-head';
 import {
   fetchChatsSummaryServer,
@@ -7,12 +9,14 @@ import {
 import { HappinessShell } from './happiness-shell';
 
 export default async function CustomerHappinessPage() {
-  await requirePage('crm', 'happiness');
+  const me = await requirePage('crm', 'happiness');
 
-  const [ordersRes, chatsRes] = await Promise.all([
+  const [ordersRes, chatsRes, triRes] = await Promise.all([
     fetchWacommerceOrdersServer(),
     fetchChatsSummaryServer(),
+    db().from('ops_settings').select('value').eq('key', TRI_KPI_KEY).maybeSingle(),
   ]);
+  const triMonths = (triRes.data?.value as { months?: Record<string, Partial<TriKpiInput>> } | null)?.months ?? {};
 
   const sourceLabel =
     ordersRes.source === 'live'
@@ -34,6 +38,8 @@ export default async function CustomerHappinessPage() {
         initialWahaStatus={chatsRes.wahaStatus}
         initialSource={ordersRes.source}
         initialSyncedAt={ordersRes.syncedAt}
+        triMonths={triMonths}
+        canEditTri={canEditModule(me, 'crm')}
       />
     </>
   );

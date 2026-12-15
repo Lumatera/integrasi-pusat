@@ -11,6 +11,7 @@ import type {
   WacommerceOrderRecord,
   WahaSyncStatus,
 } from '@/components/team-dea/services/crmDataSource';
+import type { TriKpiInput } from '@/lib/happiness/tri-kpi';
 
 interface HappinessShellProps {
   initialOrders: WacommerceOrderRecord[];
@@ -18,6 +19,8 @@ interface HappinessShellProps {
   initialWahaStatus: WahaSyncStatus;
   initialSource: 'live' | 'snapshot';
   initialSyncedAt: string;
+  triMonths: Record<string, Partial<TriKpiInput>>;
+  canEditTri: boolean;
 }
 
 export function HappinessShell({
@@ -26,6 +29,8 @@ export function HappinessShell({
   initialWahaStatus,
   initialSource,
   initialSyncedAt,
+  triMonths,
+  canEditTri,
 }: HappinessShellProps) {
   const router = useRouter();
   const [orders, setOrders] = useState<WacommerceOrderRecord[]>(initialOrders);
@@ -76,6 +81,8 @@ export function HappinessShell({
             isSyncing={isSyncing}
             onRefreshLive={handleRefreshLive}
             onOpenLiveChats={() => router.push('/happiness/live-chat')}
+            triMonths={triMonths}
+            canEditTri={canEditTri}
           />
         </Suspense>
       </div>

@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { cplRatio, ratioScore, roasRatio, scoreTriKpi, TRI_BASELINE_OKT, TRI_DEFAULT_INPUT, withTriDefaults } from './tri-kpi';
+
+const act = { revenue: TRI_BASELINE_OKT.revenue, chats: 448, leads: 209, paid: 222, campaigns: 28 };
+
+describe('tri-kpi', () => {
+  it('rasio dibatasi 120%', () => {
+    expect(ratioScore(200, 100, 30)).toEqual({ ratio: 1.2, skor: 36 });
+    expect(ratioScore(50, 100, 20)).toEqual({ ratio: 0.5, skor: 10 });
+    expect(ratioScore(10, 0, 20).skor).toBeNull();
+  });
+
+  it('ROAS di bawah minimum = 0, di atas target dibatasi', () => {
+    expect(roasRatio(1.1, 1.5, 1.2)).toBe(0);
+    expect(roasRatio(1.5, 1.5, 1.2)).toBe(1);
+    expect(roasRatio(3, 1.5, 1.2)).toBe(1.2);
+  });
+
+  it('CPL terbalik', () => {
+    expect(cplRatio(5000, 10000)).toBe(1.2);
+    expect(cplRatio(20000, 10000)).toBe(0.5);
+  });
+
+  it('baseline Oktober = 100% untuk revenue, chat, eksekusi campaign', () => {
+    const r = scoreTriKpi(TRI_DEFAULT_INPUT, act, null);
+    const by = Object.fromEntries(r.rows.map((x) => [x.key, x.skor]));
+    expect(by.revenue).toBe(30);
+    expect(by.chats).toBe(20);
+    expect(by.execution).toBe(10);
+    expect(by.roas).toBeNull();
+    expect(r.total).toBe(60);
+    expect(r.bobotTerisi).toBe(60);
+    expect(r.growthEligible).toBeNull();
+  });
+
+  it('semua terisi penuh = 100, maksimal 120', () => {
+    const full = withTriDefaults({
+      planningPct: 100, trackingPct: 100, adSpend: 6_000_000, paidRevenue: 9_000_000, paidLeads: 600, cplTarget: 10_000, efficiencyPct: 100,
+      community: { plan: 4, actual: 4 }, social: { plan: 10, actual: 10 }, cta: { plan: 5, actual: 5 },
+    });
+    expect(scoreTriKpi(full, act, null).total).toBe(100);
+    const max = withTriDefaults({ ...full, planningPct: 150, trackingPct: 150, paidRevenue: 99e6, cplTarget: 1e9, efficiencyPct: 150,
+      community: { plan: 1, actual: 9 }, social: { plan: 1, actual: 9 }, cta: { plan: 1, actual: 9 } });
+    expect(scoreTriKpi(max, { ...act, revenue: 1e9, chats: 9999, campaigns: 99 }, null).total).toBe(120);
+  });
+
+  it('growth bonus ≥30%, isian manual mengalahkan otomatis', () => {
+    const r = scoreTriKpi(withTriDefaults({ prevRevenue: 40_000_000 }), { ...act, revenue: 52_000_000 }, 1);
+    expect(r.growth).toBeCloseTo(0.3);
+    expect(r.growthEligible).toBe(true);
+    expect(scoreTriKpi(TRI_DEFAULT_INPUT, { ...act, revenue: 60e6 }, 50e6).growthEligible).toBe(false);
+  });
+});

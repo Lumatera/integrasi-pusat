@@ -24,6 +24,8 @@ import {
   formatDateWIB,
 } from '../utils/formatters';
 import { DateRangePicker } from './DateRangePicker';
+import { TriKpiScorecard } from './TriKpiScorecard';
+import type { TriKpiInput } from '@/lib/happiness/tri-kpi';
 import {
   TrapezoidFunnelChart,
   VerticalBarChart,
@@ -64,6 +66,8 @@ interface CustomerHappinessModuleProps {
   syncedAt?: string;
   isSyncing?: boolean;
   onRefreshLive?: () => void;
+  triMonths?: Record<string, Partial<TriKpiInput>>;
+  canEditTri?: boolean;
 }
 
 const PAGE_SIZE = 7;
@@ -92,6 +96,8 @@ export const CustomerHappinessModule: React.FC<CustomerHappinessModuleProps> = (
   syncedAt = '',
   isSyncing = false,
   onRefreshLive,
+  triMonths,
+  canEditTri,
 }) => {
   const [activeView, setActiveView] = useState<ViewMode>('overview');
   const [selectedSubChannel, setSelectedSubChannel] = useState<'all' | HappinessSubChannel>('all');
@@ -1806,91 +1812,18 @@ export const CustomerHappinessModule: React.FC<CustomerHappinessModuleProps> = (
             <div>
               <h2 className="text-sm font-bold text-slate-900 tracking-tight flex items-center gap-2">
                 <ListChecks className="w-4 h-4 text-[#127a60]" />
-                Perbandingan &amp; Target KPI (10 Indikator)
+                Skor KPI Customer Happiness (Tri)
               </h2>
               <p className="text-2xs text-slate-500 mt-0.5">
-                Skema penilaian performa Tri Customer Happiness sesuai Brief Panduan Operasional.
+                Skor bulanan sesuai dokumen KPI Customer Happiness Tri: bobot, target, actual, skor (maks 120), dan bonus growth.
               </p>
             </div>
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-2xs font-semibold bg-[#e6f4ee] text-[#127a60] border border-emerald-200">
-              Skema November · Usulan
+              Baseline Oktober 2026
             </span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-700">
-              <thead className="bg-slate-50 text-slate-600 text-2xs uppercase tracking-wider font-semibold border-b border-slate-200">
-                <tr>
-                  <th scope="col" className="py-3 px-4">Komponen</th>
-                  <th scope="col" className="py-3 px-3 text-right">Bobot</th>
-                  <th scope="col" className="py-3 px-3">Baseline Oktober</th>
-                  <th scope="col" className="py-3 px-3">Target November</th>
-                  <th scope="col" className="py-3 px-3 text-right">Actual Nov</th>
-                  <th scope="col" className="py-3 px-4 text-right">Skor</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                <tr className="hover:bg-slate-50/60 transition">
-                  <td className="py-3 px-4 font-bold text-slate-900">Revenue Attribution</td>
-                  <td className="py-3 px-3 text-right font-medium tabular-nums">30%</td>
-                  <td className="py-3 px-3 tabular-nums">{formatCurrencyIDR(53275260)}</td>
-                  <td className="py-3 px-3 tabular-nums">{formatCurrencyIDR(53275260)}</td>
-                  <td className="py-3 px-3 text-right font-bold text-[#127a60] tabular-nums">
-                    {isLiveConnected ? formatCurrencyIDR(liveDataset.novemberActuals.revenue) : '—'}
-                  </td>
-                  <td className="py-3 px-4 text-right font-mono font-semibold text-slate-700">
-                    {isLiveConnected
-                      ? `${Math.min(100, Math.round((liveDataset.novemberActuals.revenue / 53275260) * 100))}%`
-                      : '—'}
-                  </td>
-                </tr>
-                <tr className="hover:bg-slate-50/60 transition">
-                  <td className="py-3 px-4 font-bold text-slate-900">Traffic Acquisition</td>
-                  <td className="py-3 px-3 text-right font-medium tabular-nums">20%</td>
-                  <td className="py-3 px-3">448 chats*</td>
-                  <td className="py-3 px-3">448 unique chats valid</td>
-                  <td className="py-3 px-3 text-right font-bold text-[#127a60] tabular-nums">
-                    {isLiveConnected ? `${liveDataset.novemberActuals.chats} order/chat` : '—'}
-                  </td>
-                  <td className="py-3 px-4 text-right font-mono font-semibold text-slate-700">
-                    {isLiveConnected
-                      ? `${Math.min(100, Math.round((liveDataset.novemberActuals.chats / 448) * 100))}%`
-                      : '—'}
-                  </td>
-                </tr>
-                <tr className="hover:bg-slate-50/60 transition">
-                  <td className="py-3 px-4 font-bold text-slate-900">Total Campaign</td>
-                  <td className="py-3 px-3 text-right font-medium tabular-nums">20%</td>
-                  <td className="py-3 px-3">28 entri*</td>
-                  <td className="py-3 px-3">28 campaign valid</td>
-                  <td className="py-3 px-3 text-right font-bold text-[#127a60] tabular-nums">
-                    {isLiveConnected ? `${liveDataset.novemberActuals.campaignsCount} campaign` : '—'}
-                  </td>
-                  <td className="py-3 px-4 text-right font-mono font-semibold text-slate-700">
-                    {isLiveConnected
-                      ? `${Math.min(100, Math.round((liveDataset.novemberActuals.campaignsCount / 28) * 100))}%`
-                      : '—'}
-                  </td>
-                </tr>
-                <tr className="hover:bg-slate-50/60 transition">
-                  <td className="py-3 px-4 font-bold text-slate-900">Paid Promote</td>
-                  <td className="py-3 px-3 text-right font-medium tabular-nums">20%</td>
-                  <td className="py-3 px-3 text-slate-500">Belum terpisah</td>
-                  <td className="py-3 px-3 font-semibold text-[#127a60]">ROAS 1,5×</td>
-                  <td className="py-3 px-3 text-right text-slate-400 font-mono">—</td>
-                  <td className="py-3 px-4 text-right text-slate-400 font-mono">—</td>
-                </tr>
-                <tr className="hover:bg-slate-50/60 transition">
-                  <td className="py-3 px-4 font-bold text-slate-900">Engagement &amp; Activation</td>
-                  <td className="py-3 px-3 text-right font-medium tabular-nums">10%</td>
-                  <td className="py-3 px-3 text-slate-500">Belum tersedia</td>
-                  <td className="py-3 px-3">100% rencana disetujui</td>
-                  <td className="py-3 px-3 text-right text-slate-400 font-mono">—</td>
-                  <td className="py-3 px-4 text-right text-slate-400 font-mono">—</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <TriKpiScorecard orders={orders ?? []} months={triMonths ?? {}} canEdit={!!canEditTri} />
 
           {/* 10 Detailed Rubric Table */}
           <div className="bg-slate-50/70 rounded-xl border border-slate-200/80 p-3.5 mt-3">
