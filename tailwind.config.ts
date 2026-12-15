@@ -7,6 +7,8 @@ const config: Config = {
   content: [
     './src/components/team-dea/**/*.{ts,tsx}',
     './src/app/(dash)/happiness/**/*.{ts,tsx}',
+    './src/components/creative/**/*.{ts,tsx}',
+    './src/app/(dash)/creative/**/*.{ts,tsx}',
   ],
   theme: {
     extend: {
