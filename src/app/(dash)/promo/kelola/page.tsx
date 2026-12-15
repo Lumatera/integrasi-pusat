@@ -38,12 +38,14 @@ export default async function KelolaPage({ searchParams }: PageProps<'/promo/kel
   const q = typeof sp.q === 'string' ? sp.q.trim().toLowerCase().slice(0, 80) : '';
   const canPromo = canEditModule(me, 'promo');
   const canAds = canEditModule(me, 'ads');
+  // Data iklan (spend/omzet campaign) hanya untuk akun yang punya modul Ads
+  const seeAds = me.full || me.modules.has('ads');
   const today = wib();
   let promo: Promo, ads: Ads;
   try {
     [promo, ads] = await Promise.all([
       rpc<Promo>('dash_promo', { p_from: today, p_to: plus(today, 90), p_platform: 'all' }),
-      rpc<Ads>('dash_ads_control', {}),
+      seeAds ? rpc<Ads>('dash_ads_control', {}) : Promise.resolve<Ads>({ tiktok: [], tiktok_synced_at: null, shopee: [] }),
     ]);
   } catch (e) {
     return <><PageHead title="Kelola Promo & Iklan" /><ErrorPanel error={e} /></>;
@@ -91,6 +93,7 @@ export default async function KelolaPage({ searchParams }: PageProps<'/promo/kel
         </table></div>
       </section>
 
+      {seeAds ? <>
       <section className="panel stack">
         <div className="panel-head"><h2>Campaign TikTok Ads</h2>
           <p>Status dari sinkron terakhir ({dateTime(ads.tiktok_synced_at)}); spend dan omzet 7 hari terakhir. {q ? '' : 'Menampilkan campaign yang menyala atau berbelanja; cari nama untuk menyalakan campaign lama.'}</p></div>
@@ -136,6 +139,7 @@ export default async function KelolaPage({ searchParams }: PageProps<'/promo/kel
           </tbody>
         </table></div>
       </section>
+      </> : null}
     </>
   );
 }
