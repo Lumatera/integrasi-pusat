@@ -39,7 +39,7 @@ export type TriKpiInput = {
   metaAccountId?: string | null;
 };
 
-/** Akun Meta Ads yang menjalankan iklan click-to-WhatsApp (Leads/Sales ke WA). */
+/** Akun Meta Ads click-to-WhatsApp = anggaran Paid Promote Tri (dikonfirmasi 15 Des 2026). */
 export const TRI_META_ACCOUNT_DEFAULT = '1144595162769850';
 
 /** Angka otomatis dari API yang sudah tersambung (WACommerce, Meta Ads, broadcast WAHA). */
