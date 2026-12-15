@@ -40,6 +40,16 @@ function loadMarketRefs(): MarketReference[] {
   return INITIAL_MARKET_REFERENCES;
 }
 
+function safeHttpUrl(raw?: string): string | null {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw.trim());
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 export const MarketReferenceSection: React.FC = () => {
   const [refs, setRefs] = useState<MarketReference[]>(loadMarketRefs);
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
@@ -503,24 +513,36 @@ export const MarketReferenceSection: React.FC = () => {
               {/* Footer Links & Status */}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
                 <div className="flex items-center gap-3">
-                  <a
-                    href={item.tiktokUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:text-emerald-900"
-                  >
-                    Buka TikTok <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                  </a>
-                  {item.kalodataUrl && (
-                    <a
-                      href={item.kalodataUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-medium text-zinc-600 hover:text-zinc-900"
-                    >
-                      Kalodata <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                    </a>
-                  )}
+                  {(() => {
+                    const tiktokHref = safeHttpUrl(item.tiktokUrl);
+                    const kalodataHref = safeHttpUrl(item.kalodataUrl);
+                    return (
+                      <>
+                        {tiktokHref ? (
+                          <a
+                            href={tiktokHref}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:text-emerald-900"
+                          >
+                            Buka TikTok <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                          </a>
+                        ) : (
+                          <span className="text-zinc-400">Link TikTok tidak valid</span>
+                        )}
+                        {kalodataHref && (
+                          <a
+                            href={kalodataHref}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-zinc-600 hover:text-zinc-900"
+                          >
+                            Kalodata <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                          </a>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
 
                 <div className="flex items-center gap-2">

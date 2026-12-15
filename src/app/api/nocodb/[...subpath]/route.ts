@@ -2,6 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getMe, canViewSub } from '@/lib/access';
 import { findSub } from '@/lib/modules';
 
+const ALLOWED_TABLE_METHODS: Record<string, Set<string>> = {
+  mzq0zxoskr7u3i3: new Set(['GET', 'POST', 'PATCH']), // official_videos
+  mourg861zjqj4f6: new Set(['GET']), // products
+  m1ilq87ljfnz2c7: new Set(['GET']), // daily_pacing
+  mlki3henyvqbt7p: new Set(['GET', 'POST', 'PATCH']), // summaries & monthly targets
+  mn812eldicl93k9: new Set(['GET', 'POST', 'PATCH', 'DELETE']), // market_references
+};
+
+const RECORDS_PATH_RE = /^api\/v2\/tables\/([a-z0-9]+)\/records$/;
+
 async function proxyNoco(
   req: NextRequest,
   context: { params: Promise<{ subpath: string[] }> },
@@ -34,12 +44,22 @@ async function proxyNoco(
     return NextResponse.json({ error: 'Malformed path' }, { status: 400 });
   }
 
-  if (
-    !subPath.startsWith('api/v2/tables/') ||
-    decoded.includes('..') ||
-    decoded.includes('\\')
-  ) {
+  if (decoded.includes('..') || decoded.includes('\\')) {
     return NextResponse.json({ error: 'Forbidden NocoDB path' }, { status: 403 });
+  }
+
+  const match = RECORDS_PATH_RE.exec(subPath);
+  if (!match) {
+    return NextResponse.json({ error: 'Forbidden NocoDB endpoint' }, { status: 403 });
+  }
+
+  const tableId = match[1];
+  const allowedMethods = ALLOWED_TABLE_METHODS[tableId];
+  if (!allowedMethods) {
+    return NextResponse.json({ error: 'Forbidden NocoDB table' }, { status: 403 });
+  }
+  if (!allowedMethods.has(req.method)) {
+    return NextResponse.json({ error: 'Method not allowed for this table' }, { status: 405 });
   }
 
   const search = req.nextUrl.search || '';
@@ -91,12 +111,6 @@ export async function POST(
   return proxyNoco(req, context);
 }
 export async function PATCH(
-  req: NextRequest,
-  context: { params: Promise<{ subpath: string[] }> },
-) {
-  return proxyNoco(req, context);
-}
-export async function PUT(
   req: NextRequest,
   context: { params: Promise<{ subpath: string[] }> },
 ) {
