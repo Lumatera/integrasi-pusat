@@ -33,6 +33,7 @@
   --shopee: #ee4d2d;
   --tiktok: #0f9aa0;
   --whatsapp: #1fa855;
+  --lazada: #1a2bd8;
   --manual: #c2185b;
   --nav: transparent;
   --nav-ink: #45305e;
@@ -269,7 +270,8 @@ table.t td .clip { display: block; max-width: 360px; overflow: hidden; text-over
 .tag.shopee, .tag.shopee_ads { color: color-mix(in srgb, var(--shopee) 72%, var(--tag-shade)); border-color: transparent; background: color-mix(in srgb, var(--shopee) 11%, var(--surface)); }
 .tag.tiktok_shop, .tag.tiktok_ads { color: color-mix(in srgb, var(--tiktok) 72%, var(--tag-shade)); border-color: transparent; background: color-mix(in srgb, var(--tiktok) 12%, var(--surface)); }
 .tag.whatsapp { color: color-mix(in srgb, var(--whatsapp) 68%, var(--tag-shade)); border-color: transparent; background: color-mix(in srgb, var(--whatsapp) 12%, var(--surface)); }
-.tag.shopee::before, .tag.shopee_ads::before, .tag.tiktok_shop::before, .tag.tiktok_ads::before, .tag.whatsapp::before { content: ''; width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+.tag.lazada { color: color-mix(in srgb, var(--lazada) 68%, var(--tag-shade)); border-color: transparent; background: color-mix(in srgb, var(--lazada) 12%, var(--surface)); }
+.tag.shopee::before, .tag.shopee_ads::before, .tag.tiktok_shop::before, .tag.tiktok_ads::before, .tag.whatsapp::before, .tag.lazada::before { content: ''; width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
 .tag.ok { color: var(--pos); background: var(--pos-soft); border-color: transparent; }
 .tag.bad { color: var(--neg); background: var(--neg-soft); border-color: transparent; }
 .tag.warn { color: var(--warn); background: var(--warn-soft); border-color: transparent; }
@@ -826,6 +828,7 @@ a:not(.btn):not(.nav-link) { text-underline-offset: 2px; }
 .mp-card.tiktok_shop, .mp-float-body.tiktok_shop { --mp: var(--tiktok); }
 .mp-card.shopee, .mp-float-body.shopee { --mp: var(--shopee); }
 .mp-card.whatsapp, .mp-float-body.whatsapp { --mp: var(--whatsapp); }
+.mp-card.lazada, .mp-float-body.lazada { --mp: var(--lazada); }
 .mp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .mp-head h3 { margin: 0; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
 .mp-head h3 i { width: 10px; height: 10px; border-radius: 3px; background: var(--mp); }

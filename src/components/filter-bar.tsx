@@ -63,6 +63,7 @@ export function FilterBar({ shops }: { shops: ShopOption[] }) {
         <option value="shopee">Shopee</option>
         <option value="tiktok_shop">TikTok Shop</option>
         <option value="whatsapp">WhatsApp</option>
+        <option value="lazada">Lazada</option>
       </select>
       <select className="fb-select fb-shop" aria-label="Toko" value={f.shop ?? ''} onChange={(e) => update({ shop: e.target.value || null })}>
         <option value="">Semua toko</option>

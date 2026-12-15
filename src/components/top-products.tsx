@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { int, num, pct, rp, safeDiv } from '@/lib/format';
 
 export interface TopItem { seller_sku: string; name: string | null; sku_type: string | null; orders: number; units: number; gmv: number; hpp_unit: number | null }
-export interface MarketGroup { platform: 'tiktok_shop' | 'shopee' | 'whatsapp'; label: string; gmv: number | null; items: TopItem[] }
+export interface MarketGroup { platform: 'tiktok_shop' | 'shopee' | 'whatsapp' | 'lazada'; label: string; gmv: number | null; items: TopItem[] }
 
 interface Open { g: MarketGroup; it: TopItem; rank: number; pos: React.CSSProperties }
 

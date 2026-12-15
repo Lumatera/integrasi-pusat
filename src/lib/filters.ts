@@ -1,8 +1,8 @@
 // Filter global: rentang tanggal (WIB), platform, toko. Default 7 hari terakhir (termasuk hari ini).
-export type Platform = 'all' | 'shopee' | 'tiktok_shop' | 'whatsapp';
+export type Platform = 'all' | 'shopee' | 'tiktok_shop' | 'whatsapp' | 'lazada';
 export interface Filters { from: string; to: string; platform: Platform; shop: string | null; preset: string }
 
-const PLATFORMS: Platform[] = ['all', 'shopee', 'tiktok_shop', 'whatsapp'];
+const PLATFORMS: Platform[] = ['all', 'shopee', 'tiktok_shop', 'whatsapp', 'lazada'];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 export function todayWib(now = new Date()): string {

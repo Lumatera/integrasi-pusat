@@ -58,7 +58,7 @@ export async function saveMapping(_: ActionState | undefined, form: FormData): P
     const platform = String(form.get('platform') ?? '');
     const psid = String(form.get('platform_sku_id') ?? '').trim();
     const code = String(form.get('target_code') ?? '').trim();
-    if (!['shopee', 'tiktok_shop', 'whatsapp'].includes(platform) || !psid || !code) return { error: 'Lengkapi platform, SKU ID marketplace, dan kode SKU internal.' };
+    if (!['shopee', 'tiktok_shop', 'whatsapp', 'lazada'].includes(platform) || !psid || !code) return { error: 'Lengkapi platform, SKU ID marketplace, dan kode SKU internal.' };
     const sb = db();
     const [{ data: s }, { data: b }] = await Promise.all([
       sb.from('sku_single').select('id').ilike('sku_code', code).maybeSingle(),

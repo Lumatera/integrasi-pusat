@@ -90,7 +90,7 @@ const TABLES: Record<string, { scope: Scope; desc: string }> = {
   ws_payments: { scope: 'wild:read', desc: 'Wild Series: pembayaran' },
 };
 
-const PLATFORM = z.enum(['all', 'shopee', 'tiktok_shop', 'whatsapp']).default('all').describe('Platform: all, shopee, tiktok_shop, whatsapp');
+const PLATFORM = z.enum(['all', 'shopee', 'tiktok_shop', 'whatsapp', 'lazada']).default('all').describe('Platform: all, shopee, tiktok_shop, whatsapp, lazada');
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format YYYY-MM-DD');
 const RANGE = {
   dari: DATE.optional().describe('Tanggal awal (YYYY-MM-DD, WIB). Default 30 hari terakhir.'),

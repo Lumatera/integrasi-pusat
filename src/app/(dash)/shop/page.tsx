@@ -34,7 +34,7 @@ export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
   }));
   // 5 produk teratas per marketplace (query terpisah, supaya Wacommerce tidak tenggelam di peringkat gabungan)
   const MARKETS: { platform: MarketGroup['platform']; label: string }[] = [
-    { platform: 'tiktok_shop', label: 'TikTok Shop' }, { platform: 'shopee', label: 'Shopee' }, { platform: 'whatsapp', label: 'Wacommerce' },
+    { platform: 'tiktok_shop', label: 'TikTok Shop' }, { platform: 'shopee', label: 'Shopee' }, { platform: 'whatsapp', label: 'Wacommerce' }, { platform: 'lazada', label: 'Lazada' },
   ];
   // Filter toko: satu toko hanya milik satu marketplace, jadi marketplace lain disembunyikan (bukan kartu kosong).
   const markets = MARKETS.filter((m) => (f.platform === 'all' || f.platform === m.platform)
@@ -46,8 +46,8 @@ export default async function ShopPage({ searchParams }: PageProps<'/shop'>) {
   })));
   return (
     <>
-      <PageHead title="Shop" desc="Penjualan toko dari API order Shopee, TikTok Shop, dan WhatsApp Commerce."
-        f={f} updated={d.computed_at} source="shopee get_order_detail · tiktok order/search · wa orders → shop_orders" />
+      <PageHead title="Shop" desc="Penjualan toko dari API order Shopee, TikTok Shop, WhatsApp Commerce, dan export pesanan Lazada."
+        f={f} updated={d.computed_at} source="shopee get_order_detail · tiktok order/search · wa orders · export Lazada → shop_orders" />
 
       <section className="kpis">
         <Kpi lead label="GMV (gross)" cur={c.gmv} prev={p.gmv} f="rp" note="termasuk pesanan yang kemudian batal; Analytics TikTok tidak, jadi angkanya lebih kecil" />
