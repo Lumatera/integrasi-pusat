@@ -32,7 +32,7 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
         <span className="small muted">Komisi dihitung per bulan kalender: <b>{monthLabel(month)}</b> (bulan dari tanggal akhir filter). Pakai pilihan &quot;Bulan ini&quot; atau &quot;Bulan lalu&quot; di filter atas.</span>
         <span className="row" style={{ gap: 12, alignItems: 'center' }}>
           <Link className="small" href={`/live/pengaturan?bulan=${month}`}>Atur target, kehadiran, biaya iklan, dan parameter</Link>
-          <a className="btn ghost" href={`/live/komisi/export?bulan=${month}`} download>Unduh PDF · draf</a>
+          <a className="btn ghost" href={`/live/komisi/export?bulan=${month}`} target="_blank" rel="noopener">Unduh PDF · draf</a>
         </span>
       </div>
       {missing.length ? <div className="notice" role="status">Data belum lengkap: {missing.join(', ')}. Komisi yang bergantung pada data itu tampil kosong, bukan 0.</div> : null}

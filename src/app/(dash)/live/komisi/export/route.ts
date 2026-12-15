@@ -22,7 +22,7 @@ export async function GET(req: Request) {
   return new Response(new Uint8Array(pdf), {
     headers: {
       'content-type': 'application/pdf',
-      'content-disposition': `attachment; filename="Hasil-Perhitungan-Komisi-Host-${month}-draf.pdf"`,
+      'content-disposition': `inline; filename="Hasil-Perhitungan-Komisi-Host-${month}-draf.pdf"`,
       'cache-control': 'no-store',
     },
   });

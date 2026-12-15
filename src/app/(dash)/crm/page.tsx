@@ -46,7 +46,7 @@ export default async function CrmKomisiPage({ searchParams }: PageProps<'/crm'>)
             : <>Angka live: omzet dari pesanan PAID dan COD Wacommerce, metrik dari API{d.synced_at ? ` (tersinkron ${dateTime(d.synced_at)})` : ''}. Kunci periode setelah diperiksa agar angka tidak berubah lagi.</>}
         </span>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <a className="btn ghost" href={`/crm/export?bulan=${month}`} download>Unduh PDF{lock ? '' : ' · draf'}</a>
+          <a className="btn ghost" href={`/crm/export?bulan=${month}`} target="_blank" rel="noopener">Unduh PDF{lock ? '' : ' · draf'}</a>
           {canEdit ? (lock
             ? <ActionForm action={unlockCrmMonth} submit="Buka kunci" inline danger confirmText={`Buka kunci ${monthLabel(month)}? Angka akan kembali mengikuti data terbaru.`}><input type="hidden" name="month" value={month} /></ActionForm>
             : <ActionForm action={lockCrmMonth} submit="Kunci periode" inline confirmText={`Kunci perhitungan ${monthLabel(month)}? Angka disalin dan tidak berubah lagi sampai kunci dibuka.`}><input type="hidden" name="month" value={month} /></ActionForm>) : null}
