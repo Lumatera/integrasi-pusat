@@ -78,6 +78,14 @@ export default async function OverviewPage({ searchParams }: PageProps<'/'>) {
         <Kpi label="GMV affiliate" cur={c.affiliate_gmv} prev={p.affiliate_gmv} f="rp" />
         <Kpi label="Affiliate share" cur={share} prev={sharePrev} f="pct" ratioDelta />
         <Kpi label="Views video" cur={c.video_views} prev={p.video_views} f="int" />
+        {crm ? <Kpi label="Penjualan WhatsApp" cur={crm.cur.gmv} prev={crm.prev.gmv} f="rp" href="/crm/ringkasan" note={`${int(crm.cur.orders)} pesanan lunas`} /> : null}
+        {plans ? (plans.length ? plans.map((pl) => (
+          <Kpi key={pl.id} label={`Campaign · ${pl.name}`} cur={pl.gmv} f="rp" href="/promo/campaign"
+            note={pl.target_gmv ? `${pct(safeDiv(pl.gmv, pl.target_gmv))} dari target ${rp(pl.target_gmv, true)}` : `hari ${int(pl.days_elapsed)} dari ${int(pl.days_total)} · target belum diisi`} />
+        )) : <Kpi label="Campaign aktif" cur={0} f="int" href="/promo/campaign" note="tidak ada campaign yang berjalan hari ini" />) : null}
+        {gudang ? <Kpi label="Nilai stok (HPP)" cur={gudang.summary.stock_value} f="rp" href="/gudang" note={`${int(gudang.summary.stock_units, true)} unit tersedia · kondisi saat ini`} /> : null}
+        {gudang ? <Kpi label="Stok menipis" cur={gudang.summary.low_alerts} f="int" href="/gudang"
+          note={`${int(gudang.summary.out_of_stock)} SKU habis${gudang.cur.unmapped_items ? ` · ${int(gudang.cur.unmapped_items)} item belum terpetakan` : ''}`} /> : null}
       </section>
 
       <div className="grid grid-main">
@@ -117,54 +125,6 @@ export default async function OverviewPage({ searchParams }: PageProps<'/'>) {
         </section>
       </div>
 
-      {crm || gudang || plans ? (
-        <section className="panel">
-          <div className="panel-head">
-            <h2>CRM, Promosi &amp; Gudang</h2>
-            <p>Modul di luar GMV marketplace di atas. Penjualan WA mengikuti filter tanggal; stok dan campaign selalu kondisi hari ini.</p>
-          </div>
-          <div className="health">
-            {crm ? (
-              <Link href="/crm/ringkasan" className="score" style={{ textDecoration: 'none' }}>
-                <span className="small muted">Penjualan WhatsApp</span>
-                <b>{rp(crm.cur.gmv, true)}</b>
-                <span className="small muted">{int(crm.cur.orders)} pesanan lunas{crm.prev.gmv ? ` · ${num(crm.cur.gmv) >= num(crm.prev.gmv) ? '+' : ''}${pct(safeDiv(num(crm.cur.gmv) - num(crm.prev.gmv), crm.prev.gmv))} vs periode lalu` : ''}</span>
-              </Link>
-            ) : null}
-            {plans ? (plans.length ? plans.map((pl) => {
-              const prog = pl.target_gmv ? safeDiv(pl.gmv, pl.target_gmv) : safeDiv(pl.days_elapsed, pl.days_total);
-              return (
-                <Link key={pl.id} href="/promo/campaign" className="score" style={{ textDecoration: 'none' }}>
-                  <span className="small muted">Campaign · {pl.name}</span>
-                  <b>{rp(pl.gmv, true)}</b>
-                  <span className="bar"><i style={{ width: `${Math.max(0, Math.min(100, (prog ?? 0) * 100))}%` }} /></span>
-                  <span className="small muted">{pl.target_gmv ? `${pct(prog)} dari target ${rp(pl.target_gmv, true)}` : `hari ${int(pl.days_elapsed)} dari ${int(pl.days_total)} · target belum diisi`}</span>
-                </Link>
-              );
-            }) : (
-              <Link href="/promo/campaign" className="score" style={{ textDecoration: 'none' }}>
-                <span className="small muted">Campaign aktif</span>
-                <b>0</b>
-                <span className="small muted">tidak ada campaign yang berjalan hari ini</span>
-              </Link>
-            )) : null}
-            {gudang ? (
-              <>
-                <Link href="/gudang" className="score" style={{ textDecoration: 'none' }}>
-                  <span className="small muted">Nilai stok (HPP)</span>
-                  <b>{rp(gudang.summary.stock_value, true)}</b>
-                  <span className="small muted">{int(gudang.summary.stock_units, true)} unit tersedia</span>
-                </Link>
-                <Link href="/gudang" className="score" style={{ textDecoration: 'none' }}>
-                  <span className="small muted">Stok menipis / habis</span>
-                  <b>{int(gudang.summary.low_alerts)} / {int(gudang.summary.out_of_stock)}</b>
-                  <span className="small muted">{gudang.cur.unmapped_items ? `${int(gudang.cur.unmapped_items)} item pesanan belum terpetakan` : 'semua item pesanan terpetakan'}</span>
-                </Link>
-              </>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
 
       <div className="grid grid-2">
         <section className="panel">

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { growth, int, pct, ratio, rp } from '@/lib/format';
 
 export type Fmt = 'rp' | 'int' | 'pct' | 'ratio';
@@ -26,17 +27,20 @@ export function Delta({ cur, prev, invert = false, abs = false }: { cur: unknown
   return <span className={`delta ${cls}`}><span aria-hidden="true">{g > 0 ? '▲' : g < 0 ? '▼' : ''}</span>{g !== 0 ? <span className="sr-only">{g > 0 ? 'naik' : 'turun'}</span> : null} {pct(Math.abs(g))}</span>;
 }
 
-export function Kpi({ label, cur, prev, f, invert, lead, note, ratioDelta }: {
-  label: string; cur: unknown; prev?: unknown; f: Fmt; invert?: boolean; lead?: boolean; note?: string; ratioDelta?: boolean;
+export function Kpi({ label, cur, prev, f, invert, lead, note, ratioDelta, href }: {
+  label: string; cur: unknown; prev?: unknown; f: Fmt; invert?: boolean; lead?: boolean; note?: string; ratioDelta?: boolean; href?: string;
 }) {
-  return (
-    <div className={`kpi${lead ? ' lead' : ''}`}>
+  const body = (
+    <>
       <span className="label">{label}</span>
       <span className="value" title={fmt(cur, f, false)}>{fmt(cur, f)}</span>
       <span className="sub">
         {prev !== undefined ? <><Delta cur={cur} prev={prev} invert={invert} abs={ratioDelta} /> <span>vs {fmt(prev, f)}</span></> : null}
         {note ? <span>{note}</span> : null}
       </span>
-    </div>
+    </>
   );
+  const cls = `kpi${lead ? ' lead' : ''}`;
+  // Kartu dengan href menjadi tautan ke halaman modulnya (dipakai Overview untuk ringkasan lintas modul)
+  return href ? <Link href={href} className={`${cls} kpi-link`}>{body}</Link> : <div className={cls}>{body}</div>;
 }
