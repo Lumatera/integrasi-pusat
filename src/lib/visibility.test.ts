@@ -53,3 +53,10 @@ describe('maskPii — celah dari review keamanan', () => {
     expect(out.product.name).toBe('Parfum Wangi');
   });
 });
+
+describe('maskPhone — format dengan pemisah lain', () => {
+  it('menangkap kurung, titik, garis miring', () => {
+    for (const v of ['(0812) 345.6789', '0812/3456/789', '+62 (812) 3456-789']) expect(maskPhone(v)).not.toMatch(/\d{5}/);
+    expect(maskPii({ phone: 'wa: 0812.3456.7890' })).toEqual({ phone: '0812*****890' });
+  });
+});

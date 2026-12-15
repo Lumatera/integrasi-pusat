@@ -24,7 +24,8 @@ export function maskName(v: string): string {
 
 /** "6281234567889" → "6281*****889"; juga untuk ID chat "6281…@c.us". */
 export function maskPhone(v: string): string {
-  return v.replace(/\+?\d[\d\s-]{7,}\d/g, (m) => {
+  // Pemisah umum ikut dikenali: spasi, -, ., /, dan kurung — "(0812) 345.6789" tetap tertangkap.
+  return v.replace(/\+?\(?\d[\d\s().\/-]{6,}\d/g, (m) => {
     const d = m.replace(/\D/g, '');
     return d.length < 8 ? m : `${d.slice(0, 4)}${'*'.repeat(d.length - 7)}${d.slice(-3)}`;
   });
@@ -39,13 +40,16 @@ const PHONE_KEY = /(phone|hp|msisdn|whatsapp|wa_?(number|id)|telp|telepon|nomor|
 // "name"/"nama" hanya disamarkan bila objeknya juga berisi nomor telepon (supaya nama produk tidak ikut tersamar)
 const NAME_KEY = /^(name|nama|display_?name|title)$/i;
 
+const phoneLike = (v: unknown) => (typeof v === 'string' || typeof v === 'number') && String(v).replace(/\D/g, '').length >= 8;
+
 function maskString(key: string, v: string, hasPhone: boolean, inPerson = false): string {
   if (/email/i.test(key)) return maskEmail(v);
+  // Kunci telepon: samarkan berdasarkan jumlah digit, apa pun formatnya.
+  if (PHONE_KEY.test(key) && phoneLike(v)) { const d = v.replace(/\D/g, ''); return `${d.slice(0, 4)}${'*'.repeat(d.length - 7)}${d.slice(-3)}`; }
   if (inPerson || PERSON_KEY.test(key) || (hasPhone && NAME_KEY.test(key))) return maskEmail(maskPhone(maskName(v)));
   return maskEmail(maskPhone(v));   // teks bebas (isi chat, catatan): nomor & email di dalamnya ikut tersamar
 }
 
-const phoneLike = (v: unknown) => (typeof v === 'string' || typeof v === 'number') && String(v).replace(/\D/g, '').length >= 8;
 
 /**
  * Samarkan data pribadi pembeli di hasil JSON (rekursif). Struktur tetap; angka biasa tetap.
