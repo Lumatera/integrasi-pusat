@@ -76,7 +76,7 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
         <div className="panel-head">
           <h2>Komisi leader</h2>
           <p>
-            Tiap leader menerima jumlah penuh dari kinerja divisi. Tarif dari capaian divisi: di bawah 70% = 0; di bawah 85% = 0,05%; di bawah 100% = 0,1%; mulai 100% = 0,15% dari total dasar organik.
+            Tiap leader menerima jumlah penuh dari kinerja divisi. Tarif dari capaian divisi: di bawah 65% = 0; di bawah 85% = 0,05%; di bawah 100% = 0,1%; mulai 100% = 0,15% dari total dasar organik.
             Bonus disiplin {pct(LEADER_RULES.bonusRate, 2)} dari dasar bila rata-rata kehadiran host Full-Time &amp; Freelance minimal {pct(LEADER_RULES.minKehadiran, 0)}
             {lead.avgHadir == null ? ' (kehadiran belum ada)' : ` (saat ini ${pct(lead.avgHadir)})`}. Dibayar dari sisa anggaran setelah komisi host; bila tidak cukup, sisa dibagi rata.
           </p>

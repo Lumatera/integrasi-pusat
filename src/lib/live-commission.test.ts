@@ -27,8 +27,8 @@ describe('leaderCommission', () => {
   }) as unknown as Parameters<typeof leaderCommission>[0];
 
   it('tarif berjenjang menurut capaian divisi', () => {
-    expect(leaderRate(0.69)).toBe(0);
-    expect(leaderRate(0.7)).toBe(0.0005);
+    expect(leaderRate(0.649)).toBe(0);
+    expect(leaderRate(0.65)).toBe(0.0005);
     expect(leaderRate(0.9)).toBe(0.001);
     expect(leaderRate(1)).toBe(0.0015);
   });

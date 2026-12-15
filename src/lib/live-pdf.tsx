@@ -91,7 +91,7 @@ function LivePdf({ month, d, signers }: LivePdfInput) {
           { label: 'Bonus disiplin (Rp)', w: 16, right: true }, { label: 'Hasil hitung (Rp)', w: 16, right: true }, { label: 'Dibayar (Rp)', w: 17, right: true, bold: true, shade: true },
         ]} />
         <Text style={s.foot}>
-          Tiap leader menerima jumlah penuh dari kinerja divisi. Tarif dari capaian divisi: di bawah 70% = 0; di bawah 85% = 0,05%; di bawah 100% = 0,1%; mulai 100% = 0,15% dari total dasar organik.
+          Tiap leader menerima jumlah penuh dari kinerja divisi. Tarif dari capaian divisi: di bawah 65% = 0; di bawah 85% = 0,05%; di bawah 100% = 0,1%; mulai 100% = 0,15% dari total dasar organik.
           Bonus disiplin {pctTxt(LEADER_RULES.bonusRate)} dari dasar bila rata-rata kehadiran host Full-Time dan Freelance minimal {pctTxt(LEADER_RULES.minKehadiran, 0)} (saat ini {pctTxt(lead.avgHadir)}).
           Dibayar dari sisa anggaran setelah komisi host ({money(sm.sisa)}); bila tidak cukup, sisa dibagi rata.{lead.dipotong ? ' Bulan ini hasil hitung melebihi sisa anggaran, jadi dibayar sebatas sisa.' : ''}
         </Text>

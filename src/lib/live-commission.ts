@@ -133,12 +133,12 @@ export function liveCommissionMonth(d: LiveMonthInput) {
 }
 
 // Komisi leader Live (Karin & Tommy), dari kinerja satu divisi. Tiap leader menerima jumlah penuh:
-//   tarif         = capaian divisi < 70% → 0; < 85% → 0,05%; < 100% → 0,1%; ≥ 100% → 0,15% (× total dasar organik)
+//   tarif         = capaian divisi < 65% → 0; < 85% → 0,05%; < 100% → 0,1%; ≥ 100% → 0,15% (× total dasar organik)
 //   bonus disiplin= 0,02% × total dasar bila rata-rata kehadiran host Full-Time & Freelance ≥ 90%
 //   anggaran      = dibayar dari sisa anggaran setelah komisi host; bila tidak cukup, sisa dibagi rata ke semua leader
 export const LEADER_RULES = { bonusRate: 0.0002, minKehadiran: 0.9 };
 export const LEADERS_DEFAULT = ['KARIN', 'TOMMY'];
-export const leaderRate = (cap: number) => (cap < 0.7 ? 0 : cap < 0.85 ? 0.0005 : cap < 1 ? 0.001 : 0.0015);
+export const leaderRate = (cap: number) => (cap < 0.65 ? 0 : cap < 0.85 ? 0.0005 : cap < 1 ? 0.001 : 0.0015);
 
 export function leaderCommission(c: ReturnType<typeof commission>, leaders: string[]) {
   const { totalDasar, capDiv, sisa } = c.summary;
