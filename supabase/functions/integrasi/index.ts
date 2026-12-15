@@ -212,12 +212,14 @@ const MEMBER_ROUTES: [string, RegExp, string, boolean][] = [
   ['GET', /^\/admin\/shopee\/affiliate-optimization$/, 'kol', false],
   ['GET', /^\/admin\/tiktok\/returns\/summary$/, 'marketplace', false],
   ['GET', /^\/admin\/tiktok\/finance$/, 'marketplace', true],
+  // Aksi tulis marketplace: dicek lagi per aksi (modul promo/ads + leader) di mpWrite
+  ['POST', /^\/admin\/mp-write$/, 'promo', true],
+  ['POST', /^\/admin\/mp-write$/, 'ads', true],
 ];
 function memberAllowed(me: AdminMe, method: string, p: string): boolean {
   if (me.full) return true;
-  const r = MEMBER_ROUTES.find(([m, re]) => m === method && re.test(p));
-  if (!r) return false;
-  return me.modules.includes(r[2]) && (!r[3] || me.division_role === 'leader');
+  // Satu rute bisa terdaftar untuk beberapa modul (mis. mp-write: promo atau ads); cukup salah satu cocok
+  return MEMBER_ROUTES.some(([m, re, mod, leader]) => m === method && re.test(p) && me.modules.includes(mod) && (!leader || me.division_role === 'leader'));
 }
 
 async function login(req: Request, h: Record<string, string>): Promise<Response> {
@@ -6362,11 +6364,148 @@ async function affiliateCreators(url: URL, h: Record<string, string>): Promise<R
   } catch { return json({ error: 'Gagal membaca data' }, 500, h); }
 }
 
+// ---------- Aksi tulis marketplace (voucher, diskon, flash sale, promo TikTok, kontrol iklan) ----------
+// Hanya endpoint di daftar ini yang boleh dipanggil. Isi body dibentuk di dashboard (form + konfirmasi),
+// fungsi ini menandatangani, mengirim, dan mencatat setiap panggilan di mp_write_log.
+// Akses: akun akses penuh, atau leader divisi yang punya modul aksi (promo/ads).
+type MpWriteAction = { mod: 'promo' | 'ads'; conn: string; kind: 'shopee' | 'tiktok' | 'ttads'; method: 'POST' | 'PUT' | 'DELETE'; path: string; label: string };
+const MP_WRITE_ACTIONS: Record<string, MpWriteAction> = {
+  'shopee.voucher.add': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/voucher/add_voucher', label: 'Buat voucher Shopee' },
+  'shopee.voucher.update': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/voucher/update_voucher', label: 'Ubah voucher Shopee' },
+  'shopee.voucher.end': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/voucher/end_voucher', label: 'Akhiri voucher Shopee' },
+  'shopee.voucher.delete': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/voucher/delete_voucher', label: 'Hapus voucher Shopee' },
+  'shopee.discount.add': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/discount/add_discount', label: 'Buat diskon Shopee' },
+  'shopee.discount.update': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/discount/update_discount', label: 'Ubah diskon Shopee' },
+  'shopee.discount.add_item': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/discount/add_discount_item', label: 'Tambah produk diskon Shopee' },
+  'shopee.discount.update_item': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/discount/update_discount_item', label: 'Ubah produk diskon Shopee' },
+  'shopee.discount.delete_item': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/discount/delete_discount_item', label: 'Hapus produk diskon Shopee' },
+  'shopee.discount.end': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/discount/end_discount', label: 'Akhiri diskon Shopee' },
+  'shopee.discount.delete': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/discount/delete_discount', label: 'Hapus diskon Shopee' },
+  'shopee.flash_sale.create': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/shop_flash_sale/create_shop_flash_sale', label: 'Buat flash sale Shopee' },
+  'shopee.flash_sale.add_items': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/shop_flash_sale/add_shop_flash_sale_items', label: 'Tambah produk flash sale Shopee' },
+  'shopee.flash_sale.update': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/shop_flash_sale/update_shop_flash_sale', label: 'Ubah status flash sale Shopee' },
+  'shopee.flash_sale.update_items': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/shop_flash_sale/update_shop_flash_sale_items', label: 'Ubah produk flash sale Shopee' },
+  'shopee.flash_sale.delete_items': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/shop_flash_sale/delete_shop_flash_sale_items', label: 'Hapus produk flash sale Shopee' },
+  'shopee.flash_sale.delete': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/shop_flash_sale/delete_shop_flash_sale', label: 'Hapus flash sale Shopee' },
+  'shopee.ads.edit_manual': { mod: 'ads', conn: 'shopee_ads', kind: 'shopee', method: 'POST', path: '/api/v2/ads/edit_manual_product_ads', label: 'Ubah iklan manual Shopee' },
+  'shopee.ads.edit_auto': { mod: 'ads', conn: 'shopee_ads', kind: 'shopee', method: 'POST', path: '/api/v2/ads/edit_auto_product_ads', label: 'Ubah iklan otomatis Shopee' },
+  'shopee.ads.edit_gms': { mod: 'ads', conn: 'shopee_ads', kind: 'shopee', method: 'POST', path: '/api/v2/ads/edit_gms_product_campaign', label: 'Ubah iklan GMS Shopee' },
+  'tiktok.activity.create': { mod: 'promo', conn: 'tiktok_shop', kind: 'tiktok', method: 'POST', path: '/promotion/202309/activities', label: 'Buat promo TikTok Shop' },
+  'tiktok.activity.update': { mod: 'promo', conn: 'tiktok_shop', kind: 'tiktok', method: 'PUT', path: '/promotion/202309/activities/{id}', label: 'Ubah promo TikTok Shop' },
+  'tiktok.activity.deactivate': { mod: 'promo', conn: 'tiktok_shop', kind: 'tiktok', method: 'POST', path: '/promotion/202309/activities/{id}/deactivate', label: 'Nonaktifkan promo TikTok Shop' },
+  'tiktok.activity.products_update': { mod: 'promo', conn: 'tiktok_shop', kind: 'tiktok', method: 'PUT', path: '/promotion/202309/activities/{id}/products', label: 'Ubah produk promo TikTok Shop' },
+  'tiktok.activity.products_remove': { mod: 'promo', conn: 'tiktok_shop', kind: 'tiktok', method: 'DELETE', path: '/promotion/202309/activities/{id}/products', label: 'Hapus produk promo TikTok Shop' },
+  'ttads.campaign.status': { mod: 'ads', conn: 'tiktok_ads', kind: 'ttads', method: 'POST', path: '/campaign/status/update/', label: 'Ubah status campaign TikTok Ads' },
+  'ttads.campaign.update': { mod: 'ads', conn: 'tiktok_ads', kind: 'ttads', method: 'POST', path: '/campaign/update/', label: 'Ubah campaign TikTok Ads' },
+  'ttads.gmv_max.update': { mod: 'ads', conn: 'tiktok_ads', kind: 'ttads', method: 'POST', path: '/gmv_max/campaign/update/', label: 'Ubah campaign GMV Max TikTok Ads' },
+};
+
+function mpWriteAllowed(me: AdminMe, a: MpWriteAction): boolean {
+  return me.full || (me.division_role === 'leader' && me.modules.includes(a.mod));
+}
+
+async function shopeePost(conn: any, partnerKey: string, token: string, path: string, body: Record<string, unknown>): Promise<any> {
+  const ts = Math.floor(Date.now() / 1000);
+  const sign = await hmacHex(partnerKey, `${conn.partner_id}${path}${ts}${token}${conn.shop_id}`);
+  const qs = new URLSearchParams({ partner_id: String(conn.partner_id), timestamp: String(ts), access_token: token, shop_id: String(conn.shop_id), sign });
+  const res = await fetch(`${SHOPEE_HOSTS[conn.environment]}${path}?${qs}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+  const text = await res.text();
+  let b: any;
+  try { b = JSON.parse(text); } catch { rawLog('shopee', conn.id, path, body, res.status, { non_json: text.slice(0, 2000) }); throw new Error(`Shopee ${path}: HTTP ${res.status} respons bukan JSON`); }
+  rawLog('shopee', conn.id, path, body, res.status, b);
+  if (!res.ok || b.error) throw new Error(`Shopee ${path}: ${b.error ?? res.status} ${b.message ?? ''}`.trim());
+  return b.response ?? b;
+}
+
+async function ttAdsPost(token: string, path: string, body: Record<string, unknown>): Promise<any> {
+  const res = await fetch(`${TIKTOK_ADS_API}${path}`, { method: 'POST', headers: { 'Access-Token': token, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+  const j: any = await res.json().catch(() => ({ code: res.status, message: 'respons bukan JSON' }));
+  rawLog('tiktok_ads', null, path, body, res.status, j);
+  if (j.code !== 0) throw new Error(`TikTok Ads ${path}: code=${j.code} ${j.message ?? ''}`.trim());
+  return j.data ?? {};
+}
+
+/** Kirim satu aksi tulis. `id` mengisi {id} di path TikTok (angka saja). */
+async function mpWriteExec(a: MpWriteAction, params: Record<string, unknown>, id: string | null): Promise<{ conn: any; path: string; data: any }> {
+  const { data: conn } = await db.from('marketplace_connections').select('*').eq('label', a.conn).eq('status', 'aktif').maybeSingle();
+  if (!conn) throw new Error(`Koneksi ${a.conn} tidak aktif`);
+  let path = a.path;
+  if (path.includes('{id}')) {
+    if (!id || !/^\d{1,25}$/.test(id)) throw new Error('ID promo tidak valid');
+    path = path.replace('{id}', id);
+  }
+  if (a.kind === 'shopee') {
+    const key = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+    if (!key) throw new Error('Partner Key belum diisi');
+    const token = await shopeeAccessToken(conn, key);
+    return { conn, path, data: await shopeePost(conn, key, token, path, params) };
+  }
+  if (a.kind === 'tiktok') {
+    const secret = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+    if (!secret) throw new Error('App Secret belum diisi');
+    const token = await tiktokAccessToken(conn, secret);
+    return { conn, path, data: await tiktokApi(conn, secret, token, path, {}, params, a.method) };
+  }
+  const token = await readSecret(secretName(conn.id, 'access_token'));
+  if (!token) throw new Error('Akses TikTok Ads belum ada');
+  return { conn, path, data: await ttAdsPost(token, path, params) };
+}
+
+async function mpWrite(req: Request, me: AdminMe, h: Record<string, string>): Promise<Response> {
+  const b = await req.json().catch(() => null);
+  const a = MP_WRITE_ACTIONS[String(b?.action ?? '')];
+  if (!a) return json({ error: 'Aksi tidak dikenal' }, 400, h);
+  if (!mpWriteAllowed(me, a)) return json({ error: 'Hanya leader divisi yang bisa menjalankan aksi ini' }, 403, h);
+  const params = b?.params;
+  if (!params || typeof params !== 'object' || Array.isArray(params)) return json({ error: 'Parameter tidak valid' }, 400, h);
+  if (JSON.stringify(params).length > 60000) return json({ error: 'Parameter terlalu besar' }, 400, h);
+  if (b?.confirm !== true) return json({ error: 'Aksi belum dikonfirmasi' }, 400, h);
+  const id = b?.id == null ? null : String(b.id);
+  const { data: u } = await db.from('admin_users').select('username').eq('id', me.id).maybeSingle();
+  const { data: log } = await db.from('mp_write_log').insert({ admin_id: me.id, username: u?.username ?? null, action: b.action, method: a.method, path: a.path, request: { params, id } }).select('id').single();
+  try {
+    const r = await mpWriteExec(a, params, id);
+    await db.from('mp_write_log').update({ status: 'ok', connection_id: r.conn.id, path: r.path, response: r.data ?? {}, finished_at: new Date().toISOString() }).eq('id', log?.id);
+    // Segarkan data promo supaya halaman langsung menampilkan perubahan
+    if (a.mod === 'promo') {
+      try { if (a.kind === 'shopee') await promoSyncShopee(r.conn); else await promoSyncTiktok(r.conn); } catch { /* sinkron berikutnya tetap jalan */ }
+    }
+    return json({ ok: true, label: a.label, data: r.data ?? {} }, 200, h);
+  } catch (e) {
+    const msg = (e as Error).message.slice(0, 500);
+    await db.from('mp_write_log').update({ status: 'error', error: msg, finished_at: new Date().toISOString() }).eq('id', log?.id);
+    return json({ error: msg }, 502, h);
+  }
+}
+
+// Uji izin tanpa mengubah apa pun: setiap endpoint dipanggil dengan body kosong/ID 0 sehingga gagal di
+// validasi parameter. Pesan error menunjukkan apakah aplikasi punya izin (error parameter) atau tidak (error izin).
+async function mpWriteProbe(me: AdminMe, h: Record<string, string>): Promise<Response> {
+  if (!me.full) return json({ error: 'Hanya akses penuh' }, 403, h);
+  const out: Record<string, { ok: boolean; message: string }> = {};
+  let advertiser = '';
+  const { data: adsConn } = await db.from('marketplace_connections').select('id').eq('label', 'tiktok_ads').maybeSingle();
+  if (adsConn) advertiser = (JSON.parse((await getState(`ads:${adsConn.id}:advertisers`)) || '[]') as string[])[0] ?? '';
+  for (const [key, a] of Object.entries(MP_WRITE_ACTIONS)) {
+    const params: Record<string, unknown> = a.kind === 'ttads' && advertiser ? { advertiser_id: advertiser } : {};
+    try {
+      const r = await mpWriteExec(a, params, '0');
+      out[key] = { ok: true, message: JSON.stringify(r.data ?? {}).slice(0, 200) };
+    } catch (e) {
+      out[key] = { ok: false, message: (e as Error).message.slice(0, 300) };
+    }
+    await db.from('mp_write_log').insert({ admin_id: me.id, action: key, method: a.method, path: a.path, request: { params, probe: true }, status: 'probe', response: out[key], finished_at: new Date().toISOString() });
+  }
+  return json({ data: out }, 200, h);
+}
+
 async function admin(req: Request, p: string, h: Record<string, string>): Promise<Response> {
   const me = await adminFromReq(req);
   if (!me) return json({ error: 'Tidak diizinkan' }, 401, h);
   if (!memberAllowed(me, req.method, p)) return json({ error: 'Akun kamu tidak punya akses ke data ini' }, 403, h);
 
+  if (req.method === 'POST' && p === '/admin/mp-write') return mpWrite(req, me, h);
+  if (req.method === 'POST' && p === '/admin/mp-write/probe') return mpWriteProbe(me, h);
   if (req.method === 'GET' && p === '/admin/connections') return listConnections();
   if (req.method === 'POST' && p === '/admin/connections') return createConnection(req, h);
 
