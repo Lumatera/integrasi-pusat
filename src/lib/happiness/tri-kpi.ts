@@ -136,8 +136,8 @@ export function scoreTriKpi(inp: TriKpiInput, act: TriKpiActuals, prevRevenueAut
   const rr = roas == null ? null : roasRatio(roas, inp.roasTarget, inp.roasMin);
   rows.push({
     key: 'roas', name: 'ROAS Performance', group: 'Paid Promote', bobot: 10,
-    target: `${inp.roasTarget}× (min ${inp.roasMin}×)`,
-    actual: roas == null ? '—' : `${roas.toFixed(2)}×`,
+    target: `${String(inp.roasTarget).replace('.', ',')}× (min ${String(inp.roasMin).replace('.', ',')}×)`,
+    actual: roas == null ? '—' : `${roas.toFixed(2).replace('.', ',')}×`,
     ratio: rr, skor: rr == null ? null : r1(rr * 10),
     note: roas != null && roas < inp.roasMin ? 'Di bawah ROAS minimum' : undefined,
   });
