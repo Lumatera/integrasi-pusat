@@ -1051,3 +1051,26 @@ export function computeTriKpiActuals(
   });
   return { revenue, chats, leads, paid, campaigns: names.size };
 }
+
+/**
+ * Order WACommerce dari iklan Meta (click-to-WhatsApp) untuk satu bulan (YYYY-MM, WIB):
+ * dipakai sebagai revenue dan leads Paid Promote KPI Tri.
+ */
+export function computeTriAdsOrders(
+  allOrders: WacommerceOrderRecord[],
+  month: string
+): { orders: number; paid: number; revenue: number } {
+  let orders = 0;
+  let paid = 0;
+  let revenue = 0;
+  allOrders.forEach((o) => {
+    if (!getDateOnly(o.createdAt).startsWith(month)) return;
+    if (classifyHappinessSubChannel(o.sourceChannel, o.campaignName) !== 'MetaAds') return;
+    orders++;
+    if (String(o.paymentStatus || '').toUpperCase() === 'PAID') {
+      paid++;
+      revenue += Math.max(0, o.totalPayment || 0);
+    }
+  });
+  return { orders, paid, revenue };
+}

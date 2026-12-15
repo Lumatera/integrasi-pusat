@@ -10,7 +10,8 @@ export const TRI_GROWTH_MIN = 0.3;
 // Target default = actual bulan sebelumnya (dokumen KPI: target dasar = baseline bulan lalu).
 // Komisi pertama yang dihitung: November 2026.
 
-export type EngagementItem = { plan: number; actual: number };
+/** actual null = belum diisi manual (boleh diisi otomatis dari data dashboard). */
+export type EngagementItem = { plan: number; actual: number | null };
 
 /** Isian manual per bulan (disimpan di ops_settings `happiness_tri_kpi`). */
 export type TriKpiInput = {
@@ -34,7 +35,39 @@ export type TriKpiInput = {
   community: EngagementItem;
   social: EngagementItem;
   cta: EngagementItem;
+  /** Akun Meta Ads click-to-WhatsApp yang spend-nya dihitung sebagai Paid Promote. */
+  metaAccountId?: string | null;
 };
+
+/** Akun Meta Ads yang menjalankan iklan click-to-WhatsApp (Leads/Sales ke WA). */
+export const TRI_META_ACCOUNT_DEFAULT = '1144595162769850';
+
+/** Angka otomatis dari API yang sudah tersambung (WACommerce, Meta Ads, broadcast WAHA). */
+export type TriAuto = {
+  adSpend: number | null; // meta_ads_daily, akun CTWA
+  paidRevenue: number; // order WACommerce sumber meta_ads yang lunas
+  paidLeads: number; // order WACommerce sumber meta_ads (semua status)
+  ctaActual: number | null; // blast broadcast WAHA yang terkirim
+};
+
+export type TriSource = 'manual' | 'otomatis' | 'kosong';
+
+/**
+ * Isian manual menang; kalau kosong pakai angka otomatis. Mengembalikan input efektif
+ * dan sumber tiap angka supaya tabel bisa menandai mana yang otomatis.
+ */
+export function resolveTriAuto(inp: TriKpiInput, auto: TriAuto) {
+  const pick = (manual: number | null | undefined, a: number | null): [number | null, TriSource] =>
+    has(manual) ? [manual, 'manual'] : a != null ? [a, 'otomatis'] : [null, 'kosong'];
+  const [adSpend, sSpend] = pick(inp.adSpend, auto.adSpend);
+  const [paidRevenue, sRev] = pick(inp.paidRevenue, auto.paidRevenue);
+  const [paidLeads, sLeads] = pick(inp.paidLeads, auto.paidLeads);
+  const [ctaActual, sCta] = pick(inp.cta.actual, auto.ctaActual);
+  return {
+    input: { ...inp, adSpend, paidRevenue, paidLeads, cta: { ...inp.cta, actual: ctaActual } },
+    sources: { adSpend: sSpend, paidRevenue: sRev, paidLeads: sLeads, ctaActual: sCta },
+  };
+}
 
 export const TRI_DEFAULT_INPUT: TriKpiInput = {
   targetRevenue: 0,
@@ -50,9 +83,10 @@ export const TRI_DEFAULT_INPUT: TriKpiInput = {
   roasMin: 1.2,
   cplTarget: null,
   efficiencyPct: null,
-  community: { plan: 0, actual: 0 },
-  social: { plan: 0, actual: 0 },
-  cta: { plan: 0, actual: 0 },
+  community: { plan: 0, actual: null },
+  social: { plan: 0, actual: null },
+  cta: { plan: 0, actual: null },
+  metaAccountId: TRI_META_ACCOUNT_DEFAULT,
 };
 
 export type TriKpiActuals = { revenue: number; chats: number; leads: number; paid: number; campaigns: number };
@@ -157,8 +191,8 @@ export function scoreTriKpi(inp: TriKpiInput, act: TriKpiActuals, prevRevenueAut
   });
 
   const eng = (key: string, name: string, it: EngagementItem, bobot: number) => {
-    const s = ratioScore(it.actual, it.plan, bobot);
-    rows.push({ key, name, group: 'Engagement & Activation', bobot, target: `${it.plan} aktivitas`, actual: `${it.actual} aktivitas`, ...s });
+    const s = ratioScore(it.actual ?? 0, it.plan, bobot);
+    rows.push({ key, name, group: 'Engagement & Activation', bobot, target: `${it.plan} aktivitas`, actual: it.actual == null ? '—' : `${it.actual} aktivitas`, ...s });
   };
   eng('community', 'Community Activation (Scentplus Club)', inp.community, 4);
   eng('social', 'Social Media Activation', inp.social, 3);

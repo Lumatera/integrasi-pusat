@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cplRatio, ratioScore, roasRatio, scoreTriKpi, withTriDefaults } from './tri-kpi';
+import { cplRatio, resolveTriAuto, ratioScore, roasRatio, scoreTriKpi, withTriDefaults } from './tri-kpi';
 
 const act = { revenue: 100_000_000, chats: 500, leads: 40, paid: 450, campaigns: 30 };
 // Bulan lalu sama persis dengan bulan ini → target default = actual → capaian 100%.
@@ -50,6 +50,19 @@ describe('tri-kpi', () => {
     expect(withTriDefaults(null, null).targetRevenue).toBe(0);
     expect(scoreTriKpi(withTriDefaults(null, null), act, null).rows[0].skor).toBeNull();
     expect(withTriDefaults({ targetRevenue: 80e6 }, act).targetRevenue).toBe(80e6);
+  });
+
+  it('angka otomatis dipakai bila isian manual kosong', () => {
+    const auto = { adSpend: 20e6, paidRevenue: 31e6, paidLeads: 235, ctaActual: 1 };
+    const r = resolveTriAuto(withTriDefaults(null, act), auto);
+    expect(r.input.adSpend).toBe(20e6);
+    expect(r.input.cta.actual).toBe(1);
+    expect(r.sources).toEqual({ adSpend: 'otomatis', paidRevenue: 'otomatis', paidLeads: 'otomatis', ctaActual: 'otomatis' });
+    const m = resolveTriAuto(withTriDefaults({ adSpend: 6e6 }, act), { ...auto, ctaActual: null });
+    expect(m.input.adSpend).toBe(6e6);
+    expect(m.sources.adSpend).toBe('manual');
+    expect(m.sources.ctaActual).toBe('kosong');
+    expect(scoreTriKpi(r.input, act, null).roas).toBeCloseTo(1.55);
   });
 
   it('growth bonus ≥30%, isian manual mengalahkan otomatis', () => {

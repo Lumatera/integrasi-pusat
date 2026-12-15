@@ -21,6 +21,7 @@ interface HappinessShellProps {
   initialSyncedAt: string;
   triMonths: Record<string, Partial<TriKpiInput>>;
   canEditTri: boolean;
+  metaSpend: Record<string, number>;
 }
 
 export function HappinessShell({
@@ -31,6 +32,7 @@ export function HappinessShell({
   initialSyncedAt,
   triMonths,
   canEditTri,
+  metaSpend,
 }: HappinessShellProps) {
   const router = useRouter();
   const [orders, setOrders] = useState<WacommerceOrderRecord[]>(initialOrders);
@@ -83,6 +85,7 @@ export function HappinessShell({
             onOpenLiveChats={() => router.push('/happiness/live-chat')}
             triMonths={triMonths}
             canEditTri={canEditTri}
+            metaSpend={metaSpend}
           />
         </Suspense>
       </div>

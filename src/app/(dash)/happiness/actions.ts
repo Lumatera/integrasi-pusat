@@ -25,6 +25,7 @@ export async function saveTriKpiAction(_: State, f: FormData): Promise<State> {
 
   const fields = ['targetRevenue', 'targetChats', 'targetCampaigns', 'prevRevenue', 'planningPct', 'trackingPct', 'adSpend', 'paidRevenue', 'paidLeads', 'roasTarget', 'roasMin', 'cplTarget', 'efficiencyPct',
     'community_plan', 'community_actual', 'social_plan', 'social_actual', 'cta_plan', 'cta_actual'] as const;
+  const metaAccountId = String(f.get('metaAccountId') ?? '').replace(/\D/g, '').slice(0, 20) || null;
   const v = Object.fromEntries(fields.map((k) => [k, num(f, k)])) as Record<(typeof fields)[number], number | null>;
   const bad = fields.filter((k) => Number.isNaN(v[k]));
   if (bad.length) return { error: `Angka tidak valid: ${bad.join(', ')}.` };
@@ -38,9 +39,11 @@ export async function saveTriKpiAction(_: State, f: FormData): Promise<State> {
     targetRevenue: v.targetRevenue, targetChats: v.targetChats, targetCampaigns: v.targetCampaigns, prevRevenue: v.prevRevenue,
     planningPct: v.planningPct, trackingPct: v.trackingPct, adSpend: v.adSpend, paidRevenue: v.paidRevenue, paidLeads: v.paidLeads,
     roasTarget: v.roasTarget, roasMin: v.roasMin, cplTarget: v.cplTarget, efficiencyPct: v.efficiencyPct,
-    community: { plan: v.community_plan ?? 0, actual: v.community_actual ?? 0 },
-    social: { plan: v.social_plan ?? 0, actual: v.social_actual ?? 0 },
-    cta: { plan: v.cta_plan ?? 0, actual: v.cta_actual ?? 0 },
+    // Realisasi kosong = belum diisi (CTA memakai blast broadcast otomatis).
+    community: { plan: v.community_plan ?? 0, actual: v.community_actual },
+    social: { plan: v.social_plan ?? 0, actual: v.social_actual },
+    cta: { plan: v.cta_plan ?? 0, actual: v.cta_actual },
+    metaAccountId,
   });
 
   // Hanya bulan ini yang diganti; bulan lain di kunci yang sama tetap utuh.

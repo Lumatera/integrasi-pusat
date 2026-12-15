@@ -68,6 +68,7 @@ interface CustomerHappinessModuleProps {
   onRefreshLive?: () => void;
   triMonths?: Record<string, Partial<TriKpiInput>>;
   canEditTri?: boolean;
+  metaSpend?: Record<string, number>;
 }
 
 const PAGE_SIZE = 7;
@@ -98,6 +99,7 @@ export const CustomerHappinessModule: React.FC<CustomerHappinessModuleProps> = (
   onRefreshLive,
   triMonths,
   canEditTri,
+  metaSpend,
 }) => {
   const [activeView, setActiveView] = useState<ViewMode>('overview');
   const [selectedSubChannel, setSelectedSubChannel] = useState<'all' | HappinessSubChannel>('all');
@@ -1823,7 +1825,7 @@ export const CustomerHappinessModule: React.FC<CustomerHappinessModuleProps> = (
             </span>
           </div>
 
-          <TriKpiScorecard orders={orders ?? []} months={triMonths ?? {}} canEdit={!!canEditTri} />
+          <TriKpiScorecard orders={orders ?? []} months={triMonths ?? {}} canEdit={!!canEditTri} metaSpend={metaSpend ?? {}} />
 
           {/* 10 Detailed Rubric Table */}
           <div className="bg-slate-50/70 rounded-xl border border-slate-200/80 p-3.5 mt-3">

@@ -1,17 +1,26 @@
 'use client';
 
-import { useActionState, useMemo, useState } from 'react';
+import { useActionState, useEffect, useMemo, useState } from 'react';
 import { saveTriKpiAction } from '@/app/(dash)/happiness/actions';
-import { scoreTriKpi, TRI_CAP, TRI_GROWTH_MIN, withTriDefaults, type TriKpiInput } from '@/lib/happiness/tri-kpi';
+import { resolveTriAuto, scoreTriKpi, TRI_CAP, TRI_GROWTH_MIN, TRI_META_ACCOUNT_DEFAULT, withTriDefaults, type TriKpiInput, type TriSource } from '@/lib/happiness/tri-kpi';
 import type { WacommerceOrderRecord } from '../services/crmDataSource';
-import { computeTriKpiActuals } from '../services/happinessDataSource';
+import { computeTriAdsOrders, computeTriKpiActuals } from '../services/happinessDataSource';
 import { formatCurrencyIDR } from '../utils/formatters';
 
 type Props = {
   orders: WacommerceOrderRecord[];
   months: Record<string, Partial<TriKpiInput>>;
   canEdit: boolean;
+  /** Spend Meta Ads per `YYYY-MM|account_id`. */
+  metaSpend: Record<string, number>;
 };
+
+type BroadcastJob = { ScheduledAt?: string; CreatedAt?: string; SentCount?: number | string; CampaignName?: string };
+const wibMonthOf = (iso?: string) => {
+  const t = new Date(iso ?? '').getTime();
+  return Number.isNaN(t) ? '' : new Date(t + 7 * 3600 * 1000).toISOString().slice(0, 7);
+};
+const SRC_LABEL: Record<TriSource, string> = { manual: 'manual', otomatis: 'otomatis', kosong: 'belum ada data' };
 
 const wibMonth = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 7);
 const prevMonthOf = (m: string) => {
@@ -22,13 +31,13 @@ const prevMonthOf = (m: string) => {
 const fmt = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString('id-ID'));
 const pctTxt = (x: number | null) => (x == null ? '—' : `${Math.round(x * 100)}%`);
 
-function Field({ name, label, value, hint, decimal }: { name: string; label: string; value?: number | null; hint?: string; decimal?: boolean }) {
+function Field({ name, label, value, hint, decimal, text }: { name: string; label: string; value?: number | null; hint?: string; decimal?: boolean; text?: string }) {
   return (
     <label className="flex flex-col gap-1 text-2xs font-medium text-slate-600">
       {label}
       <input
         name={name}
-        defaultValue={decimal ? (value == null ? '' : String(value).replace('.', ',')) : fmt(value)}
+        defaultValue={text ?? (decimal ? (value == null ? '' : String(value).replace('.', ',')) : fmt(value))}
         inputMode={decimal ? 'decimal' : 'numeric'}
         className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-200"
       />
@@ -37,7 +46,7 @@ function Field({ name, label, value, hint, decimal }: { name: string; label: str
   );
 }
 
-export function TriKpiScorecard({ orders, months, canEdit }: Props) {
+export function TriKpiScorecard({ orders, months, canEdit, metaSpend }: Props) {
   // Komisi dihitung untuk bulan yang sudah selesai → default bulan lalu (Desember dibuka = November).
   const [month, setMonth] = useState(() => prevMonthOf(wibMonth()));
   const [state, action, pending] = useActionState(saveTriKpiAction, undefined);
@@ -46,7 +55,35 @@ export function TriKpiScorecard({ orders, months, canEdit }: Props) {
   const prevAct = useMemo(() => computeTriKpiActuals(orders, prevMonthOf(month)), [orders, month]);
   const prevAuto = prevAct.revenue || null;
   const input = useMemo(() => withTriDefaults(months[month], prevAct), [months, month, prevAct]);
-  const res = useMemo(() => scoreTriKpi(input, act, prevAuto), [input, act, prevAuto]);
+
+  // Blast broadcast WAHA (tercatat sejak 30 Nov 2026) → realisasi Campaign CTA.
+  const [jobs, setJobs] = useState<BroadcastJob[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/broadcast/schedules', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => alive && setJobs(Array.isArray(j?.list) ? j.list : []))
+      .catch(() => alive && setJobs([]));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const blasts = useMemo(() => {
+    const done = (jobs ?? []).filter((j) => wibMonthOf(j.ScheduledAt || j.CreatedAt) === month && Number(j.SentCount) > 0);
+    return { count: done.length, contacts: done.reduce((a, j) => a + Number(j.SentCount || 0), 0) };
+  }, [jobs, month]);
+
+  const ads = useMemo(() => computeTriAdsOrders(orders, month), [orders, month]);
+  const account = input.metaAccountId || TRI_META_ACCOUNT_DEFAULT;
+  const spendKey = `${month}|${account}`;
+  const auto = {
+    adSpend: spendKey in metaSpend ? Math.round(metaSpend[spendKey]) : null,
+    paidRevenue: ads.revenue,
+    paidLeads: ads.orders,
+    ctaActual: jobs == null ? null : blasts.count || null,
+  };
+  const { input: eff, sources } = resolveTriAuto(input, auto);
+  const res = scoreTriKpi(eff, act, prevAuto); // murah dihitung tiap render
   const saved = !!months[month];
 
   const groups = ['Revenue Attribution', 'Traffic Acquisition', 'Total Campaign', 'Paid Promote', 'Engagement & Activation'] as const;
@@ -136,6 +173,15 @@ export function TriKpiScorecard({ orders, months, canEdit }: Props) {
         (sama dengan tabel Performa Seluruh Campaign; Meta Ads dan tanpa atribusi tidak dihitung). Data dashboard {month}: {act.leads} leads, {act.paid} paid.
         Paid revenue adalah bagian dari total revenue, tidak dihitung dua kali. ROAS di bawah minimum diberi skor 0.
       </p>
+      <div className="rounded-xl border border-slate-200 bg-white p-3 text-2xs text-slate-600">
+        <div className="mb-1 font-bold text-slate-800">Sumber angka otomatis {month}</div>
+        <ul className="grid gap-0.5 sm:grid-cols-2">
+          <li>Ad spend: {formatCurrencyIDR(eff.adSpend)} · {SRC_LABEL[sources.adSpend]} (Meta Ads akun {account})</li>
+          <li>Revenue dari iklan: {formatCurrencyIDR(eff.paidRevenue)} · {SRC_LABEL[sources.paidRevenue]} (order WACommerce sumber Meta Ads, {ads.paid} lunas)</li>
+          <li>Leads dari iklan: {eff.paidLeads ?? '—'} · {SRC_LABEL[sources.paidLeads]} (order WACommerce sumber Meta Ads)</li>
+          <li>Realisasi CTA: {eff.cta.actual ?? '—'} blast · {SRC_LABEL[sources.ctaActual]} (broadcast WAHA terkirim{blasts.contacts ? `, ${blasts.contacts} kontak` : ''}; tercatat sejak 30 Nov 2026)</li>
+        </ul>
+      </div>
 
       {canEdit ? (
         <details className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5" open={!saved}>
@@ -158,9 +204,10 @@ export function TriKpiScorecard({ orders, months, canEdit }: Props) {
             </fieldset>
             <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <legend className="mb-1 text-2xs font-bold text-slate-700">Paid promote</legend>
-              <Field name="adSpend" label="Ad spend aktual (Rp)" value={input.adSpend} hint="Uji Rp200.000/hari" />
-              <Field name="paidRevenue" label="Revenue dari iklan (Rp)" value={input.paidRevenue} />
-              <Field name="paidLeads" label="Leads dari iklan" value={input.paidLeads} />
+              <Field name="metaAccountId" label="Akun Meta Ads CTWA" text={input.metaAccountId || TRI_META_ACCOUNT_DEFAULT} />
+              <Field name="adSpend" label="Ad spend aktual (Rp)" value={input.adSpend} hint={`Kosong = otomatis (${formatCurrencyIDR(auto.adSpend)})`} />
+              <Field name="paidRevenue" label="Revenue dari iklan (Rp)" value={input.paidRevenue} hint={`Kosong = otomatis (${formatCurrencyIDR(auto.paidRevenue)})`} />
+              <Field name="paidLeads" label="Leads dari iklan" value={input.paidLeads} hint={`Kosong = otomatis (${auto.paidLeads})`} />
               <Field name="cplTarget" label="Target CPL (Rp)" value={input.cplTarget} hint="Kosong = CPL tidak dinilai" />
               <Field name="roasTarget" label="Target ROAS (×)" value={input.roasTarget} decimal />
               <Field name="roasMin" label="ROAS minimum (×)" value={input.roasMin} decimal />
@@ -173,7 +220,7 @@ export function TriKpiScorecard({ orders, months, canEdit }: Props) {
               <Field name="social_plan" label="Sosial media, rencana" value={input.social.plan} />
               <Field name="social_actual" label="Sosial media, realisasi" value={input.social.actual} />
               <Field name="cta_plan" label="CTA campaign, rencana" value={input.cta.plan} />
-              <Field name="cta_actual" label="CTA campaign, realisasi" value={input.cta.actual} />
+              <Field name="cta_actual" label="CTA campaign, realisasi" value={input.cta.actual} hint={`Kosong = otomatis (${auto.ctaActual ?? 0} blast)`} />
             </fieldset>
             <div className="flex items-center gap-3">
               <button
