@@ -61,6 +61,7 @@ export const MODULES: Module[] = [
     key: 'ads', label: 'Ads', staffOwners: ['ads', 'marketplace'], subs: [
       { key: 'performa', label: 'Performa Ads', href: '/ads' },
       { key: 'target', label: 'Target Ads', href: '/ads/target' },
+      { key: 'jam', label: 'Iklan Shopee per Jam', href: '/ads/jam' },
     ],
   },
   {
@@ -71,7 +72,7 @@ export const MODULES: Module[] = [
       { key: 'kelola', label: 'Kelola Promo & Iklan', href: '/promo/kelola', leaderOnly: true },
     ],
   },
-  { key: 'gudang', label: 'Gudang', subs: [{ key: 'ringkasan', label: 'Ringkasan Gudang', href: '/gudang' }, { key: 'sku', label: 'SKU & Bundling', href: '/sku' }] },
+  { key: 'gudang', label: 'Gudang', subs: [{ key: 'ringkasan', label: 'Ringkasan Gudang', href: '/gudang' }, { key: 'sku', label: 'SKU & Bundling', href: '/sku' }, { key: 'logistik', label: 'Logistik & Katalog', href: '/gudang/logistik' }] },
   {
     key: 'creative', label: 'Creative', subs: [
       { key: 'studio', label: 'Studio Overview', href: '/creative' },
@@ -128,9 +129,9 @@ export const NAV_GROUPS: NavGroupDef[] = [
     ],
   },
   { key: 'kol', label: 'KOL & Affiliate', items: [['kol', 'ringkasan'], ['kol', 'samples'], ['kol', 'affiliate'], ['kol', 'campaign'], ['kol', 'tren'], ['kol', 'crm']] },
-  { key: 'promosi', label: 'Iklan & Promosi', items: [['ads', 'performa'], ['ads', 'target'], ['promo', 'promosi'], ['promo', 'campaign'], ['promo', 'kelola']] },
+  { key: 'promosi', label: 'Iklan & Promosi', items: [['ads', 'performa'], ['ads', 'target'], ['ads', 'jam'], ['promo', 'promosi'], ['promo', 'campaign'], ['promo', 'kelola']] },
   { key: 'crm', label: 'CRM', items: [['crm', 'ringkasan'], ['crm', 'komisi'], ['crm', 'saya'], ['crm', 'happiness']] },
-  { key: 'gudang', label: 'Gudang & Produk', items: [['gudang', 'ringkasan'], ['gudang', 'sku']] },
+  { key: 'gudang', label: 'Gudang & Produk', items: [['gudang', 'ringkasan'], ['gudang', 'sku'], ['gudang', 'logistik']] },
   {
     key: 'creative', label: 'Creative', items: [
       ['creative', 'studio'], ['creative', 'reels'], ['creative', 'funnel'], ['creative', 'pillars'],

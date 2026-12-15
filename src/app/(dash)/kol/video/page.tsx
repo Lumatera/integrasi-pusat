@@ -25,6 +25,8 @@ export default async function KolVideoPage({ searchParams }: PageProps<'/kol/vid
   await requirePage('kol', 'video');
   const f = parseFilters(await searchParams);
   let d: Vid;
+  // Produk per video (tt.video_products): snapshot API terbaru, tidak mengikuti filter tanggal. Gagal di sini tidak menghentikan halaman.
+  const vp = await rpc<{ rows: Record<string, unknown>[]; fetched_at: string | null }>('dash_video_products').catch(() => null);
   try { d = await rpc<Vid>('dash_kol_video', { p_from: f.from, p_to: f.to }); }
   catch (e) { return <><PageHead title="Video Toko TikTok" f={f} /><ErrorPanel error={e} /></>; }
   const s = (a: string, cur: boolean) => d.summary.find((x) => (a === 'brand' ? x.author_type === 'brand' : x.author_type !== 'brand') && x.cur === cur) ?? {};
@@ -53,6 +55,16 @@ export default async function KolVideoPage({ searchParams }: PageProps<'/kol/vid
         <div className="panel-head"><h2>Video affiliate</h2><p>200 teratas menurut GMV</p></div>
         <DataTable rows={d.top.filter((x) => x.author_type !== 'brand')} initialSort={{ key: 'gmv' }} cols={cols} />
       </section>
+      {vp?.rows.length ? (
+        <section className="panel">
+          <div className="panel-head"><h2>Produk per video</h2><p>Produk yang terjual dari tiap video (snapshot API terbaru{vp.fetched_at ? ` ${new Date(vp.fetched_at).toLocaleDateString('id-ID')}` : ''}, tidak mengikuti filter tanggal). GMV hanya ditampilkan bila TikTok melaporkannya dalam Rupiah.</p></div>
+          <DataTable rows={vp.rows} csv="produk-per-video" label="Produk per video" initialSort={{ key: 'units_sold' }} cols={[
+            { key: 'title', label: 'Video', fmt: 'clip' }, { key: 'username', label: 'Akun' }, { key: 'views', label: 'Views', fmt: 'int' },
+            { key: 'product', label: 'Produk', fmt: 'clip' }, { key: 'units_sold', label: 'Terjual', fmt: 'int' }, { key: 'customers', label: 'Pembeli', fmt: 'int' },
+            { key: 'clicks', label: 'Klik produk', fmt: 'int' }, { key: 'ctr', label: 'CTR', fmt: 'pct' }, { key: 'product_gmv', label: 'GMV produk', fmt: 'rp' },
+          ]} />
+        </section>
+      ) : null}
     </>
   );
 }
