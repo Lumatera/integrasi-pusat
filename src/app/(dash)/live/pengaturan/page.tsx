@@ -348,7 +348,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
         <section className="panel stack">
           <h2>Biaya iklan live {monthLabel(month)}</h2>
           <p className="small muted">
-            TikTok: otomatis dari &quot;TikTok LIVE Ads (GMV Max LIVE)&quot; Performance Ads{ads?.tt_source === 'otomatis' && ads.tt_total != null ? ` (${rp(ads.tt_total)})` : ''}; isi untuk mengganti.
+            TikTok: otomatis dari kampanye GMV Max yang namanya mengandung &quot;LIVE&quot;{ads?.tt_source === 'otomatis' && ads.tt_total != null ? ` (${rp(ads.tt_total)})` : ''}; isi untuk mengganti.
             Biaya per host (opsional) dipakai langsung; sisanya dibagi menurut omzet. Shopee: otomatis memakai total Shopee Ads bulan itu (Shopee tidak menyediakan rincian iklan live){ads?.sp_source === 'otomatis' && ads.sp_total != null ? ` (${rp(ads.sp_total)})` : ''}, dibagi menurut porsi omzet Shopee; isi untuk mengganti.
           </p>
           <ActionForm action={saveAdsCostAction} submit="Simpan biaya iklan">

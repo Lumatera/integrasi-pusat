@@ -44,8 +44,8 @@ const TABLES: Record<string, { scope: Scope; desc: string }> = {
   video_metrics_daily: { scope: 'mcp:read', desc: 'Metrik harian per video (TikTok & Shopee, brand & affiliate)' },
   // Iklan
   ads_campaign_daily: { scope: 'mcp:read', desc: 'Performa kampanye iklan harian (spend, GMV, ROAS)' },
-  ext_ads_campaign_daily: { scope: 'mcp:read', desc: 'Kampanye iklan dari Performance Ads (Meta dll.)' },
-  ext_ads_daily_target: { scope: 'mcp:read', desc: 'Target iklan harian dari Performance Ads' },
+  ext_ads_campaign_daily: { scope: 'mcp:read', desc: 'Arsip kampanye iklan dari Performance Ads (berhenti 16 Des 2026)' },
+  ext_ads_daily_target: { scope: 'mcp:read', desc: 'Arsip target iklan harian dari Performance Ads (berhenti 16 Des 2026); target aktif di ads_targets' },
   shopee_ads_daily: { scope: 'mcp:read', desc: 'Iklan Shopee harian' },
   tiktok_ads_daily: { scope: 'mcp:read', desc: 'Iklan TikTok harian' },
   // KOL & affiliate

@@ -127,7 +127,7 @@ export default async function AdsPage({ searchParams }: PageProps<'/ads'>) {
         ]} />
         <p className="small muted">
           {x.meta_synced_at ? <>Meta ditarik dari API Meta tiap jam, terakhir {dateTime(x.meta_synced_at)}. </> : null}
-          {x.ext_synced_at ? <>Target harian disalin dari Performance Ads, terakhir {dateTime(x.ext_synced_at)}.</> : null}
+          Target dari menu Target Ads (isian leader per bulan).
         </p>
       </section>
       <section className="panel stack">

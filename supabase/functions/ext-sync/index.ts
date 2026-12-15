@@ -1,5 +1,5 @@
 // Sinkron SATU ARAH dari database sumber luar ke Integrasi (hanya baca di sumber, tidak pernah menulis ke sana).
-//   perf_ads : Supabase "Performance Ads" (iklan Meta/Shopee/TikTok + target, sesi live dari spreadsheet host)
+//   perf_ads : DIPUTUS 16 Des 2026 (0116); dulu Supabase "Performance Ads"
 //   kol      : Supabase "wacommerce-kol" (CRM KOL), aktif bila kunci ext_kol_service_key ada di Vault
 // Dipanggil pg_cron dengan header x-cron-secret.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
@@ -16,15 +16,7 @@ const SERVICE_KEY = SECRET_KEY_NEW || (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
 const SOURCES: Record<string, { url: string; secret: string; tables: { tbl: string; key: string; select: string; order: string }[] }> = {
-  perf_ads: {
-    url: 'https://pkcjdhxwyjgldkciplvs.supabase.co', secret: 'ext_perf_ads_key',
-    tables: [
-      { tbl: 'campaign_daily', key: 'source_row_number', select: '*', order: 'source_row_number' },
-      { tbl: 'db_ads', key: 'business_key', select: '*', order: 'source_row_number' },
-      { tbl: 'tiktok_live', key: 'id', select: 'id,room_id,nama_host,nama_livestream,start_time,end_time,gmv_direct,gmv_attributed,report_month', order: 'id' },
-      { tbl: 'shopee_live', key: 'id', select: 'id,nomor,nama_host,nama_livestream,start_time,durasi_detik,penjualan_pesanan_dibuat,pesanan_dibuat,penonton,periode_data', order: 'id' },
-    ],
-  },
+  // perf_ads (Performance Ads) diputus 16 Des 2026 (migrasi 0116): target dari ads_targets, realisasi dari API sendiri.
   kol: {
     url: 'https://ckpnghrilwgecewxgxgm.supabase.co', secret: 'ext_kol_service_key',
     tables: [

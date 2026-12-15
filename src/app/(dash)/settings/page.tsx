@@ -174,7 +174,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
             <table className="t">
               <thead><tr><th>Sumber</th><th>Isi</th><th>Kunci</th></tr></thead>
               <tbody>
-                <tr><td>Performance Ads</td><td className="small">Iklan Meta, target iklan, sesi live bertanda host (spreadsheet)</td><td>{extStatus?.ext_perf_ads_key ? <span className="tag ok">tersimpan</span> : <span className="tag bad">belum</span>}</td></tr>
+                <tr><td>Performance Ads</td><td className="small">Diputus 16 Des 2026: target iklan dari Target Ads, realisasi dari API sendiri. Data lama disimpan sebagai arsip.</td><td>{extStatus?.ext_perf_ads_key ? <span className="tag ok">tersimpan</span> : <span className="tag bad">belum</span>}</td></tr>
                 <tr><td>wacommerce-kol</td><td className="small">CRM KOL: KOL, akun sosial, kampanye, konten, seeding, pembayaran</td><td>{extStatus?.ext_kol_service_key ? <span className="tag ok">tersimpan</span> : <span className="tag bad">belum</span>}</td></tr>
               </tbody>
             </table>
