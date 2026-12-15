@@ -1,13 +1,12 @@
-import { Document, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer';
-import type { ReactNode } from 'react';
+import { Document, Page, Text, View, renderToBuffer } from '@react-pdf/renderer';
 import { RULES, crmCommission } from '@/lib/crm-commission';
 import type { CrmMonth } from '@/lib/crm-commission';
+import { intTxt, makeKit, money, pctTxt, wib, type Cell, type Signer } from '@/lib/pdf-kit';
 
 // PDF "Hasil Perhitungan Komisi CRM · Review Tim" untuk satu periode, mengikuti format dokumen review
-// yang dipakai tim (satu bagian per halaman, A4 landscape). Font bawaan Helvetica hanya punya karakter
-// Latin-1, jadi teks di sini memakai "-" dan ">=" (bukan tanda minus atau ≥ Unicode).
+// yang dipakai tim (satu bagian per halaman, A4 landscape). Komponen dasar ada di pdf-kit.
 
-export interface Signer { role: string; name: string; email?: string | null }
+export type { Signer };
 export interface CrmPdfInput {
   month: string;
   d: CrmMonth;
@@ -15,82 +14,7 @@ export interface CrmPdfInput {
   signers: Signer[];
 }
 
-const INK = '#1f2d33';
-const TEAL = '#0f6b5c';
-const LINE = '#a9b7bf';
-const HEAD = '#edf3f4';
-const CARD = '#f3f7f7';
-const MUTED = '#6b7c85';
-
-const s = StyleSheet.create({
-  page: { paddingVertical: 40, paddingHorizontal: 40, fontFamily: 'Helvetica', fontSize: 10, color: INK },
-  title: { fontSize: 22, fontFamily: 'Helvetica-Bold', marginBottom: 8 },
-  subtitle: { fontSize: 11, marginBottom: 18 },
-  h2: { fontSize: 15, fontFamily: 'Helvetica-Bold', color: TEAL, marginBottom: 10 },
-  cards: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 },
-  card: { width: '31.5%', marginRight: '1.7%', marginBottom: 10, padding: 12, backgroundColor: CARD, borderWidth: 1, borderColor: LINE, borderRadius: 4 },
-  cardLabel: { fontSize: 9.5, marginBottom: 8 },
-  cardValue: { fontSize: 17, fontFamily: 'Helvetica-Bold' },
-  meta: { fontSize: 10, marginBottom: 4 },
-  b: { fontFamily: 'Helvetica-Bold' },
-  table: { borderWidth: 1, borderColor: LINE, borderBottomWidth: 0, borderRightWidth: 0 },
-  tr: { flexDirection: 'row' },
-  cell: { borderRightWidth: 1, borderBottomWidth: 1, borderColor: LINE, paddingVertical: 7, paddingHorizontal: 8, justifyContent: 'center' },
-  th: { fontFamily: 'Helvetica-Bold', backgroundColor: HEAD },
-  sub: { fontSize: 8.5, color: INK, marginTop: 2 },
-  signRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  sign: { width: '23.5%', borderTopWidth: 1, borderColor: LINE, paddingTop: 8, alignItems: 'center' },
-  foot: { fontSize: 9, color: MUTED, marginTop: 10 },
-});
-
-const money = (v: number | null | undefined) =>
-  `Rp ${Number(v ?? 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const pctTxt = (v: number | null | undefined, digits = 2) =>
-  v == null || !Number.isFinite(v) ? '-' : `${(v * 100).toLocaleString('id-ID', { maximumFractionDigits: digits })}%`;
-const intTxt = (v: number | null | undefined) => (v == null ? '-' : String(Math.round(v)));
-const wib = (iso: string) =>
-  new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(iso));
-
-type Col = { label: string; w: number; right?: boolean; bold?: boolean; shade?: boolean };
-type Cell = string | { main: string; sub?: string };
-
-function Table({ cols, rows }: { cols: Col[]; rows: Cell[][] }) {
-  const cellStyle = (c: Col, head = false) => [
-    s.cell, { width: `${c.w}%`, alignItems: c.right ? ('flex-end' as const) : ('flex-start' as const) },
-    head ? s.th : c.shade ? { backgroundColor: HEAD } : {},
-  ];
-  return (
-    <View style={s.table}>
-      <View style={s.tr} fixed>
-        {cols.map((c) => <View key={c.label} style={cellStyle(c, true)}><Text>{c.label}</Text></View>)}
-      </View>
-      {rows.map((r, i) => (
-        <View key={i} style={s.tr} wrap={false}>
-          {r.map((v, j) => {
-            const c = cols[j];
-            const main = typeof v === 'string' ? v : v.main;
-            const sub = typeof v === 'string' ? undefined : v.sub;
-            return (
-              <View key={j} style={cellStyle(c)}>
-                <Text style={c.bold ? s.b : undefined}>{main}</Text>
-                {sub ? <Text style={s.sub}>{sub}</Text> : null}
-              </View>
-            );
-          })}
-        </View>
-      ))}
-    </View>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Page size="A4" orientation="landscape" style={s.page}>
-      <Text style={s.h2}>{title}</Text>
-      {children}
-    </Page>
-  );
-}
+const { s, Table, Section } = makeKit({ accent: '#0f6b5c', head: '#edf3f4', card: '#f3f7f7', line: '#a9b7bf' });
 
 function CrmPdf({ month, d, lock, signers }: CrmPdfInput) {
   const c = crmCommission(d);
@@ -158,7 +82,7 @@ function CrmPdf({ month, d, lock, signers }: CrmPdfInput) {
           {signers.map((g, i) => (
             <View key={g.role} style={s.sign}>
               <Text style={s.b}>{g.role}</Text>
-              <Text style={{ color: MUTED, marginTop: 40, marginBottom: 40 }}>{i === 0 && lock ? 'Dikunci' : 'Menunggu'}</Text>
+              <Text style={[s.muted, { marginTop: 40, marginBottom: 40 }]}>{i === 0 && lock ? 'Dikunci' : 'Menunggu'}</Text>
               <Text style={s.b}>{g.name}</Text>
               <Text style={{ marginTop: 6 }}>{signerAt(i)}</Text>
             </View>

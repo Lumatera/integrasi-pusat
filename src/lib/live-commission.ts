@@ -116,3 +116,16 @@ export function commission(cur: ReturnType<typeof organic>, tg: ReturnType<typeo
   return { rows: rows.sort((a, b) => b.dasar - a.dasar), summary: { totalDasar, targetDivisi: tg.division, capDiv, faktor, anggaran, plafonBonus: Math.round(totalDasar * p.plafon_bonus),
     totalUtama, totalBonus, totalDibayar: totalUtama + totalBonus, sisa: anggaran - (totalUtama + totalBonus) } };
 }
+
+// Satu langkah lengkap untuk satu bulan (dipakai halaman Komisi Host dan PDF-nya agar angkanya selalu sama)
+export interface LiveMonthInput {
+  params: Params; history: MonthData[]; targets: TargetRow[]; attendance: Attendance[];
+  hosts: { code: string; work_type?: string | null }[];
+}
+export function liveCommissionMonth(d: LiveMonthInput) {
+  const cur = organic(d.history[0]);
+  const tg = hostTargets(cur.map((r) => r.host), d.targets, d.history.slice(1));
+  const wtOf = new Map(d.hosts.map((h) => [h.code, h.work_type ?? null]));
+  const noComm = new Set(cur.map((r) => r.host).filter((h) => !earnsCommission(wtOf.get(h))));
+  return { c: commission(cur, tg, d.attendance, d.params, noComm, wtOf), tg, wtOf, ads: d.history[0].ads };
+}

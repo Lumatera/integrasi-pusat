@@ -4,7 +4,7 @@ import { Kpi } from '@/components/kpi';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { pct, rp } from '@/lib/format';
-import { SHIFT_WAJIB_DEFAULT, WORK_TYPE_LABEL, commission, earnsCommission, hostTargets, organic, type WorkType } from '@/lib/live-commission';
+import { SHIFT_WAJIB_DEFAULT, WORK_TYPE_LABEL, liveCommissionMonth, type WorkType } from '@/lib/live-commission';
 import { loadLiveMonth, monthLabel, monthOf } from '../_lib/data';
 import { parseFilters } from '@/lib/filters';
 
@@ -14,12 +14,8 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
   const month = monthOf(f.to);
   let d;
   try { d = await loadLiveMonth(month); } catch (e) { return <><PageHead title="Komisi Host" /><ErrorPanel error={e} /></>; }
-  const cur = organic(d.history[0]);
-  const tg = hostTargets(cur.map((r) => r.host), d.targets, d.history.slice(1));
-  const wtOf = new Map(d.hosts.map((h) => [h.code, (h as { work_type?: string | null }).work_type ?? null]));
-  const noComm = new Set(cur.map((r) => r.host).filter((h) => !earnsCommission(wtOf.get(h))));
-  const c = commission(cur, tg, d.attendance, d.params, noComm, wtOf);
-  const s = c.summary; const ads = d.history[0].ads;
+  const { c, tg, wtOf, ads } = liveCommissionMonth(d);
+  const s = c.summary;
   const missing: string[] = [];
   if (tg.division == null) missing.push('target divisi TikTok dan Shopee');
   if (ads?.sp_total == null) missing.push('biaya iklan Shopee');
@@ -34,7 +30,10 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
       <PageHead title="Komisi Host" desc={`Perhitungan komisi host live ${monthLabel(month)}, alur brief v5: dasar organik × tarif utama × pengali capaian × faktor divisi, ditambah bonus kehadiran.`} bare />
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <span className="small muted">Komisi dihitung per bulan kalender: <b>{monthLabel(month)}</b> (bulan dari tanggal akhir filter). Pakai pilihan &quot;Bulan ini&quot; atau &quot;Bulan lalu&quot; di filter atas.</span>
-        <Link className="small" href={`/live/pengaturan?bulan=${month}`}>Atur target, kehadiran, biaya iklan, dan parameter</Link>
+        <span className="row" style={{ gap: 12, alignItems: 'center' }}>
+          <Link className="small" href={`/live/pengaturan?bulan=${month}`}>Atur target, kehadiran, biaya iklan, dan parameter</Link>
+          <a className="btn ghost" href={`/live/komisi/export?bulan=${month}`} download>Unduh PDF · draf</a>
+        </span>
       </div>
       {missing.length ? <div className="notice" role="status">Data belum lengkap: {missing.join(', ')}. Komisi yang bergantung pada data itu tampil kosong, bukan 0.</div> : null}
       <section className="kpis">
