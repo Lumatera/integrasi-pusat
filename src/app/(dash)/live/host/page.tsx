@@ -4,7 +4,7 @@ import { Kpi } from '@/components/kpi';
 import { TrendChart } from '@/components/charts';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
-import { rpc } from '@/lib/db';
+import { db, rpc } from '@/lib/db';
 import { parseFilters, todayWib } from '@/lib/filters';
 import { int, pct, rp, safeDiv } from '@/lib/format';
 import { hostTargets } from '@/lib/live-commission';
@@ -16,7 +16,15 @@ const n = (v: unknown) => Number(v ?? 0);
 
 export default async function LiveHostPage({ searchParams }: PageProps<'/live/host'>) {
   const me = await requirePage('live', 'host');
-  const f = parseFilters(await searchParams);
+  const sp = await searchParams;
+  const f = parseFilters(sp);
+  // ?host=KODE: daftar sesi host itu di rentang filter, masing-masing bisa dibuka ke detail sesi.
+  const pick = typeof sp.host === 'string' ? sp.host.slice(0, 40).toUpperCase() : '';
+  const qs = (host: string) => { const u = new URLSearchParams(); for (const [k, v] of Object.entries(sp)) if (k !== 'host' && typeof v === 'string') u.set(k, v); u.set('host', host); return `/live/host?${u}#sesi-host`; };
+  const hostSessions = pick ? ((await db().from('live_sessions_host')
+    .select('platform, session_id, title, start_time, duration_min, gmv, orders, viewers, peak_viewers, conversion_rate')
+    .eq('host_code', pick).gte('session_date', f.from).lte('session_date', f.to).order('start_time', { ascending: false }).limit(300)).data ?? [])
+    .map((r) => ({ ...r, detail: `/live/sesi?p=${r.platform}&id=${encodeURIComponent(String(r.session_id))}` })) : [];
   let d: RangeData; let months;
   try {
     const ms = monthsInRange(f.from, f.to);
@@ -84,7 +92,7 @@ export default async function LiveHostPage({ searchParams }: PageProps<'/live/ho
     const p = prev.find((x) => x.host_code === r.host_code);
     const omzet = n(r.tt_omzet) + n(r.sp_omzet); const po = p ? n(p.tt_omzet) + n(p.sp_omzet) : null;
     const t = tHost[r.host_code]; const target = t?.total ?? null;
-    return { host: r.host_code, sesi: r.tt_sessions + r.sp_sessions, target, omzet, capaian: safeDiv(omzet, target),
+    return { host: r.host_code, hostLink: qs(r.host_code), sesi: r.tt_sessions + r.sp_sessions, target, omzet, capaian: safeDiv(omzet, target),
       targetTT: t?.tt ?? null, capaianTT: safeDiv(n(r.tt_omzet), t?.tt ?? null), targetSP: t?.sp ?? null, capaianSP: safeDiv(n(r.sp_omzet), t?.sp ?? null),
       laju: safeDiv(omzet, t?.exp || null), sebelumnya: po, growth: po ? (omzet - po) / po : null, tiktok: n(r.tt_omzet), shopee: n(r.sp_omzet) };
   }).sort((a, b) => b.omzet - a.omzet);
@@ -155,7 +163,7 @@ export default async function LiveHostPage({ searchParams }: PageProps<'/live/ho
       <section className="panel">
         <div className="panel-head"><h2>Rincian host</h2><p>{table.length} host · pembanding = periode sebelumnya dengan panjang sama</p></div>
         <DataTable rows={table} initialSort={{ key: 'omzet' }} cols={[
-          { key: 'host', label: 'Host' },
+          { key: 'host', label: 'Host', link: 'hostLink', title: 'Klik untuk melihat daftar sesi host ini' },
           { key: 'sesi', label: 'Sesi', fmt: 'int' },
           { key: 'target', label: 'Target bulan', fmt: 'rp' },
           { key: 'omzet', label: 'Omzet', fmt: 'rp' },
@@ -170,6 +178,17 @@ export default async function LiveHostPage({ searchParams }: PageProps<'/live/ho
           { key: 'capaianSP', label: 'Capaian Shopee', fmt: 'pct' },
         ]} />
       </section>
+      {pick ? (
+        <section className="panel stack" id="sesi-host">
+          <div className="panel-head"><h2>Sesi {pick}</h2><p>{hostSessions.length} sesi di rentang ini (maks. 300). Klik judul untuk kurva per menit, produk, dan komentar. <Link href="/live/host">Tutup</Link></p></div>
+          <DataTable rows={hostSessions} initialSort={{ key: 'start_time' }} empty="Tidak ada sesi untuk host ini di rentang terpilih." cols={[
+            { key: 'platform', label: 'Platform', fmt: 'platform' }, { key: 'start_time', label: 'Mulai', fmt: 'datetime' },
+            { key: 'title', label: 'Judul', fmt: 'clip', link: 'detail' }, { key: 'duration_min', label: 'Durasi (menit)', fmt: 'int' },
+            { key: 'gmv', label: 'GMV', fmt: 'rp' }, { key: 'orders', label: 'Order', fmt: 'int' }, { key: 'viewers', label: 'Penonton', fmt: 'int' },
+            { key: 'peak_viewers', label: 'Puncak', fmt: 'int' }, { key: 'conversion_rate', label: 'CVR', fmt: 'pct' },
+          ]} />
+        </section>
+      ) : null}
     </>
   );
 }

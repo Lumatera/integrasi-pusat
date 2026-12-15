@@ -79,11 +79,11 @@ export default async function LivePage({ searchParams }: PageProps<'/live'>) {
         </section>
       </div>
       <section className="panel">
-        <div className="panel-head"><h2>Daftar sesi</h2><p>Maksimal 300 sesi dengan GMV tertinggi</p></div>
-        <DataTable rows={d.sessions} initialSort={{ key: 'gmv' }} cols={[
+        <div className="panel-head"><h2>Daftar sesi</h2><p>Maksimal 300 sesi dengan GMV tertinggi. Klik judul untuk detail sesi: kurva per menit, produk, dan komentar.</p></div>
+        <DataTable rows={d.sessions.map((r) => ({ ...r, detail: `/live/sesi?p=${r.platform}&id=${encodeURIComponent(String(r.session_id))}` }))} initialSort={{ key: 'gmv' }} cols={[
           { key: 'platform', label: 'Platform', fmt: 'platform' },
           { key: 'start_time', label: 'Mulai', fmt: 'datetime' },
-          { key: 'title', label: 'Judul', fmt: 'clip' },
+          { key: 'title', label: 'Judul', fmt: 'clip', link: 'detail' },
           { key: 'host', label: 'Host' },
           { key: 'duration_min', label: 'Durasi (menit)', fmt: 'int' },
           { key: 'gmv', label: 'GMV', fmt: 'rp' },
