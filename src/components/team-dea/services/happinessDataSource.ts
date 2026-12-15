@@ -1020,10 +1020,11 @@ export function computeHappinessFromOrders(
 }
 
 /**
- * Actual KPI Tri untuk satu bulan (YYYY-MM, WIB). Aturannya sama dengan tabel
- * "Performa Seluruh Campaign": hanya order ber-campaign resmi Happiness
- * (Meta Ads & tanpa atribusi dikecualikan). Chat = interaksi/order, leads = belum bayar
- * yang masih terbuka, paid = order lunas, revenue = total pembayaran order lunas.
+ * Actual KPI Tri untuk satu bulan (YYYY-MM, WIB).
+ * - Chat, leads, paid, campaign: order ber-campaign resmi Happiness (sama dengan tabel
+ *   "Performa Seluruh Campaign"; Meta Ads & tanpa atribusi tidak dihitung).
+ * - Revenue: order lunas ber-campaign resmi + order lunas dari Meta Ads (dokumen KPI:
+ *   paid revenue bagian dari total revenue attribution, dihitung sekali).
  */
 export function computeTriKpiActuals(
   allOrders: WacommerceOrderRecord[],
@@ -1037,7 +1038,11 @@ export function computeTriKpiActuals(
   allOrders.forEach((o) => {
     if (!getDateOnly(o.createdAt).startsWith(month)) return;
     const sub = classifyHappinessSubChannel(o.sourceChannel, o.campaignName);
-    if (sub === 'MetaAds' || sub === 'TanpaAttribution') return;
+    if (sub === 'TanpaAttribution') return;
+    if (sub === 'MetaAds') {
+      if (String(o.paymentStatus || '').toUpperCase() === 'PAID') revenue += Math.max(0, o.totalPayment || 0);
+      return;
+    }
     const campName = (o.campaignName || '').trim();
     if (!campName) return;
     chats++;
