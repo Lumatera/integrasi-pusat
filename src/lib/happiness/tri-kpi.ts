@@ -160,7 +160,7 @@ export function scoreTriKpi(inp: TriKpiInput, act: TriKpiActuals, prevRevenueAut
   rows.push({ key: 'revenue', name: 'Revenue Attribution', group: 'Revenue Attribution', bobot: 30, target: idr(inp.targetRevenue), actual: idr(act.revenue), ...rev });
 
   const chats = ratioScore(act.chats, inp.targetChats, 20);
-  rows.push({ key: 'chats', name: 'Traffic Acquisition (chat masuk)', group: 'Traffic Acquisition', bobot: 20, target: `${inp.targetChats} chat`, actual: `${act.chats} chat`, ...chats });
+  rows.push({ key: 'chats', name: 'Traffic Acquisition (nomor WA unik)', group: 'Traffic Acquisition', bobot: 20, target: `${inp.targetChats} chat`, actual: `${act.chats} chat`, ...chats });
 
   rows.push({ key: 'planning', name: 'Campaign Planning', group: 'Total Campaign', bobot: 5, target: '100% rencana', actual: pct(inp.planningPct), ...pctScore(inp.planningPct, 5) });
   const exec = ratioScore(act.campaigns, inp.targetCampaigns, 10);

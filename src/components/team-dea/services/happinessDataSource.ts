@@ -1021,40 +1021,45 @@ export function computeHappinessFromOrders(
 
 /**
  * Actual KPI Tri untuk satu bulan (YYYY-MM, WIB).
- * - Chat, leads, paid, campaign: order ber-campaign resmi Happiness (sama dengan tabel
- *   "Performa Seluruh Campaign"; Meta Ads & tanpa atribusi tidak dihitung).
+ * - Chat: nomor WA unik per bulan dari order ber-campaign resmi Happiness + order Meta Ads
+ *   (click-to-WhatsApp). Order tanpa nomor dihitung satu per order.
+ * - Leads, paid, campaign: order ber-campaign resmi (sama dengan tabel "Performa Seluruh Campaign").
  * - Revenue: order lunas ber-campaign resmi + order lunas dari Meta Ads (dokumen KPI:
  *   paid revenue bagian dari total revenue attribution, dihitung sekali).
+ * - Order tanpa atribusi tidak dihitung.
  */
 export function computeTriKpiActuals(
   allOrders: WacommerceOrderRecord[],
   month: string
 ): { revenue: number; chats: number; leads: number; paid: number; campaigns: number } {
   let revenue = 0;
-  let chats = 0;
   let leads = 0;
   let paid = 0;
   const names = new Set<string>();
+  const chatIds = new Set<string>();
   allOrders.forEach((o) => {
     if (!getDateOnly(o.createdAt).startsWith(month)) return;
     const sub = classifyHappinessSubChannel(o.sourceChannel, o.campaignName);
     if (sub === 'TanpaAttribution') return;
+    const isPaid = String(o.paymentStatus || '').toUpperCase() === 'PAID';
+    const chatId = normalizePhoneForWa(o.phone) || `order:${o.id}`;
     if (sub === 'MetaAds') {
-      if (String(o.paymentStatus || '').toUpperCase() === 'PAID') revenue += Math.max(0, o.totalPayment || 0);
+      chatIds.add(chatId);
+      if (isPaid) revenue += Math.max(0, o.totalPayment || 0);
       return;
     }
     const campName = (o.campaignName || '').trim();
     if (!campName) return;
-    chats++;
+    chatIds.add(chatId);
     names.add(campName);
-    if (String(o.paymentStatus || '').toUpperCase() === 'PAID') {
+    if (isPaid) {
       paid++;
       revenue += Math.max(0, o.totalPayment || 0);
     } else if (isOpenUnpaid(o.paymentStatus) || String(o.orderStatus || '').toUpperCase() === 'PENDING') {
       leads++;
     }
   });
-  return { revenue, chats, leads, paid, campaigns: names.size };
+  return { revenue, chats: chatIds.size, leads, paid, campaigns: names.size };
 }
 
 /**

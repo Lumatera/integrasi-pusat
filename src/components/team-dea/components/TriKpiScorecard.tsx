@@ -169,8 +169,8 @@ export function TriKpiScorecard({ orders, months, canEdit, metaSpend }: Props) {
         </table>
       </div>
       <p className="text-2xs text-slate-500">
-        Skor = min(Actual ÷ Target, 120%) × Bobot. Revenue = order lunas ber-campaign resmi + order lunas dari Meta Ads. Chat dan campaign
-        dihitung dari order ber-campaign resmi (sama dengan tabel Performa Seluruh Campaign); order tanpa atribusi tidak dihitung. Data dashboard {month}: {act.leads} leads, {act.paid} paid.
+        Skor = min(Actual ÷ Target, 120%) × Bobot. Revenue = order lunas ber-campaign resmi + order lunas dari Meta Ads. Chat = nomor WA unik per bulan dari order
+        ber-campaign resmi + Meta Ads (hanya chat yang menjadi order). Campaign dihitung dari order ber-campaign resmi; order tanpa atribusi tidak dihitung. Data dashboard {month}: {act.leads} leads, {act.paid} paid.
         Paid revenue adalah bagian dari total revenue, tidak dihitung dua kali. ROAS di bawah minimum diberi skor 0.
       </p>
       <div className="rounded-xl border border-slate-200 bg-white p-3 text-2xs text-slate-600">
