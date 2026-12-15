@@ -66,7 +66,7 @@ export const MODULES: Module[] = [
       { key: 'campaign', label: 'Campaign', href: '/promo/campaign' },
     ],
   },
-  { key: 'gudang', label: 'Gudang', subs: [{ key: 'sku', label: 'SKU & Bundling', href: '/sku' }] },
+  { key: 'gudang', label: 'Gudang', subs: [{ key: 'ringkasan', label: 'Ringkasan Gudang', href: '/gudang' }, { key: 'sku', label: 'SKU & Bundling', href: '/sku' }] },
   {
     // Khusus akun akses penuh: perhitungan & kontrol Wild Series tanggung jawab pemilik (keputusan 7 Des 2026).
     key: 'wild', label: 'Wild Series', fullOnly: true, subs: [
@@ -113,7 +113,7 @@ export const NAV_GROUPS: NavGroupDef[] = [
   { key: 'kol', label: 'KOL & Affiliate', items: [['kol', 'ringkasan'], ['kol', 'samples'], ['kol', 'affiliate'], ['kol', 'tren'], ['kol', 'crm']] },
   { key: 'promosi', label: 'Iklan & Promosi', items: [['ads', 'performa'], ['ads', 'target'], ['promo', 'promosi'], ['promo', 'campaign']] },
   { key: 'crm', label: 'CRM', items: [['crm', 'komisi'], ['crm', 'saya'], ['crm', 'happiness']] },
-  { key: 'gudang', label: 'Gudang & Produk', items: [['gudang', 'sku']] },
+  { key: 'gudang', label: 'Gudang & Produk', items: [['gudang', 'ringkasan'], ['gudang', 'sku']] },
   {
     key: 'wild', label: 'Wild Series', items: [
       ['wild', 'ringkasan'], ['wild', 'penjualan'], ['wild', 'target'], ['wild', 'kontrol'], ['wild', 'pengajuan'], ['wild', 'stok'],
