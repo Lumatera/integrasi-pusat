@@ -2,10 +2,9 @@ import { Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import type { ReactNode } from 'react';
 
 // Komponen dasar dokumen PDF review (Komisi CS, Komisi Live): A4 landscape, satu bagian per halaman,
-// tabel bergaris, kartu ringkasan, dan kolom tanda tangan. Warna aksen per dokumen lewat makeKit().
+// tabel bergaris dan kartu ringkasan. Warna aksen per dokumen lewat makeKit().
 // Font bawaan Helvetica hanya punya karakter Latin-1: pakai "-" dan ">=" (bukan tanda minus atau ≥ Unicode).
 
-export interface Signer { role: string; name: string; email?: string | null }
 export interface Theme { accent: string; head: string; card: string; line: string; ink?: string; muted?: string }
 
 export const money = (v: number | null | undefined) =>
@@ -42,8 +41,6 @@ export function makeKit(t: Theme) {
     cell: { borderRightWidth: 1, borderBottomWidth: 1, borderColor: t.line, paddingVertical: 7, paddingHorizontal: 8, justifyContent: 'center' },
     th: { fontFamily: 'Helvetica-Bold', backgroundColor: t.head },
     sub: { fontSize: 8.5, color: INK, marginTop: 2 },
-    signRow: { flexDirection: 'row', justifyContent: 'space-between' },
-    sign: { width: '23.5%', borderTopWidth: 1, borderColor: t.line, paddingTop: 8, alignItems: 'center' },
     foot: { fontSize: 9, color: MUTED, marginTop: 10 },
     muted: { color: MUTED },
   });
@@ -87,23 +84,5 @@ export function makeKit(t: Theme) {
     );
   }
 
-  // Kolom tanda tangan: status di tengah, nama dan waktu di bawah garis
-  function Signatures({ signers, statusOf, timeOf }: { signers: Signer[]; statusOf: (i: number) => string; timeOf: (i: number) => string }) {
-    return (
-      <Page size="A4" orientation="landscape" style={s.page}>
-        <View style={s.signRow}>
-          {signers.map((g, i) => (
-            <View key={g.role} style={s.sign}>
-              <Text style={s.b}>{g.role}</Text>
-              <Text style={[s.muted, { marginTop: 40, marginBottom: 40 }]}>{statusOf(i)}</Text>
-              <Text style={s.b}>{g.name}</Text>
-              <Text style={{ marginTop: 6 }}>{timeOf(i)}</Text>
-            </View>
-          ))}
-        </View>
-      </Page>
-    );
-  }
-
-  return { s, Table, Section, Signatures };
+  return { s, Table, Section };
 }

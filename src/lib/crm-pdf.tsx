@@ -1,29 +1,26 @@
 import { Document, Page, Text, View, renderToBuffer } from '@react-pdf/renderer';
 import { RULES, crmCommission } from '@/lib/crm-commission';
 import type { CrmMonth } from '@/lib/crm-commission';
-import { intTxt, makeKit, money, pctTxt, wib, type Cell, type Signer } from '@/lib/pdf-kit';
+import { intTxt, makeKit, money, pctTxt, wib, type Cell } from '@/lib/pdf-kit';
 
 // PDF "Hasil Perhitungan Komisi CRM · Review Tim" untuk satu periode, mengikuti format dokumen review
 // yang dipakai tim (satu bagian per halaman, A4 landscape). Komponen dasar ada di pdf-kit.
 
-export type { Signer };
 export interface CrmPdfInput {
   month: string;
   d: CrmMonth;
   lock: { locked_by: string | null; locked_at: string } | null;
-  signers: Signer[];
 }
 
 const { s, Table, Section } = makeKit({ accent: '#0f6b5c', head: '#edf3f4', card: '#f3f7f7', line: '#a9b7bf' });
 
-function CrmPdf({ month, d, lock, signers }: CrmPdfInput) {
+function CrmPdf({ month, d, lock }: CrmPdfInput) {
   const c = crmCommission(d);
   const t = c.team;
   const status = lock ? 'Final (terkunci)' : 'Draf';
   const leaderLabel = `${c.leader.name}`;
   const totalCs = c.rows.reduce((a, r) => a + r.bruto, 0);
   const growthTim = t.omzetPrev > 0 ? (t.omzet - t.omzetPrev) / t.omzetPrev : null;
-  const signerAt = (i: number) => (i === 0 && lock ? `${wib(lock.locked_at)} WIB` : 'Belum dilakukan');
   const elig = (lolos: boolean) => (lolos ? 'Eligible' : 'Non eligible');
   const now = new Date().toISOString();
 
@@ -77,19 +74,6 @@ function CrmPdf({ month, d, lock, signers }: CrmPdfInput) {
         ]} />
       </Section>
 
-      <Page size="A4" orientation="landscape" style={s.page}>
-        <View style={s.signRow}>
-          {signers.map((g, i) => (
-            <View key={g.role} style={s.sign}>
-              <Text style={s.b}>{g.role}</Text>
-              <Text style={[s.muted, { marginTop: 40, marginBottom: 40 }]}>{i === 0 && lock ? 'Dikunci' : 'Menunggu'}</Text>
-              <Text style={s.b}>{g.name}</Text>
-              <Text style={{ marginTop: 6 }}>{signerAt(i)}</Text>
-            </View>
-          ))}
-        </View>
-      </Page>
-
       <Section title="Dasar perhitungan">
         <Table cols={[{ label: 'Keterangan', w: 58 }, { label: 'Nilai', w: 42 }]} rows={[
           ['Omzet CS peserta komisi (Rp)', money(t.omzet)],
@@ -126,22 +110,6 @@ function CrmPdf({ month, d, lock, signers }: CrmPdfInput) {
           Syarat lolos komisi omzet: poin {'>='} {RULES.minPoin.toLocaleString('id-ID')}, lead baru {'>='} {RULES.minLeads.toLocaleString('id-ID')}, outbound {'>='} {RULES.minOutbound.toLocaleString('id-ID')}, tanpa pelanggaran dan komplain.
           Tarif omzet: di bawah 15 jt 0%; di bawah 40 jt 1%; di bawah 65 jt 1,5%; di bawah 100 jt 2%; mulai 100 jt 2,5%.
         </Text>
-      </Section>
-
-      <Section title="Review hasil perhitungan">
-        <Table cols={[{ label: 'Tahap', w: 50 }, { label: 'Nama / tanggal / catatan', w: 50 }]} rows={[
-          ['Direview oleh', 'Belum direview'], ['Tanggal review', '-'], ['Catatan / koreksi hasil', '-'], ['Persetujuan hasil', 'Belum disetujui'],
-        ]} />
-        <View style={{ marginTop: 22 }}>
-          <Text style={s.h2}>Penugasan reporting dan payment</Text>
-          <Table cols={[{ label: 'Role', w: 22 }, { label: 'Nama', w: 36 }, { label: 'Email', w: 42 }]}
-            rows={signers.map((g) => [g.role, g.name, g.email ?? '-'])} />
-        </View>
-      </Section>
-
-      <Section title="Persetujuan komisi">
-        <Table cols={[{ label: 'Tahap', w: 30 }, { label: 'Nama', w: 42 }, { label: 'Waktu (WIB)', w: 28 }]}
-          rows={signers.map((g, i) => [g.role, g.name, signerAt(i)])} />
       </Section>
 
       <Section title="Sumber dan cakupan data">
