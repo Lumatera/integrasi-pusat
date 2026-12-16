@@ -39,6 +39,10 @@ Catatan privasi: data yang dibaca AI ikut terkirim ke penyedia model yang dipaka
 | `traffic_toko` | Traffic & konversi per jam Shopee/TikTok, dua tanggal sampai jam yang sama (`mp_traffic_hourly`) |
 | `traffic_produk` | TikTok: impresi, page views, CTR, CVR per produk (harian). Shopee: page views & unit per produk (per jam) |
 | `listing_promo` | Status listing, stok marketplace, harga per SKU + voucher/diskon/kampanye yang berjalan |
+| `laporan_channel` | Laporan mingguan per marketplace: total + kontribusi channel (live, video, affiliate, sisa), dibanding periode sebelumnya |
+| `laporan_kreator` | Laporan mingguan kreator affiliate: top GMV/order/traffic/konversi, traffic tanpa penjualan |
+| `laporan_konten` | Laporan mingguan video (brand/affiliate) dan sesi live per host |
+| `laporan_iklan_campaign` | Laporan mingguan iklan per campaign dan per jenis, ROAS terbaik/terendah |
 | `kesehatan_data` | Kesegaran data & status sinkronisasi (tanpa teks error internal) |
 | `daftar_tabel` | Tabel yang boleh dibaca sesuai scope + kolomnya |
 | `ambil_data` | Baris dari tabel yang diizinkan: kolom, filter, urutan, maks 500 baris |

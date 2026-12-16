@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { db, rpc } from '@/lib/db';
+import { growthPct, weekRange } from './week';
 import { addDays, todayWib } from '@/lib/filters';
 import { crmCommission, type CrmMonth } from '@/lib/crm-commission';
 
@@ -144,6 +145,17 @@ function wrap<A>(tool: string, fn: (a: A, ctx: Ctx) => Promise<ReturnType<typeof
       return fail(`Gagal: ${(e as Error).message}`);
     }
   };
+}
+
+// ---- Laporan mingguan: agregat siap pakai (migrasi 0121), dibanding periode sebelumnya dengan panjang sama ----
+type Obj = Record<string, unknown>;
+const WEEK = {
+  dari: DATE.optional().describe('Tanggal awal (YYYY-MM-DD, WIB). Default 7 hari lengkap terakhir (sampai kemarin).'),
+  sampai: DATE.optional().describe('Tanggal akhir (YYYY-MM-DD, WIB). Default kemarin.'),
+};
+/** Bandingkan kunci angka yang sama di dua objek: {kunci: {sekarang, sebelumnya, tumbuh_pct}}. */
+function compare(cur: Obj | undefined, prev: Obj | undefined, keys: string[]) {
+  return Object.fromEntries(keys.map((k) => [k, { sekarang: cur?.[k] ?? null, sebelumnya: prev?.[k] ?? null, tumbuh_pct: growthPct(cur?.[k], prev?.[k]) }]));
 }
 
 export function registerTools(server: McpServer) {
@@ -373,6 +385,87 @@ export function registerTools(server: McpServer) {
     const { data: lock } = await db().from('crm_locks').select('snapshot, locked_at').eq('month', a.bulan).maybeSingle();
     const d = (lock?.snapshot ?? await rpc('dash_crm_cs', { p_month: a.bulan })) as CrmMonth;
     return out(crmCommission(d), lock ? `Periode ${a.bulan} terkunci (${lock.locked_at}): angka final.` : `Periode ${a.bulan} belum dikunci: angka sementara.`);
+  }));
+
+  reg('laporan_channel', {
+    title: 'Laporan: performa per channel',
+    description: 'Untuk laporan mingguan. GMV, order, unit, batal, refund, omzet bersih, rata-rata per hari, dan GMV harian per marketplace (Shopee, TikTok Shop), dipecah per channel: live akun sendiri, video akun sendiri, affiliate (video/live/kartu produk/sosmed eksternal), dan sisa perkiraan (kartu produk/halaman toko/pencarian). Otomatis dibanding periode sebelumnya. Pakai ini, jangan menjumlahkan shop_orders lewat ambil_data.',
+    inputSchema: z.object(WEEK), annotations: ro,
+  }, wrap('laporan_channel', async (a: { dari?: string; sampai?: string }) => {
+    const r = weekRange(a);
+    const [cur, prev] = await Promise.all([
+      rpc<Obj>('mcp_channel_performance', { p_from: r.from, p_to: r.to }),
+      rpc<Obj>('mcp_channel_performance', { p_from: r.prevFrom, p_to: r.prevTo }),
+    ]);
+    const cp = (cur.platform ?? {}) as Record<string, Obj>, pp = (prev.platform ?? {}) as Record<string, Obj>;
+    const pertumbuhan = Object.fromEntries(Object.keys(cp).map((pl) => {
+      const cc = (cp[pl].channel ?? {}) as Record<string, Obj>, pc = (pp[pl]?.channel ?? {}) as Record<string, Obj>;
+      return [pl, {
+        ...compare(cp[pl], pp[pl], ['gmv', 'order', 'unit', 'omzet_bersih', 'order_batal', 'rata_gmv_per_hari']),
+        channel_gmv: Object.fromEntries(Object.keys(cc).map((ch) => [ch, compare(cc[ch], pc[ch], ['gmv']).gmv])),
+      }];
+    }));
+    return out({ ...cur, pertumbuhan, periode_pembanding: { dari: r.prevFrom, sampai: r.prevTo } },
+      `Periode ${r.from} s.d. ${r.to} dibanding ${r.prevFrom} s.d. ${r.prevTo}. Data pengunjung toko, add to cart, dan checkout Shopee tidak tersedia dari API.`);
+  }));
+
+  reg('laporan_kreator', {
+    title: 'Laporan: performa kreator affiliate',
+    description: 'Untuk laporan mingguan. Kreator affiliate: Top GMV, Top order, traffic tertinggi (klik produk dari video), konversi tertinggi, dan kreator dengan traffic tanpa penjualan. Per kreator: GMV, order, unit, komisi, GMV per channel, jumlah video, views, impresi, klik, CTR, konversi. Ringkasan dibanding periode sebelumnya.',
+    inputSchema: z.object({ ...WEEK, platform: z.enum(['all', 'shopee', 'tiktok_shop']).default('all'), jumlah: z.number().int().min(5).max(50).default(20).describe('Jumlah kreator di Top GMV') }),
+    annotations: ro,
+  }, wrap('laporan_kreator', async (a: { dari?: string; sampai?: string; platform: string; jumlah: number }) => {
+    const r = weekRange(a);
+    const pl = a.platform === 'all' ? null : a.platform;
+    const [cur, prev] = await Promise.all([
+      rpc<Obj>('mcp_creator_performance', { p_from: r.from, p_to: r.to, p_platform: pl, p_limit: a.jumlah }),
+      rpc<Obj>('mcp_creator_performance', { p_from: r.prevFrom, p_to: r.prevTo, p_platform: pl, p_limit: 1 }),
+    ]);
+    const pertumbuhan = compare(cur.ringkasan as Obj, prev.ringkasan as Obj, ['gmv', 'order', 'komisi', 'kreator_berjualan', 'kreator_dengan_video']);
+    return out({ ...cur, pertumbuhan, periode_pembanding: { dari: r.prevFrom, sampai: r.prevTo } }, `Periode ${r.from} s.d. ${r.to}, platform ${a.platform}`);
+  }));
+
+  reg('laporan_konten', {
+    title: 'Laporan: performa konten (video & live)',
+    description: 'Untuk laporan mingguan. Per video: judul, kreator, pembuat (brand/affiliate), views, likes, impresi & klik produk, order, GMV, CTR, konversi (Top GMV & Top views). Per sesi live akun sendiri: host, durasi, GMV, order, views, klik, konversi, plus rekap per host. Ringkasan dibanding periode sebelumnya.',
+    inputSchema: z.object({
+      ...WEEK,
+      platform: z.enum(['all', 'shopee', 'tiktok_shop']).default('all'),
+      jenis: z.enum(['semua', 'video', 'live']).default('semua'),
+      pembuat: z.enum(['semua', 'brand', 'affiliate']).default('semua').describe('brand = akun toko sendiri'),
+      jumlah: z.number().int().min(5).max(50).default(20),
+    }),
+    annotations: ro,
+  }, wrap('laporan_konten', async (a: { dari?: string; sampai?: string; platform: string; jenis: string; pembuat: string; jumlah: number }) => {
+    const r = weekRange(a);
+    const args = { p_platform: a.platform === 'all' ? null : a.platform, p_jenis: a.jenis, p_pembuat: a.pembuat };
+    const [cur, prev] = await Promise.all([
+      rpc<Obj>('mcp_content_performance', { p_from: r.from, p_to: r.to, ...args, p_limit: a.jumlah }),
+      rpc<Obj>('mcp_content_performance', { p_from: r.prevFrom, p_to: r.prevTo, ...args, p_limit: 1 }),
+    ]);
+    const sum = (o: Obj, k: string) => ((o[k] as Obj | null)?.ringkasan ?? undefined) as Obj | undefined;
+    const pertumbuhan = {
+      video: compare(sum(cur, 'video'), sum(prev, 'video'), ['gmv', 'views', 'klik', 'order', 'jumlah_video']),
+      live: compare(sum(cur, 'live'), sum(prev, 'live'), ['gmv', 'order', 'views', 'sesi']),
+    };
+    return out({ ...cur, pertumbuhan, periode_pembanding: { dari: r.prevFrom, sampai: r.prevTo } }, `Periode ${r.from} s.d. ${r.to}, platform ${a.platform}`);
+  }));
+
+  reg('laporan_iklan_campaign', {
+    title: 'Laporan: iklan per campaign',
+    description: 'Untuk laporan mingguan. Iklan per campaign dan per jenis (TikTok GMV Max / Auction, Shopee iklan produk manual per penempatan) dengan spend, impresi, klik, CTR, CPC, order, GMV, ROAS, konversi; total akun Shopee termasuk spend iklan otomatis; campaign ROAS terbaik & terendah. Rekap per jenis dibanding periode sebelumnya. GMV iklan jangan dijumlahkan dengan GMV channel.',
+    inputSchema: z.object(WEEK), annotations: ro,
+  }, wrap('laporan_iklan_campaign', async (a: { dari?: string; sampai?: string }) => {
+    const r = weekRange(a);
+    const [cur, prev] = await Promise.all([
+      rpc<Obj>('mcp_ads_performance', { p_from: r.from, p_to: r.to }),
+      rpc<Obj>('mcp_ads_performance', { p_from: r.prevFrom, p_to: r.prevTo }),
+    ]);
+    const key = (x: Obj) => `${x.platform} · ${x.jenis}`;
+    const prevJ = new Map(((prev.per_jenis ?? []) as Obj[]).map((x) => [key(x), x]));
+    const pertumbuhan = Object.fromEntries(((cur.per_jenis ?? []) as Obj[]).map((x) => [key(x), compare(x, prevJ.get(key(x)), ['spend', 'gmv', 'roas', 'klik'])]));
+    return out({ ...cur, pertumbuhan_per_jenis: pertumbuhan, shopee_total_akun_sebelumnya: prev.shopee_total_akun, periode_pembanding: { dari: r.prevFrom, sampai: r.prevTo } },
+      `Periode ${r.from} s.d. ${r.to}`);
   }));
 
   reg('kesehatan_data', {
