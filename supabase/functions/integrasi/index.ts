@@ -7187,8 +7187,11 @@ async function runLiveIncremental(conn: any, budgetMs: number): Promise<Record<s
     minutes += m.reduce((a, b) => a + b, 0);
     products += pr.reduce((a, b) => a + b, 0);
   }
+  // Hanya 28001022 (tanpa izin) yang permanen. 28001006 ("butuh room_id") muncul sementara saat sesi masih
+  // berjalan/baru selesai; dulu ikut dicatat permanen sehingga 109 sesi official tak pernah ditarik ulang
+  // (produk per sesi berhenti 28 Nov, menit 10 Des). Sesi seperti itu dicoba lagi selama masih dalam 7 hari.
   for (const e of errors.slice(errStart)) {
-    const m = /^(?:minutes|products) (\d+): .*code=(28001022|28001006)/.exec(e);
+    const m = /^(?:minutes|products) (\d+): .*code=28001022/.exec(e);
     if (m) denied.add(m[1]);
   }
   await setState(deniedKey, JSON.stringify([...denied]));
