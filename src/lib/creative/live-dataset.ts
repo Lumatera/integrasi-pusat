@@ -1,0 +1,648 @@
+import { db } from '@/lib/db';
+import { NOCODB_TABLES } from '@/components/creative/config/nocodbTables';
+import {
+  UNTAGGED,
+  type ContentFormat,
+  type ContentPillar,
+  type CtaType,
+  type DailyPacingPoint,
+  type HookCategory,
+  type PeriodMetricsSlice,
+  type RealDatasetPayload,
+  type RealProductRecord,
+  type VideoRecord,
+} from '@/components/creative/types/dashboard';
+export type VideoDailyMap = Record<string, Record<string, [number, number, number, number, number]>>;
+
+const PERIOD_START = '2026-11-01';
+const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const SYNC_COOLDOWN_MS = 30 * 60 * 1000;
+
+let lastAutoSyncAt = 0;
+let activeSyncPromise: Promise<boolean> | null = null;
+
+interface RawVideoMetricsRow {
+  video_id: string | number;
+  date: string;
+  title: string | null;
+  post_time: string | null;
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  product_clicks: number | null;
+  items_sold: number | null;
+  sku_orders: number | null;
+  gmv: number | null;
+}
+
+interface NocoListResp<T> {
+  list?: T[];
+}
+
+function getNocoConfig() {
+  const url = (
+    process.env.NOCODB_URL ||
+    process.env.VITE_NOCODB_URL ||
+    'http://my-first-project-nocodb-084edc-103-253-245-232.sslip.io'
+  ).replace(/\/$/, '');
+  const token = process.env.NOCODB_TOKEN || process.env.VITE_NOCODB_TOKEN || '';
+  return { url, token };
+}
+
+async function nocoRequest<T>(endpoint: string, init: RequestInit = {}): Promise<T | null> {
+  const { url, token } = getNocoConfig();
+  if (!token) return null;
+  const res = await fetch(`${url}${endpoint}`, {
+    ...init,
+    headers: {
+      'xc-token': token,
+      'Content-Type': 'application/json',
+      ...(init.headers ?? {}),
+    },
+    signal: AbortSignal.timeout(8000),
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    throw new Error(`NocoDB ${res.status} ${endpoint}`);
+  }
+  const txt = await res.text();
+  return txt ? (JSON.parse(txt) as T) : null;
+}
+
+async function fetchNocoList<T>(tableId: string, limit: number): Promise<T[]> {
+  const data = await nocoRequest<NocoListResp<T>>(`/api/v2/tables/${tableId}/records?limit=${limit}`);
+  return data?.list ?? [];
+}
+
+function toWibDate(isoOrDate: string | null | undefined): string {
+  if (!isoOrDate) return PERIOD_START;
+  const d = new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return String(isoOrDate).slice(0, 10);
+  const wib = new Date(d.getTime() + 7 * 3600 * 1000);
+  return wib.toISOString().slice(0, 10);
+}
+
+function formatDayLabel(iso: string): string {
+  const [, m, d] = iso.split('-').map(Number);
+  return `${d} ${MONTHS_ID[(m || 1) - 1] ?? ''}`;
+}
+
+function formatPulledAtWib(): string {
+  const now = new Date(Date.now() + 7 * 3600 * 1000);
+  const dd = String(now.getUTCDate()).padStart(2, '0');
+  const mon = MONTHS_ID[now.getUTCMonth()] ?? 'Des';
+  const yyyy = now.getUTCFullYear();
+  const hh = String(now.getUTCHours()).padStart(2, '0');
+  const mm = String(now.getUTCMinutes()).padStart(2, '0');
+  return `${dd} ${mon} ${yyyy}, ${hh}:${mm} WIB`;
+}
+
+function addDays(iso: string, delta: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + delta));
+  return dt.toISOString().slice(0, 10);
+}
+
+function inferProductFromTitle(
+  title: string,
+  existingProducts: RealProductRecord[],
+): { productId: string; productName: string } | null {
+  const lower = (title || '').toLowerCase();
+  const rules: Array<[RegExp, RegExp]> = [
+    [/925|mantradhara/i, /925/i],
+    [/fiore/i, /fiore/i],
+    [/duo elite/i, /duo elite/i],
+    [/s effect|side effect/i, /s effect/i],
+    [/black catalog|\b505\b/i, /black catalog|505/i],
+    [/staycation/i, /staycation/i],
+    [/dominant wild/i, /dominant wild/i],
+    [/dominant|pro player/i, /pro player dominant|dominant/i],
+  ];
+  for (const [titleRe, prodRe] of rules) {
+    if (titleRe.test(lower)) {
+      const match = existingProducts.find(
+        (p) => prodRe.test(p.productName) || prodRe.test(p.variant || ''),
+      );
+      if (match) return { productId: match.productId, productName: match.productName };
+    }
+  }
+  return null;
+}
+
+async function fetchAllVideoMetricsDaily(): Promise<RawVideoMetricsRow[]> {
+  const supabase = db();
+  const rows: RawVideoMetricsRow[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await supabase
+      .from('video_metrics_daily')
+      .select(
+        'video_id,date,title,post_time,views,likes,comments,shares,product_clicks,items_sold,sku_orders,gmv',
+      )
+      .eq('platform', 'tiktok_shop')
+      .eq('author_type', 'brand')
+      .gte('date', PERIOD_START)
+      .order('date', { ascending: true })
+      .order('video_id', { ascending: true })
+      .range(offset, offset + 999);
+    if (error) {
+      throw new Error(`Supabase video_metrics_daily: ${error.message}`);
+    }
+    const chunk = (data ?? []) as RawVideoMetricsRow[];
+    rows.push(...chunk);
+    if (chunk.length < 1000) break;
+  }
+  return rows;
+}
+
+export interface LiveCreativeDatasetResult {
+  payload: RealDatasetPayload;
+  videoDailyMap: VideoDailyMap;
+  synced: boolean;
+}
+
+/**
+ * Membangun dataset Creative langsung dari Supabase `video_metrics_daily` + tag manual NocoDB.
+ * Jika NocoDB tertinggal dibanding tanggal terbaru di Supabase, otomatis melakukan sinkronisasi ke NocoDB.
+ */
+export async function buildLiveCreativeDataset(options?: {
+  syncIfStale?: boolean;
+  forceSync?: boolean;
+}): Promise<LiveCreativeDatasetResult> {
+  const [rows, nocoResult] = await Promise.all([
+    fetchAllVideoMetricsDaily(),
+    Promise.all([
+      fetchNocoList<Record<string, unknown>>(NOCODB_TABLES.videos, 1000),
+      fetchNocoList<Record<string, unknown>>(NOCODB_TABLES.products, 100),
+      fetchNocoList<Record<string, unknown>>(NOCODB_TABLES.pacing, 100),
+      fetchNocoList<Record<string, unknown>>(NOCODB_TABLES.summaries, 10),
+    ]).catch(() => null),
+  ]);
+
+  if (rows.length === 0) {
+    throw new Error('Data video_metrics_daily di Supabase kosong');
+  }
+
+  const [nocoVideos, nocoProducts, nocoPacing, nocoSummaries] = nocoResult ?? [[], [], [], []];
+  const dates = [...new Set(rows.map((r) => r.date))].sort();
+  const periodEnd = dates[dates.length - 1] ?? PERIOD_START;
+  const weekStart = addDays(periodEnd, -6);
+  const pulledAt = formatPulledAtWib();
+
+  const dailyMap = new Map<string, { date: string; dailyGmv: number; views: number; orders: number }>();
+  const videoMap = new Map<
+    string,
+    {
+      id: string;
+      title: string;
+      publishDate: string;
+      views: number;
+      interactions: number;
+      productClicks: number;
+      paidOrders: number;
+      unitsSold: number;
+      gmv: number;
+      weekly: PeriodMetricsSlice;
+      daily: PeriodMetricsSlice;
+    }
+  >();
+  const videoDailyMap: VideoDailyMap = {};
+  const activeDates = { monthly: new Set<string>(), weekly: new Set<string>(), daily: new Set<string>() };
+  const salesDates = { monthly: new Set<string>(), weekly: new Set<string>(), daily: new Set<string>() };
+
+  for (const r of rows) {
+    const vid = String(r.video_id);
+    const views = Number(r.views ?? 0);
+    const interactions = Number(r.likes ?? 0) + Number(r.comments ?? 0) + Number(r.shares ?? 0);
+    const clicks = Number(r.product_clicks ?? 0);
+    const orders = Number(r.sku_orders ?? r.items_sold ?? 0);
+    const units = Number(r.items_sold ?? r.sku_orders ?? 0);
+    const gmv = Math.round(Number(r.gmv ?? 0));
+
+    const dp = dailyMap.get(r.date) ?? { date: r.date, dailyGmv: 0, views: 0, orders: 0 };
+    dp.dailyGmv += gmv;
+    dp.views += views;
+    dp.orders += orders;
+    dailyMap.set(r.date, dp);
+
+    let v = videoMap.get(vid);
+    if (!v) {
+      v = {
+        id: vid,
+        title: r.title || `Video @scentplus ${vid}`,
+        publishDate: toWibDate(r.post_time),
+        views: 0,
+        interactions: 0,
+        productClicks: 0,
+        paidOrders: 0,
+        unitsSold: 0,
+        gmv: 0,
+        weekly: { views: 0, productClicks: 0, paidOrders: 0, unitsSold: 0, gmv: 0 },
+        daily: { views: 0, productClicks: 0, paidOrders: 0, unitsSold: 0, gmv: 0 },
+      };
+      videoMap.set(vid, v);
+    }
+    if (r.title && v.title.startsWith('Video @scentplus')) v.title = r.title;
+    v.views += views;
+    v.interactions += interactions;
+    v.productClicks += clicks;
+    v.paidOrders += orders;
+    v.unitsSold += units;
+    v.gmv += gmv;
+
+    if (views > 0 || clicks > 0 || orders > 0 || units > 0 || gmv > 0) {
+      let dayRec = videoDailyMap[vid];
+      if (!dayRec) {
+        dayRec = {};
+        videoDailyMap[vid] = dayRec;
+      }
+      const prev = dayRec[r.date];
+      if (prev) {
+        prev[0] += views;
+        prev[1] += clicks;
+        prev[2] += orders;
+        prev[3] += units;
+        prev[4] += gmv;
+      } else {
+        dayRec[r.date] = [views, clicks, orders, units, gmv];
+      }
+    }
+
+    if (views > 0 || gmv > 0) activeDates.monthly.add(vid);
+    if (gmv > 0 && orders > 0) salesDates.monthly.add(vid);
+
+    if (r.date >= weekStart) {
+      v.weekly.views += views;
+      v.weekly.productClicks += clicks;
+      v.weekly.paidOrders += orders;
+      v.weekly.unitsSold += units;
+      v.weekly.gmv += gmv;
+      if (views > 0 || gmv > 0) activeDates.weekly.add(vid);
+      if (gmv > 0 && orders > 0) salesDates.weekly.add(vid);
+    }
+    if (r.date === periodEnd) {
+      v.daily.views += views;
+      v.daily.productClicks += clicks;
+      v.daily.paidOrders += orders;
+      v.daily.unitsSold += units;
+      v.daily.gmv += gmv;
+      if (views > 0 || gmv > 0) activeDates.daily.add(vid);
+      if (gmv > 0 && orders > 0) salesDates.daily.add(vid);
+    }
+  }
+
+  let cumGmv = 0;
+  const dailyPacing: DailyPacingPoint[] = dates.map((dt) => {
+    const dp = dailyMap.get(dt)!;
+    cumGmv += dp.dailyGmv;
+    const dayNum = Number(dt.slice(8, 10));
+    const isNov = dt.startsWith('2026-11');
+    return {
+      date: dt,
+      day: formatDayLabel(dt),
+      dailyGmv: dp.dailyGmv,
+      cumulativeGmv: cumGmv,
+      targetPacing: isNov ? Math.min(300_000_000, dayNum * 10_000_000) : 300_000_000,
+      views: dp.views,
+      orders: dp.orders,
+    };
+  });
+
+  const allAggVideos = [...videoMap.values()];
+  const sumScope = (
+    filterFn: (v: (typeof allAggVideos)[number]) => boolean,
+    sliceKey: 'weekly' | 'daily' | null,
+  ) => {
+    let totalGmv = 0;
+    let totalViews = 0;
+    let totalClicks = 0;
+    let totalOrders = 0;
+    let totalUnits = 0;
+    for (const v of allAggVideos) {
+      const m = sliceKey ? v[sliceKey] : v;
+      totalGmv += m.gmv;
+      totalViews += m.views;
+      totalClicks += m.productClicks;
+      totalOrders += m.paidOrders;
+      totalUnits += m.unitsSold;
+    }
+    return {
+      totalGmv,
+      totalViews,
+      totalClicks,
+      totalOrders,
+      totalUnits,
+      publishedInPeriod: allAggVideos.filter(filterFn).length,
+    };
+  };
+
+  const totals: RealDatasetPayload['totals'] = {
+    monthly: {
+      ...sumScope((v) => v.publishDate >= PERIOD_START && v.publishDate <= periodEnd, null),
+      activeVideos: activeDates.monthly.size,
+      salesGeneratingCount: salesDates.monthly.size,
+    },
+    weekly: {
+      ...sumScope((v) => v.publishDate >= weekStart && v.publishDate <= periodEnd, 'weekly'),
+      activeVideos: activeDates.weekly.size,
+      salesGeneratingCount: salesDates.weekly.size,
+    },
+    daily: {
+      ...sumScope((v) => v.publishDate === periodEnd, 'daily'),
+      activeVideos: activeDates.daily.size,
+      salesGeneratingCount: salesDates.daily.size,
+    },
+  };
+
+  const baseProducts: RealProductRecord[] = nocoProducts.map((p) => ({
+    productId: String(p.product_id ?? ''),
+    productName: String(p.product_name ?? ''),
+    variant: String(p.variant ?? ''),
+    code: String(p.code ?? 'SP'),
+    accentBg: String(p.accent_bg ?? 'bg-emerald-50'),
+    accentText: String(p.accent_text ?? 'text-emerald-800'),
+    unitsSold: Number(p.units_sold ?? 0),
+    gmv: Number(p.gmv ?? 0),
+    salesGeneratingVideos: Number(p.sales_generating_videos ?? 0),
+    totalVideos: Number(p.total_videos ?? 0),
+    videoIds: [],
+  }));
+
+  const nocoById = new Map(nocoVideos.map((r) => [String(r.video_id), r]));
+  const recentCutoff = addDays(periodEnd, -30);
+  const indexedSet = new Set<string>();
+  for (const r of nocoVideos) indexedSet.add(String(r.video_id));
+  for (const v of allAggVideos) {
+    if (v.gmv > 0 || v.paidOrders > 0 || v.publishDate >= recentCutoff) {
+      indexedSet.add(v.id);
+    }
+  }
+  for (const v of [...allAggVideos].sort((a, b) => b.views - a.views)) {
+    if (indexedSet.size >= 600) break;
+    indexedSet.add(v.id);
+  }
+
+  const videos: VideoRecord[] = [];
+  const videoPatches: Record<string, unknown>[] = [];
+  const videoInserts: Record<string, unknown>[] = [];
+
+  for (const vid of indexedSet) {
+    const agg = videoMap.get(vid);
+    const existingNoco = nocoById.get(vid);
+    if (!agg) continue;
+
+    const coverUrl = existingNoco?.cover_url ? String(existingNoco.cover_url) : undefined;
+    const pillar = (existingNoco?.pillar as ContentPillar) || (UNTAGGED as ContentPillar);
+    const hookCategory = (existingNoco?.hook_category as HookCategory) || (UNTAGGED as HookCategory);
+    const format = (existingNoco?.format as ContentFormat) || (UNTAGGED as ContentFormat);
+    const cta = (existingNoco?.cta as CtaType) || (UNTAGGED as CtaType);
+    const replicatedCount = Number(existingNoco?.replicated_count ?? 0);
+    const inferred = !existingNoco?.product_id ? inferProductFromTitle(agg.title, baseProducts) : null;
+    const productId = String(existingNoco?.product_id || inferred?.productId || '');
+    const productName =
+      existingNoco?.product_name && existingNoco.product_name !== 'Produk Scentplus'
+        ? String(existingNoco.product_name)
+        : inferred?.productName || 'Produk Scentplus';
+    const hookOpening = String(existingNoco?.hook_opening || agg.title.slice(0, 120));
+    const creativeAngle = String(existingNoco?.creative_angle || 'Official @scentplus video');
+    const funnelTag = existingNoco?.funnel_tag ? String(existingNoco.funnel_tag) : undefined;
+    const funnelSource =
+      existingNoco?.funnel_source === 'manual'
+        ? ('manual' as const)
+        : funnelTag
+          ? ('ai' as const)
+          : undefined;
+    const funnelReason = existingNoco?.funnel_reason ? String(existingNoco.funnel_reason) : undefined;
+    const interactions = Math.max(agg.interactions, Number(existingNoco?.interactions ?? 0));
+    const videoUrl = String(existingNoco?.video_url || `https://www.tiktok.com/@scentplus/video/${vid}`);
+    const nocoRecordId = Number(existingNoco?.Id ?? existingNoco?.id ?? 0) || undefined;
+
+    videos.push({
+      id: vid,
+      nocoRecordId,
+      title: agg.title,
+      videoUrl,
+      ...(coverUrl ? { coverUrl } : {}),
+      publishDate: agg.publishDate,
+      productId,
+      productName,
+      pillar,
+      hookCategory,
+      hookOpening,
+      format,
+      cta,
+      creativeAngle,
+      views: agg.views,
+      interactions,
+      productClicks: agg.productClicks,
+      paidOrders: agg.paidOrders,
+      unitsSold: agg.unitsSold,
+      gmv: agg.gmv,
+      replicatedCount,
+      ...(funnelTag ? { funnelTag } : {}),
+      ...(funnelSource ? { funnelSource } : {}),
+      ...(funnelReason ? { funnelReason } : {}),
+      source: 'official_video',
+      weeklyMetrics: agg.weekly,
+      dailyMetrics: agg.daily,
+    });
+
+    const nocoPayload = {
+      product_id: productId,
+      product_name: productName,
+      views: agg.views,
+      interactions,
+      product_clicks: agg.productClicks,
+      paid_orders: agg.paidOrders,
+      units_sold: agg.unitsSold,
+      gmv: agg.gmv,
+      weekly_json: JSON.stringify(agg.weekly),
+      daily_json: JSON.stringify(agg.daily),
+    };
+
+    if (existingNoco && nocoRecordId) {
+      videoPatches.push({ Id: nocoRecordId, ...nocoPayload });
+    } else if (nocoResult) {
+      videoInserts.push({
+        video_id: vid,
+        title: agg.title,
+        video_url: videoUrl,
+        cover_url: coverUrl || '',
+        publish_date: agg.publishDate,
+        pillar,
+        hook_category: hookCategory,
+        hook_opening: hookOpening,
+        format,
+        cta,
+        creative_angle: creativeAngle,
+        replicated_count: replicatedCount,
+        ...nocoPayload,
+      });
+    }
+  }
+
+  videos.sort((a, b) => b.gmv - a.gmv || b.views - a.views);
+
+  const prodTemplateById = new Map(baseProducts.map((p) => [p.productId, p]));
+  const prodAgg = new Map<string, RealProductRecord>();
+  for (const v of videos) {
+    const pid = v.productId || 'other-scentplus';
+    const tmpl = prodTemplateById.get(pid);
+    let rec = prodAgg.get(pid);
+    if (!rec) {
+      rec = {
+        productId: pid,
+        productName: tmpl?.productName || v.productName || 'Produk Scentplus Lainnya',
+        variant: tmpl?.variant || v.productName || 'Varian Scentplus lainnya (belum dipetakan ke SKU)',
+        code: tmpl?.code || 'SP',
+        accentBg: tmpl?.accentBg || 'bg-zinc-100',
+        accentText: tmpl?.accentText || 'text-zinc-700',
+        unitsSold: 0,
+        gmv: 0,
+        salesGeneratingVideos: 0,
+        totalVideos: 0,
+        videoIds: [],
+      };
+      prodAgg.set(pid, rec);
+    }
+    rec.unitsSold += v.unitsSold;
+    rec.gmv += v.gmv;
+    rec.totalVideos += 1;
+    if (v.gmv > 0 || v.paidOrders > 0) rec.salesGeneratingVideos += 1;
+    rec.videoIds.push(v.id);
+  }
+  const products = [...prodAgg.values()].sort((a, b) => b.gmv - a.gmv);
+
+  const nocoMaxDate = nocoPacing
+    .map((p) => String(p.date ?? ''))
+    .filter(Boolean)
+    .sort()
+    .pop();
+
+  const shouldSyncNoco =
+    Boolean(nocoResult && getNocoConfig().token) &&
+    (options?.forceSync ||
+      (options?.syncIfStale &&
+        (!nocoMaxDate || nocoMaxDate < periodEnd) &&
+        Date.now() - lastAutoSyncAt > SYNC_COOLDOWN_MS));
+
+  let synced = false;
+  if (shouldSyncNoco) {
+    if (!activeSyncPromise) {
+      activeSyncPromise = (async () => {
+        try {
+          for (let i = 0; i < videoPatches.length; i += 50) {
+            await nocoRequest(`/api/v2/tables/${NOCODB_TABLES.videos}/records`, {
+              method: 'PATCH',
+              body: JSON.stringify(videoPatches.slice(i, i + 50)),
+            });
+          }
+          for (let i = 0; i < videoInserts.length; i += 50) {
+            await nocoRequest(`/api/v2/tables/${NOCODB_TABLES.videos}/records`, {
+              method: 'POST',
+              body: JSON.stringify(videoInserts.slice(i, i + 50)),
+            });
+          }
+
+          const pacingByDate = new Map(nocoPacing.map((p) => [String(p.date), p]));
+          const pacingPatches: Record<string, unknown>[] = [];
+          const pacingInserts: Record<string, unknown>[] = [];
+          for (const p of dailyPacing) {
+            const existing = pacingByDate.get(p.date);
+            const row = {
+              date: p.date,
+              day_label: p.day,
+              daily_gmv: p.dailyGmv,
+              cumulative_gmv: p.cumulativeGmv,
+              target_pacing: p.targetPacing,
+              views: p.views,
+              orders: p.orders,
+            };
+            if (existing?.Id) pacingPatches.push({ Id: existing.Id, ...row });
+            else pacingInserts.push(row);
+          }
+          if (pacingPatches.length) {
+            await nocoRequest(`/api/v2/tables/${NOCODB_TABLES.pacing}/records`, {
+              method: 'PATCH',
+              body: JSON.stringify(pacingPatches),
+            });
+          }
+          if (pacingInserts.length) {
+            await nocoRequest(`/api/v2/tables/${NOCODB_TABLES.pacing}/records`, {
+              method: 'POST',
+              body: JSON.stringify(pacingInserts),
+            });
+          }
+
+          const sumByTf = new Map(nocoSummaries.map((s) => [String(s.timeframe), s]));
+          const summaryPatches: Record<string, unknown>[] = [];
+          const summaryInserts: Record<string, unknown>[] = [];
+          for (const tf of ['monthly', 'weekly', 'daily'] as const) {
+            const t = totals[tf];
+            const existing = sumByTf.get(tf);
+            const row = {
+              timeframe: tf,
+              period_label:
+                tf === 'monthly'
+                  ? `${PERIOD_START} s.d. ${periodEnd}`
+                  : tf === 'weekly'
+                    ? `${weekStart} s.d. ${periodEnd}`
+                    : periodEnd,
+              pulled_at: pulledAt,
+              total_gmv: t.totalGmv,
+              total_views: t.totalViews,
+              total_clicks: t.totalClicks,
+              total_orders: t.totalOrders,
+              total_units: t.totalUnits,
+              active_videos: t.activeVideos,
+              published_in_period: t.publishedInPeriod,
+              sales_generating_count: t.salesGeneratingCount,
+            };
+            if (existing?.Id) summaryPatches.push({ Id: existing.Id, ...row });
+            else summaryInserts.push(row);
+          }
+          if (summaryPatches.length) {
+            await nocoRequest(`/api/v2/tables/${NOCODB_TABLES.summaries}/records`, {
+              method: 'PATCH',
+              body: JSON.stringify(summaryPatches),
+            });
+          }
+          if (summaryInserts.length) {
+            await nocoRequest(`/api/v2/tables/${NOCODB_TABLES.summaries}/records`, {
+              method: 'POST',
+              body: JSON.stringify(summaryInserts),
+            });
+          }
+
+          lastAutoSyncAt = Date.now();
+          return true;
+        } catch {
+          return false;
+        } finally {
+          activeSyncPromise = null;
+        }
+      })();
+    }
+    if (options?.forceSync) {
+      synced = await activeSyncPromise;
+    }
+  }
+
+  return {
+    payload: {
+      meta: {
+        source: 'Pusat Integrasi (Supabase Live) + NocoDB Creative',
+        periodStart: PERIOD_START,
+        periodEnd,
+        pulledAt,
+        notes: [],
+      },
+      totals,
+      dailyPacing,
+      products,
+      videos,
+    },
+    videoDailyMap,
+    synced,
+  };
+}

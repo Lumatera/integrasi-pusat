@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Activity,
@@ -10,6 +10,7 @@ import {
   Globe,
   Layers,
   Radar,
+  RefreshCw,
   Sparkles,
   Target,
   Upload,
@@ -255,80 +256,121 @@ export function App() {
   };
   const [selectedPillar, setSelectedPillar] = useState<ContentPillar | 'ALL'>('ALL');
   const [lastUpdated, setLastUpdated] = useState<string>('05 Dec 2026, 12:39 WIB');
+  const [syncing, setSyncing] = useState(false);
 
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch('/data/video-daily.json')
-      .then((res) => (res.ok ? (res.json() as Promise<VideoDailyMap>) : null))
-      .then((m) => {
-        if (!cancelled && m) setVideoDailyMap(m);
+  const applyDataset = useCallback((data: RealDatasetPayload, mode: 'nocodb' | 'local', dailyMap?: VideoDailyMap | null) => {
+    const savedTags = mode === 'local' ? loadSavedTags() : {};
+    const hydratedVideos =
+      mode === 'local'
+        ? data.videos.map((v) => (savedTags[v.id] ? { ...v, ...savedTags[v.id] } : v))
+        : data.videos;
+    setPayload(data);
+    setVideos(hydratedVideos);
+    if (dailyMap) setVideoDailyMap(dailyMap);
+    setLastUpdated(data.meta.pulledAt);
+    if (data.dailyPacing.length > 0) {
+      const minD = data.dailyPacing[0].date;
+      const maxD = data.dailyPacing[data.dailyPacing.length - 1].date;
+      setDateRange((prev) => resolveDateRangeWithBounds(prev, minD, maxD));
+    }
+    setDbMode(mode);
+    setLoadError(null);
+  }, []);
+
+  const fetchTargets = useCallback(() => {
+    fetchMonthlyTargetsFromNocoDB()
+      .then((remoteTargets) => {
+        if (Object.keys(remoteTargets).length === 0) return;
+        setMonthlyTargets((prev) => {
+          const merged = { ...prev, ...remoteTargets };
+          try {
+            localStorage.setItem(MONTHLY_TARGETS_KEY, JSON.stringify(merged));
+          } catch {
+            // ignore
+          }
+          return merged;
+        });
       })
       .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
   }, []);
+
+  const fetchLiveDataset = useCallback(
+    async (forceSync = false) => {
+      const res = await fetch(`/api/creative/dataset${forceSync ? '?sync=1' : ''}`, {
+        cache: 'no-store',
+      });
+      if (!res.ok) throw new Error(`Live dataset ${res.status}`);
+      const json = (await res.json()) as {
+        payload: RealDatasetPayload;
+        videoDailyMap?: VideoDailyMap;
+        synced?: boolean;
+      };
+      applyDataset(json.payload, 'nocodb', json.videoDailyMap ?? null);
+      fetchTargets();
+      if (forceSync) {
+        setSyncNotice(
+          json.synced
+            ? `Data & NocoDB disinkronkan s.d. ${json.payload.meta.periodEnd}`
+            : `Data live dimuat s.d. ${json.payload.meta.periodEnd}`,
+        );
+      }
+    },
+    [applyDataset, fetchTargets],
+  );
+
+  const handleManualSync = useCallback(async () => {
+    if (syncing) return;
+    setSyncing(true);
+    try {
+      await fetchLiveDataset(true);
+    } catch {
+      setSyncNotice('Gagal sinkronisasi live; mencoba memuat ulang NocoDB...');
+      try {
+        const data = await fetchDatasetFromNocoDB();
+        applyDataset(data, 'nocodb');
+      } catch {
+        setSyncNotice('Gagal menyinkronkan data terbaru');
+      }
+    } finally {
+      setSyncing(false);
+    }
+  }, [syncing, fetchLiveDataset, applyDataset]);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.resolve().then(() => {
-      if (!cancelled) setLoading(true);
-    });
-    fetchDatasetFromNocoDB()
-      .then((data) => {
-        if (cancelled) return;
-        setPayload(data);
-        setVideos(data.videos);
-        fetchMonthlyTargetsFromNocoDB()
-          .then((remoteTargets) => {
-            if (cancelled || Object.keys(remoteTargets).length === 0) return;
-            setMonthlyTargets((prev) => {
-              const merged = { ...prev, ...remoteTargets };
-              try {
-                localStorage.setItem(MONTHLY_TARGETS_KEY, JSON.stringify(merged));
-              } catch {
-                // ignore
-              }
-              return merged;
-            });
-          })
-          .catch(() => {});
-        setLastUpdated(data.meta.pulledAt);
-        if (data.dailyPacing.length > 0) {
-          const minD = data.dailyPacing[0].date;
-          const maxD = data.dailyPacing[data.dailyPacing.length - 1].date;
-          setDateRange((prev) => resolveDateRangeWithBounds(prev, minD, maxD));
-        }
-        setDbMode('nocodb');
-        setLoadError(null);
+    Promise.resolve()
+      .then(() => {
+        if (!cancelled) setLoading(true);
+        return fetchLiveDataset(false);
       })
       .catch(() => {
-        return fetch('/data/scentplus-real-nov2026.json')
-          .then((res) => {
-            if (!res.ok) throw new Error(`Gagal memuat dataset (${res.status})`);
-            return res.json() as Promise<RealDatasetPayload>;
+        fetch('/data/video-daily.json')
+          .then((res) => (res.ok ? (res.json() as Promise<VideoDailyMap>) : null))
+          .then((m) => {
+            if (!cancelled && m) setVideoDailyMap(m);
           })
+          .catch(() => {});
+        return fetchDatasetFromNocoDB()
           .then((data) => {
             if (cancelled) return;
-            const savedTags = loadSavedTags();
-            const hydratedVideos = data.videos.map((v) =>
-              savedTags[v.id] ? { ...v, ...savedTags[v.id] } : v
-            );
-            setPayload(data);
-            setVideos(hydratedVideos);
-            setLastUpdated(data.meta.pulledAt);
-            if (data.dailyPacing.length > 0) {
-              const minD = data.dailyPacing[0].date;
-              const maxD = data.dailyPacing[data.dailyPacing.length - 1].date;
-              setDateRange((prev) => resolveDateRangeWithBounds(prev, minD, maxD));
-            }
-            setDbMode('local');
-            setLoadError(null);
-          });
+            applyDataset(data, 'nocodb');
+            fetchTargets();
+          })
+          .catch(() =>
+            fetch('/data/scentplus-real-nov2026.json')
+              .then((res) => {
+                if (!res.ok) throw new Error(`Gagal memuat dataset (${res.status})`);
+                return res.json() as Promise<RealDatasetPayload>;
+              })
+              .then((data) => {
+                if (cancelled) return;
+                applyDataset(data, 'local');
+              }),
+          );
       })
       .catch((err) => {
         if (!cancelled) {
@@ -342,7 +384,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [fetchLiveDataset, applyDataset, fetchTargets]);
 
   const videosWithFunnel = useMemo(
     () =>
@@ -739,6 +781,17 @@ export function App() {
                 maxDate={maxDate}
                 availableDates={availableDates}
               />
+
+              <button
+                type="button"
+                onClick={handleManualSync}
+                disabled={syncing || loading}
+                title={`Terakhir diperbarui: ${lastUpdated}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-700 bg-white border border-zinc-200 hover:bg-zinc-50 rounded-lg transition-colors disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} aria-hidden="true" />
+                {syncing ? 'Menyinkronkan...' : 'Sync Data'}
+              </button>
 
               <button
                 type="button"
