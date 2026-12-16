@@ -30,6 +30,8 @@ export type Finding = { key: string; impact: number; finding: string; action: st
 // ---------- format angka ----------
 const f0 = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
 const f1 = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
+// Teks bebas dari marketplace (nama kampanye, SKU, host) di-escape supaya tidak jadi <!channel>, <@user> atau link di Slack.
+export const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const ok = (v: N): v is number => v != null && Number.isFinite(Number(v));
 export const NA = 'N/A';
 
@@ -52,7 +54,7 @@ const div = (a: N, b: N): number | null => (ok(a) && ok(b) && Number(b) !== 0 ? 
 const day = (iso: string) => new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'short' }).format(new Date(`${iso}T00:00:00Z`));
 const dShort = (iso: string) => new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(new Date(`${iso}T00:00:00Z`));
 const hm = (ts: unknown) => (ts ? new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(String(ts))) : NA);
-const shortName = (s: string) => s.replace(/^(SCENTPLUS|BLACK KATALOG)\s+/i, '').replace(/EXTRAIT DE PARFU?ME?/i, '').replace(/\s+BOX.*$/i, '').replace(/\s+/g, ' ').trim();
+const shortName = (s: string) => esc(s).replace(/^(SCENTPLUS|BLACK KATALOG)\s+/i, '').replace(/EXTRAIT DE PARFU?ME?/i, '').replace(/\s+BOX.*$/i, '').replace(/\s+/g, ' ').trim();
 const PF: Record<string, string> = { tiktok_shop: 'TikTok', shopee: 'Shopee', whatsapp: 'WA', lazada: 'Lazada' };
 
 // ---------- temuan Pareto (bagian 6) ----------
@@ -89,8 +91,8 @@ export function findings(d: ParetoData): Finding[] {
   }
   for (const c of d.ads.top_campaigns ?? []) {
     if (c.spend >= 5e5 && ok(c.roas) && c.roas < 5) out.push({ key: `roas_${c.campaign}`, impact: c.spend * 0.5,
-      finding: `Kampanye ${c.channel} "${c.campaign}" ROAS ${f1.format(c.roas)} (spend ${rpj(c.spend)}).`,
-      action: `Evaluasi kampanye "${c.campaign}" (butuh persetujuan sebelum ubah budget).`, pic: 'Tim Ads' });
+      finding: `Kampanye ${c.channel} "${esc(c.campaign)}" ROAS ${f1.format(c.roas)} (spend ${rpj(c.spend)}).`,
+      action: `Evaluasi kampanye "${esc(c.campaign)}" (butuh persetujuan sebelum ubah budget).`, pic: 'Tim Ads' });
   }
   return out.sort((a, b) => b.impact - a.impact);
 }
@@ -143,7 +145,7 @@ export function formatPareto(d: ParetoData): string {
     L.push(`   Views ${n0(lp.views)} · viewers unik ${pf === 'shopee' ? `${NA} (API Shopee)` : n0(lp.viewers)} · klik produk ${pf === 'shopee' ? NA : n0(lp.product_clicks)} · order ${n0(lp.orders)} · AOV ${rpj(div(lp.gmv, lp.orders))}${pf === 'tiktok_shop' ? ` · click-to-order ${p1(div(lp.orders, lp.product_clicks))} · viewer-to-order ${p1(div(lp.orders, lp.viewers))}` : ''}`);
     if (lp.sessions_no_metric) L.push(`   ⚠️ ${lp.sessions_no_metric} sesi tanpa metrik (terdeteksi setelah live selesai)`);
     const ss = (d.live.sessions?.[pf] ?? []).filter((x) => ok(x.gmv) && (Number(x.gmv) > 0 || Number(x.views ?? 0) > 0));
-    const fmt = (x: LiveSession) => `${x.host ?? '?'} ${x.start ?? ''}–${x.end ?? ''} ${rpj(x.gmv)} (${rpj(div(x.gmv, ok(x.minutes) ? Number(x.minutes) / 60 : null))}/jam)`;
+    const fmt = (x: LiveSession) => `${esc(x.host ?? '?')} ${x.start ?? ''}–${x.end ?? ''} ${rpj(x.gmv)} (${rpj(div(x.gmv, ok(x.minutes) ? Number(x.minutes) / 60 : null))}/jam)`;
     if (ss.length) L.push(`   Top: ${ss.slice(0, 2).map(fmt).join(' · ')}${ss.length > 2 ? ` | Bawah: ${fmt(ss[ss.length - 1])}` : ''}`);
     L.push(`   Affiliate (terpisah): ${lp.aff_sessions} sesi · GMV ${rpj(lp.aff_gmv)} (GMV affiliate lengkap di modul KOL)`);
   }

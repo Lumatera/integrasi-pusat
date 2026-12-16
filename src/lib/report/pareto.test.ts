@@ -58,3 +58,15 @@ describe('findings', () => {
     expect(findings(d).some((f) => f.key.startsWith('roas_Kampanye kecil'))).toBe(false);
   });
 });
+
+describe('escape mrkdwn', () => {
+  it('nama kampanye/host berisi <!channel> tidak jadi mention', () => {
+    const x = structuredClone(d);
+    x.ads.top_campaigns = [{ channel: 'TikTok GMV Max', campaign: '<!channel> <http://x|y>', spend: 1e6, revenue: 1e6, roas: 1 }];
+    x.live.sessions!.tiktok_shop[0].host = '<@U123>';
+    const text = formatPareto(x);
+    expect(text).not.toContain('<!channel>');
+    expect(text).not.toContain('<@U123>');
+    expect(text).toContain('&lt;@U123&gt;');
+  });
+});
