@@ -222,7 +222,8 @@ export async function saveDivisionModulesAction(_: AdminState | undefined, form:
 export async function saveExtSecretAction(_: AdminState | undefined, form: FormData): Promise<AdminState> {
   const g = await editGuard('sistem'); if ('error' in g) return { error: g.error };
   const name = str(form, 'name'); const value = String(form.get('value') ?? '').trim();
-  if (!['ext_kol_service_key', 'ext_perf_ads_key'].includes(name)) return { error: 'Sumber tidak dikenal.' };
+  if (name !== 'ext_kol_service_key') // Performance Ads diputus 16 Des 2026; kuncinya sudah dihapus dari Vault
+    return { error: 'Sumber tidak dikenal.' };
   if (value.length < 20) return { error: 'Kunci terlalu pendek.' };
   const { error } = await db().rpc('ext_set_secret', { p_name: name, p_value: value });
   if (error) return { error: 'Gagal menyimpan kunci.' };
