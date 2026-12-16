@@ -77,9 +77,13 @@ export function findings(d: ParetoData): Finding[] {
   for (const s of d.skus ?? []) {
     if (!(s.priority || s.guard) || !ok(s.days_left) || !ok(s.velocity_7d) || s.days_left >= 14) continue;
     const price = div(s.gmv_h1, s.qty_h1) ?? 0;
-    out.push({ key: `stock_${s.code}`, impact: Math.max(0, 14 - s.days_left) * s.velocity_7d * price,
-      finding: `Stok ${shortName(s.name)} ${n0(s.stock)} pcs ≈ ${f1.format(s.days_left)} hari (laju ${f1.format(s.velocity_7d)}/hari).`,
-      action: `Pastikan restock ${shortName(s.name)} sebelum habis; omzet berisiko est. ${rpj(Math.max(0, 14 - s.days_left) * s.velocity_7d * price)} dalam 14 hari.`, pic: 'Gudang/Supply' });
+    // Hari habis pakai laju 7 hari (lebih cepat = lebih waspada), tapi omzet berisiko pakai laju terendah
+    // antara H-1 dan rata-rata 7 hari supaya estimasi tidak membengkak saat puncak promo (mis. 12.12).
+    const rate = ok(s.qty_h1) ? Math.min(Number(s.qty_h1), s.velocity_7d) : s.velocity_7d;
+    const risk = Math.max(0, 14 - s.days_left) * rate * price;
+    out.push({ key: `stock_${s.code}`, impact: risk,
+      finding: `Stok ${shortName(s.name)} ${n0(s.stock)} pcs ≈ ${f1.format(s.days_left)} hari (laju 7 hari ${f1.format(s.velocity_7d)}/hari, H-1 ${n0(s.qty_h1)}).`,
+      action: `Pastikan restock ${shortName(s.name)} sebelum habis; omzet berisiko est. ${rpj(risk)} dalam 14 hari.`, pic: 'Gudang/Supply' });
   }
   const lt = d.live.targets_month ?? {}; const lp = d.live.by_platform ?? {};
   for (const pf of ['tiktok', 'shopee'] as const) {
@@ -147,7 +151,7 @@ export function formatPareto(d: ParetoData): string {
     const ss = (d.live.sessions?.[pf] ?? []).filter((x) => ok(x.gmv) && (Number(x.gmv) > 0 || Number(x.views ?? 0) > 0));
     const fmt = (x: LiveSession) => `${esc(x.host ?? '?')} ${x.start ?? ''}–${x.end ?? ''} ${rpj(x.gmv)} (${rpj(div(x.gmv, ok(x.minutes) ? Number(x.minutes) / 60 : null))}/jam)`;
     if (ss.length) L.push(`   Top: ${ss.slice(0, 2).map(fmt).join(' · ')}${ss.length > 2 ? ` | Bawah: ${fmt(ss[ss.length - 1])}` : ''}`);
-    L.push(`   Affiliate (terpisah): ${lp.aff_sessions} sesi · GMV ${rpj(lp.aff_gmv)} (GMV affiliate lengkap di modul KOL)`);
+    if (lp.aff_sessions > 0) L.push(`   Affiliate (terpisah): ${lp.aff_sessions} sesi · GMV ${rpj(lp.aff_gmv)} (GMV affiliate lengkap di modul KOL)`);
   }
 
   // 4. SKU

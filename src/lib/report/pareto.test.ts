@@ -70,3 +70,16 @@ describe('escape mrkdwn', () => {
     expect(text).toContain('&lt;@U123&gt;');
   });
 });
+
+describe('perapian 16 Des', () => {
+  it('baris affiliate disembunyikan kalau 0 sesi (Shopee)', () => {
+    const shopee = formatPareto(d).split('• *Shopee*: 6 sesi')[1] ?? '';
+    expect(shopee.split('*4.')[0]).not.toContain('Affiliate (terpisah)');
+  });
+  it('omzet berisiko stok pakai laju terendah (H-1 vs 7 hari)', () => {
+    const f = findings(d).find((x) => x.key === 'stock_SCNT-PLCE-100-BOX-U')!;
+    const s = d.skus!.find((x) => x.code === 'SCNT-PLCE-100-BOX-U')!;
+    const price = Number(s.gmv_h1) / Number(s.qty_h1);
+    expect(f.impact).toBeCloseTo((14 - Number(s.days_left)) * Number(s.qty_h1) * price, 0);
+  });
+});
