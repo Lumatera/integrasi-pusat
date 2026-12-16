@@ -4290,7 +4290,9 @@ async function tiktokAccessToken(conn: any, appSecret: string): Promise<string> 
   return d.access_token;
 }
 
-async function tiktokApi(conn: any, appSecret: string, token: string, path: string, query: Record<string, string>, body: any = null, method = 'POST'): Promise<any> {
+// bigIds: angka ≥16 digit di respons dibaca sebagai string (ID produk analytics dikirim sebagai number dan
+// rusak oleh JSON.parse). Opt-in saja: ID lama yang sudah tersimpan dari job lain tidak boleh berubah bentuk.
+async function tiktokApi(conn: any, appSecret: string, token: string, path: string, query: Record<string, string>, body: any = null, method = 'POST', bigIds = false): Promise<any> {
   const params: Record<string, string> = { app_key: conn.app_key, timestamp: String(Math.floor(Date.now() / 1000)), ...query };
   if (conn.shop_cipher) params.shop_cipher = conn.shop_cipher;
   const bodyStr = method === 'GET' ? '' : (body ? JSON.stringify(body) : '{}');
@@ -4301,7 +4303,9 @@ async function tiktokApi(conn: any, appSecret: string, token: string, path: stri
     body: method === 'GET' ? undefined : bodyStr,
     signal: AbortSignal.timeout(20000), // panggilan yang menggantung tidak boleh menghentikan seluruh job
   });
-  const j = await res.json();
+  const j = bigIds
+    ? JSON.parse((await res.text()).replace(/([:\[,]\s*)(-?\d{16,})(?=\s*[,}\]])/g, '$1"$2"'))
+    : await res.json();
   rawLog('tiktok_shop', conn.id, path, { ...query, ...(body && method !== 'GET' ? { body } : {}) }, res.status, j);
   if (!res.ok || j.code !== 0) throw new Error(`TikTok ${path}: code=${j.code} ${j.message ?? ''}`.trim());
   return j.data ?? {};
@@ -5577,6 +5581,153 @@ async function promoSyncTiktok(conn: any): Promise<Record<string, unknown>> {
     } catch (e) { out[kind] = `gagal: ${(e as Error).message.slice(0, 200)}`; }
   }
   return out;
+}
+
+// ---------- Traffic produk & listing (audit Final Sale tim Marketplace) ----------
+// Shopee tidak punya API pengunjung toko: snapshot views kumulatif per produk tiap jam (selisih = page views).
+// TikTok: performa per produk harian (analytics) + listing (status, stok, harga per SKU).
+const wibNow = () => { const d = new Date(Date.now() + 7 * 3600 * 1000); return { date: d.toISOString().slice(0, 10), hour: d.getUTCHours() }; };
+const dashYmd = (off: number) => { const v = wibYmd(off); return `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}`; };
+
+async function trafficSyncShopee(conn: any): Promise<Record<string, unknown>> {
+  const key = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+  if (!key) throw new Error('Partner Key belum diisi');
+  const token = await shopeeAccessToken(conn, key);
+  const ids: number[] = [];
+  for (const status of ['NORMAL', 'UNLIST']) {
+    let offset = 0;
+    for (let page = 0; page < 40; page++) {
+      const r = asObj(await shopeeGet(conn, key, token, '/api/v2/product/get_item_list', { offset, page_size: 100, item_status: status }));
+      ids.push(...(r.item ?? []).map((i: any) => Number(i.item_id)));
+      if (!r.has_next_page) break;
+      offset = r.next_offset ?? offset + 100;
+    }
+  }
+  const { date, hour } = wibNow();
+  const now = new Date().toISOString();
+  const snaps: any[] = [];
+  const listings: any[] = [];
+  for (const chunk of chunks(ids, 50)) {
+    const ex = asObj(await shopeeGet(conn, key, token, '/api/v2/product/get_item_extra_info', { item_id_list: chunk.join(',') }));
+    for (const it of ex.item_list ?? []) {
+      snaps.push({ item_id: it.item_id, stat_date: date, stat_hour: hour, connection_id: conn.id, views: waNum(it.views), likes: waNum(it.likes), sale: waNum(it.sale), comment_count: waNum(it.comment_count), rating: waNum(it.rating_star), snapshot_at: now });
+    }
+    const base = asObj(await shopeeGet(conn, key, token, '/api/v2/product/get_item_base_info', { item_id_list: chunk.join(',') }));
+    for (const it of base.item_list ?? []) {
+      const row = { platform: 'shopee', product_id: String(it.item_id), title: it.item_name ?? null, product_status: it.item_status ?? null, synced_at: now };
+      if (!it.has_model) {
+        const p = it.price_info?.[0] ?? {};
+        listings.push({ ...row, sku_id: '-', seller_sku: it.item_sku || null, sku_status: it.item_status ?? null, stock: waNum(it.stock_info_v2?.summary_info?.total_available_stock), price: waNum(p.current_price), original_price: waNum(p.original_price) });
+        continue;
+      }
+      const m = asObj(await shopeeGet(conn, key, token, '/api/v2/product/get_model_list', { item_id: it.item_id }));
+      for (const md of m.model ?? []) {
+        const p = md.price_info?.[0] ?? {};
+        listings.push({ ...row, sku_id: String(md.model_id), seller_sku: md.model_sku || null, sku_status: md.model_status ?? null, stock: waNum(md.stock_info_v2?.summary_info?.total_available_stock), price: waNum(p.current_price), original_price: waNum(p.original_price) });
+      }
+    }
+  }
+  if (snaps.length) await upsertLive('shopee_item_snapshots', snaps, 'item_id,stat_date,stat_hour');
+  if (listings.length) await upsertLive('mp_listings', listings, 'platform,product_id,sku_id');
+  return { items: ids.length, snapshots: snaps.length, listings: listings.length };
+}
+
+const ttFlat = (bd: any[] | undefined, pick: (x: any) => any) => (bd ?? []).reduce((acc: Record<string, any>, x: any) => ({ ...acc, [x.content_type ?? x.type]: pick(x) }), {});
+
+async function trafficSyncTiktok(conn: any, withDaily: boolean): Promise<Record<string, unknown>> {
+  const secret = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+  if (!secret) throw new Error('App Secret belum diisi');
+  const token = await tiktokAccessToken(conn, secret);
+  const out: Record<string, unknown> = {};
+  const now = new Date().toISOString();
+
+  // Listing: semua produk (aktif & nonaktif), per SKU
+  const listings: any[] = [];
+  let pageToken = '';
+  for (let page = 0; page < 30; page++) {
+    const d = asObj(await tiktokApi(conn, secret, token, '/product/202502/products/search', { page_size: '100', ...(pageToken ? { page_token: pageToken } : {}) }, {}, 'POST', true));
+    for (const p of d.products ?? []) {
+      for (const s of p.skus ?? []) {
+        listings.push({
+          platform: 'tiktok_shop', product_id: String(p.id), sku_id: String(s.id), seller_sku: s.seller_sku?.trim() || null,
+          title: p.title ?? null, product_status: p.status ?? null, sku_status: s.status_info?.status ?? null,
+          stock: (s.inventory ?? []).reduce((a: number, i: any) => a + (Number(i.quantity) || 0), 0),
+          price: waNum(s.price?.sale_price ?? s.price?.tax_exclusive_price), original_price: waNum(s.price?.tax_exclusive_price), synced_at: now,
+        });
+      }
+    }
+    pageToken = d.next_page_token ?? '';
+    if (!pageToken) break;
+  }
+  if (listings.length) await upsertLive('mp_listings', listings, 'platform,product_id,sku_id');
+  out.listings = listings.length;
+  if (!withDaily) return out;
+
+  // Performa harian per produk: H-1 dan H-2 (data TikTok baru lengkap sehari kemudian)
+  const rows = new Map<string, any>();
+  for (const off of [-2, -1]) {
+    const day = dashYmd(off);
+    let tok = '';
+    for (let page = 0; page < 20; page++) {
+      const d = asObj(await tiktokApi(conn, secret, token, '/analytics/202405/shop_products/performance', { start_date_ge: day, end_date_lt: dashYmd(off + 1), page_size: '100', currency: 'LOCAL', ...(tok ? { page_token: tok } : {}) }, null, 'GET', true));
+      for (const p of d.products ?? []) {
+        rows.set(`${day}|${p.id}`, { stat_date: day, product_id: String(p.id), ctr: waNum(p.click_through_rate), orders: waNum(p.orders), units_sold: waNum(p.units_sold), gmv: waNum(p.gmv?.amount), synced_at: now });
+      }
+      tok = d.next_page_token ?? '';
+      if (!tok) break;
+    }
+  }
+  // Detail impresi & page views untuk 40 produk ber-GMV tertinggi H-1 (satu panggilan mencakup H-2..H-1)
+  const top = [...rows.values()].filter((r) => r.stat_date === dashYmd(-1) && (r.gmv ?? 0) > 0).sort((a, b) => (b.gmv ?? 0) - (a.gmv ?? 0)).slice(0, 40);
+  let detailed = 0;
+  for (const t of top) {
+    try {
+      const d = asObj(await tiktokApi(conn, secret, token, `/analytics/202509/shop_products/${t.product_id}/performance`, { start_date_ge: dashYmd(-2), end_date_lt: dashYmd(0), granularity: '1D', currency: 'LOCAL' }, null, 'GET', true));
+      for (const iv of d.performance?.intervals ?? []) {
+        const bd = iv.traffic?.breakdowns ?? [];
+        const sum = (f: string) => bd.reduce((a: number, x: any) => a + (Number(x.traffic?.[f]) || 0), 0);
+        const imp = sum('impressions'), pv = sum('page_views'), upv = sum('avg_unique_page_views');
+        const k = `${iv.start_date}|${t.product_id}`;
+        const base = rows.get(k) ?? { stat_date: iv.start_date, product_id: t.product_id, orders: waNum(iv.sales?.orders), units_sold: waNum(iv.sales?.items_sold), gmv: waNum(iv.sales?.gmv?.amount), synced_at: now };
+        rows.set(k, {
+          ...base, impressions: imp, page_views: pv, unique_page_views: upv,
+          conversion_rate: upv ? (Number(iv.sales?.items_sold) || 0) / upv : null,
+          breakdown: { traffic: ttFlat(bd, (x) => x.traffic), sales: ttFlat(iv.sales?.breakdowns, (x) => x.sales) },
+        });
+      }
+      detailed++;
+      await new Promise((r) => setTimeout(r, 150));
+    } catch (e) { out.detail_error = (e as Error).message.slice(0, 200); }
+  }
+  // Baris tanpa detail tidak boleh menimpa kolom impresi yang sudah ada: kirim hanya kolom yang dimiliki
+  const full = [...rows.values()].filter((r) => 'impressions' in r);
+  const part = [...rows.values()].filter((r) => !('impressions' in r));
+  if (full.length) await upsertLive('tiktok_product_daily', full, 'stat_date,product_id');
+  if (part.length) await upsertLive('tiktok_product_daily', part, 'stat_date,product_id');
+  out.products = rows.size; out.detailed = detailed;
+  return out;
+}
+
+// Dipanggil pg_cron tiap jam (menit 55): snapshot Shopee mewakili akhir jam berjalan.
+// Performa harian TikTok sekali sehari (setelah 09.00 WIB, data H-1 sudah tersedia).
+async function trafficSyncRoute(req: Request, h: Record<string, string>): Promise<Response> {
+  const expected = await readSecret('cron_secret');
+  const got = req.headers.get('x-cron-secret') ?? '';
+  if (!expected || !safeEqual(got, expected)) return json({ error: 'Tidak diizinkan' }, 401, h);
+  const { data: conns } = await db.from('marketplace_connections').select('*').in('label', [SHOPEE_DATA_LABEL, 'tiktok_shop']).eq('status', 'aktif');
+  const out: Record<string, unknown> = {};
+  const { date, hour } = wibNow();
+  const dailyKey = 'traffic:tiktok_daily_last';
+  const withDaily = hour >= 9 && (await getState(dailyKey)) !== date;
+  let ok = true;
+  for (const c of conns ?? []) {
+    try {
+      out[c.label] = c.marketplace === 'tiktok' ? await trafficSyncTiktok(c, withDaily) : await trafficSyncShopee(c);
+      if (c.marketplace === 'tiktok' && withDaily) await setState(dailyKey, date);
+    } catch (e) { ok = false; out[c.label] = `gagal: ${(e as Error).message.slice(0, 300)}`; }
+  }
+  await db.from('ops_sync_runs').insert({ source: 'traffic', module: 'shop', job: 'traffic-sync', mode: 'mirror', status: ok ? 'success' : 'partial', finished_at: new Date().toISOString(), details: out });
+  return json(out, 200, h);
 }
 
 // Dipanggil pg_cron tiap 3 jam (header x-cron-secret)
@@ -7268,6 +7419,7 @@ async function route(req: Request): Promise<Response> {
     if (req.method === 'POST' && p === '/internal/probe') return await internalProbe(req, h);
     if (req.method === 'POST' && p === '/internal/live-sync') return await liveSyncRoute(req, h);
     if (req.method === 'POST' && p === '/internal/promo-sync') return await promoSyncRoute(req, h);
+    if (req.method === 'POST' && p === '/internal/traffic-sync') return await trafficSyncRoute(req, h);
     if (req.method === 'POST' && p === '/internal/push-dispatch') return await pushDispatchRoute(req, h);
     if (req.method === 'POST' && p === '/internal/wild-sheets') return await wildSheetsRoute(req, h);
     if (req.method === 'POST' && p === '/auth/login') return await login(req, h);

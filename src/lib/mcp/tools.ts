@@ -25,6 +25,10 @@ const TABLES: Record<string, { scope: Scope; desc: string }> = {
   mart_shop_daily: { scope: 'mcp:read', desc: 'Ringkasan penjualan harian per platform/toko' },
   mart_overview_daily: { scope: 'mcp:read', desc: 'Ringkasan harian lintas modul (overview)' },
   mart_health_score_daily: { scope: 'mcp:read', desc: 'Skor kesehatan data harian' },
+  mp_listings: { scope: 'mcp:read', desc: 'Listing Shopee & TikTok per SKU: status, stok marketplace, harga jual (snapshot tiap jam)' },
+  shopee_item_snapshots: { scope: 'mcp:read', desc: 'Snapshot per jam views/likes/penjualan kumulatif produk Shopee (mulai 16 Des 2026)' },
+  shopee_item_traffic_hourly: { scope: 'mcp:read', desc: 'Page views & unit terjual produk Shopee per jam (selisih snapshot)' },
+  tiktok_product_daily: { scope: 'mcp:read', desc: 'Performa harian per produk TikTok: impresi, page views, CTR, CVR, GMV IDR, per sumber' },
   promo_campaigns: { scope: 'mcp:read', desc: 'Promo & campaign toko Shopee/TikTok' },
   // Live
   live_sessions: { scope: 'mcp:read', desc: 'Sesi live TikTok & Shopee (GMV, durasi, penonton). Kolom host TIDAK dipakai: host ada di live_sessions_host. Shopee: kolom viewers tidak disediakan API (selalu 0) — pakai views/peak_viewers; sesi Shopee dengan views=0 dan peak_viewers kosong = metrik tidak tertarik, bukan sesi tanpa penjualan.' },
@@ -35,7 +39,7 @@ const TABLES: Record<string, { scope: Scope; desc: string }> = {
   live_schedule: { scope: 'mcp:read', desc: 'Jadwal shift host' },
   live_attendance: { scope: 'hr:read', desc: 'Rekap kehadiran host' },
   tiktok_live_daily: { scope: 'mcp:read', desc: 'Metrik live TikTok harian' },
-  tiktok_live_hourly: { scope: 'mcp:read', desc: 'Metrik live TikTok per jam' },
+  tiktok_live_hourly: { scope: 'mcp:read', desc: 'Performa SELURUH toko TikTok per jam (nama lama): pengunjung, impresi & klik produk, order, GMV per sumber live/video/kartu produk. GMV dalam USD; pakai shop_orders untuk GMV IDR.' },
   tiktok_live_products: { scope: 'mcp:read', desc: 'Produk per sesi live TikTok' },
   tiktok_live_sessions: { scope: 'mcp:read', desc: 'Sesi live TikTok (detail API)' },
   shopee_live_sessions: { scope: 'mcp:read', desc: 'Sesi live Shopee' },
@@ -171,6 +175,118 @@ export function registerTools(server: McpServer) {
   }, wrap('produk_teratas', async (a: { dari?: string; sampai?: string; platform: string; jumlah: number }) => {
     const r = range(a);
     return out(await rpc('shop_top_products', { p_from: r.from, p_to: r.to, p_platform: a.platform === 'all' ? null : a.platform, p_limit: a.jumlah }));
+  }));
+
+  reg('traffic_toko', {
+    title: 'Traffic toko per jam',
+    description:
+      'Traffic & konversi toko Shopee dan TikTok Shop per jam WIB, dua tanggal dibanding sampai jam yang sama (default hari ini vs kemarin). ' +
+      'TikTok: pengunjung, impresi produk, klik produk, CTR, order, CVR (order/pengunjung). ' +
+      'Shopee: API tidak menyediakan pengunjung toko; yang ada page views produk (selisih views per jam), order, dan CVR proxy (order/page views). ' +
+      'Data Shopee per jam tersedia mulai 16 Des 2026.',
+    inputSchema: z.object({
+      tanggal: DATE.optional().describe('Tanggal utama (default hari ini, WIB)'),
+      banding: DATE.optional().describe('Tanggal pembanding (default sehari sebelum tanggal utama)'),
+      sampai_jam: z.number().int().min(0).max(23).optional().describe('Jam terakhir yang dihitung, inklusif (default: jam berjalan bila hari ini, 23 bila lampau)'),
+    }), annotations: ro,
+  }, wrap('traffic_toko', async (a: { tanggal?: string; banding?: string; sampai_jam?: number }) => {
+    const today = todayWib();
+    const d1 = a.tanggal ?? today;
+    const d0 = a.banding ?? addDays(d1, -1);
+    const nowHour = new Date(Date.now() + 7 * 3600_000).getUTCHours();
+    const cut = a.sampai_jam ?? (d1 === today ? nowHour : 23);
+    const [r1, r0] = await Promise.all([
+      rpc<Row[]>('mp_traffic_hourly', { p_from: d1, p_to: d1 }),
+      rpc<Row[]>('mp_traffic_hourly', { p_from: d0, p_to: d0 }),
+    ]);
+    const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+    const sum = (rows: Row[], plat: string, k: string) => {
+      const vals = rows.filter((r) => r.platform === plat && Number(r.stat_hour) <= cut).map((r) => n(r[k])).filter((v): v is number => v !== null);
+      return vals.length ? vals.reduce((x, y) => x + y, 0) : null;
+    };
+    const ratio = (x: number | null, y: number | null) => (x !== null && y ? +(x / y * 100).toFixed(2) : null);
+    const pct = (x: number | null, y: number | null) => (x !== null && y ? +((x - y) / y * 100).toFixed(1) : null);
+    const side = (rows: Row[], plat: string): Record<string, number | null> => {
+      const o = sum(rows, plat, 'orders'), v = sum(rows, plat, 'visitors'), pv = sum(rows, plat, 'page_views');
+      const imp = sum(rows, plat, 'impressions'), clk = sum(rows, plat, 'clicks');
+      return plat === 'tiktok_shop'
+        ? { pengunjung: v, impresi_produk: imp, klik_produk: clk, ctr_persen: ratio(clk, imp), order: o, gmv: sum(rows, plat, 'gmv'), cvr_persen: ratio(o, v) }
+        : { page_views_produk: pv, order: o, gmv: sum(rows, plat, 'gmv'), cvr_proxy_persen: ratio(o, pv) };
+    };
+    const result: Record<string, unknown> = {};
+    for (const plat of ['shopee', 'tiktok_shop']) {
+      const now = side(r1, plat), prev = side(r0, plat);
+      result[plat] = { [d1]: now, [d0]: prev, perubahan_persen: Object.fromEntries(Object.keys(now).map((k) => [k, pct(now[k], prev[k])])) };
+    }
+    result.per_jam = r1.filter((r) => Number(r.stat_hour) <= cut);
+    return out(result, `Jam 00.00–${String(cut).padStart(2, '0')}.59 WIB, ${d1} vs ${d0}. GMV = gross (IDR, termasuk batal). TikTok traffic tertunda ±1 jam; jam berjalan belum lengkap.`);
+  }));
+
+  reg('traffic_produk', {
+    title: 'Traffic per produk',
+    description:
+      'Traffic per produk. TikTok (harian, data H-1): impresi, page views, CTR, CVR, order, unit, GMV per sumber LIVE/VIDEO/PRODUCT_CARD (impresi hanya untuk 40 produk ber-GMV tertinggi). ' +
+      'Shopee (per jam, mulai 16 Des 2026): page views produk dan unit terjual (selisih penjualan kumulatif).',
+    inputSchema: z.object({ ...RANGE, platform: z.enum(['shopee', 'tiktok_shop']).describe('shopee atau tiktok_shop'), jumlah: z.number().int().min(1).max(100).default(30) }),
+    annotations: ro,
+  }, wrap('traffic_produk', async (a: { dari?: string; sampai?: string; platform: 'shopee' | 'tiktok_shop'; jumlah: number }) => {
+    const to = a.sampai ?? todayWib();
+    const from = a.dari ?? addDays(to, -6);
+    const titles = new Map<string, string>();
+    const { data: lst } = await db().from('mp_listings').select('product_id, title').eq('platform', a.platform);
+    for (const l of lst ?? []) titles.set(l.product_id, l.title);
+    if (a.platform === 'tiktok_shop') {
+      const { data, error } = await db().from('tiktok_product_daily')
+        .select('stat_date, product_id, impressions, page_views, unique_page_views, ctr, conversion_rate, orders, units_sold, gmv, breakdown')
+        .gte('stat_date', from).lte('stat_date', to).order('stat_date', { ascending: false }).order('gmv', { ascending: false, nullsFirst: false }).limit(a.jumlah * 7);
+      if (error) throw new Error(error.message);
+      const rows = (data ?? []).map((r) => ({ ...r, produk: titles.get(r.product_id) ?? null }));
+      return out(rows, `TikTok ${from} s.d. ${to}. ctr & conversion_rate = rasio 0–1. GMV IDR.`);
+    }
+    const { data, error } = await db().from('shopee_item_traffic_hourly')
+      .select('item_id, stat_date, page_views, sold_delta').gte('stat_date', from).lte('stat_date', to);
+    if (error) throw new Error(error.message);
+    const agg = new Map<string, { page_views: number; terjual: number }>();
+    for (const r of data ?? []) {
+      const k = String(r.item_id);
+      const g = agg.get(k) ?? { page_views: 0, terjual: 0 };
+      g.page_views += Number(r.page_views) || 0; g.terjual += Number(r.sold_delta) || 0;
+      agg.set(k, g);
+    }
+    const rows = [...agg.entries()].map(([id, g]) => ({ item_id: id, produk: titles.get(id) ?? null, ...g, cvr_proxy_persen: g.page_views ? +(g.terjual / g.page_views * 100).toFixed(2) : null }))
+      .sort((x, y) => y.page_views - x.page_views).slice(0, a.jumlah);
+    return out(rows, `Shopee ${from} s.d. ${to}. page_views = selisih views kumulatif produk; terjual = selisih penjualan kumulatif Shopee (bisa beda dari order dashboard).`);
+  }));
+
+  reg('listing_promo', {
+    title: 'Status listing, stok, harga & promo',
+    description:
+      'Status listing per SKU (aktif/nonaktif, stok marketplace, harga jual saat ini) di Shopee & TikTok Shop, plus voucher/diskon/flash sale/kampanye yang sedang berjalan. ' +
+      'Isi "cari" dengan seller SKU atau kata di nama produk (mis. "925", "PLACE 100").',
+    inputSchema: z.object({
+      cari: z.string().max(60).optional().describe('Seller SKU atau kata di nama produk'),
+      platform: z.enum(['all', 'shopee', 'tiktok_shop']).default('all'),
+      promo: z.boolean().default(true).describe('Sertakan promo yang sedang berjalan'),
+    }), annotations: ro,
+  }, wrap('listing_promo', async (a: { cari?: string; platform: string; promo: boolean }) => {
+    let q = db().from('mp_listings').select('platform, product_id, sku_id, seller_sku, title, product_status, sku_status, stock, price, original_price, synced_at').limit(200);
+    if (a.platform !== 'all') q = q.eq('platform', a.platform);
+    const term = (a.cari ?? '').replace(/[^\p{L}\p{N}\s.\-]/gu, '').trim();
+    if (term) {
+      // Tiap kata harus ada di SKU atau judul (urutan bebas)
+      for (const w of term.split(/\s+/).slice(0, 4)) q = q.or(`seller_sku.ilike.*${w}*,title.ilike.*${w}*`);
+    }
+    const { data: listings, error } = await q.order('platform').order('title');
+    if (error) throw new Error(error.message);
+    let promos: unknown = undefined;
+    if (a.promo) {
+      let pq = db().from('promo_campaigns').select('platform, kind, promo_id, name, start_at, end_at, status, detail').eq('is_live', true).order('end_at').limit(150);
+      if (a.platform !== 'all') pq = pq.eq('platform', a.platform === 'tiktok_shop' ? 'tiktok' : 'shopee');
+      const { data } = await pq;
+      promos = data ?? [];
+    }
+    return out({ listing: listings ?? [], promo_berjalan: promos },
+      'Stok = stok di marketplace (sumber kebenaran stok tetap Master SKU dashboard). Promo tersinkron tiap 3 jam; listing tiap jam.');
   }));
 
   reg('performa_live', {
