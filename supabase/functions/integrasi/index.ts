@@ -6,6 +6,8 @@
 // Sejajar dengan skema di migrasi 0001 dan 0002 serta dengan versi yang sudah di-deploy.
 
 import { createClient, SupabaseClient } from 'npm:@supabase/supabase-js@2.45.4';
+// MD5 untuk part_md5 upload video Shopee (Web Crypto bawaan tidak punya MD5)
+import { crypto as stdCrypto } from 'jsr:@std/crypto@1/crypto';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 // Kunci server: utamakan secret key format baru (SUPABASE_SECRET_KEYS, JSON {nama: "sb_secret_..."}) yang disediakan
@@ -215,6 +217,9 @@ const MEMBER_ROUTES: [string, RegExp, string, boolean][] = [
   // Aksi tulis marketplace: dicek lagi per aksi (modul promo/ads + leader) di mpWrite
   ['POST', /^\/admin\/mp-write$/, 'promo', true],
   ['POST', /^\/admin\/mp-write$/, 'ads', true],
+  // Shopee Video (upload + edit/post/hapus): leader divisi yang punya modul Marketplace
+  ['POST', /^\/admin\/mp-write$/, 'marketplace', true],
+  ['POST', /^\/admin\/video\/upload\/(init|step|status)$/, 'marketplace', true],
 ];
 function memberAllowed(me: AdminMe, method: string, p: string): boolean {
   if (me.full) return true;
@@ -6519,7 +6524,7 @@ async function affiliateCreators(url: URL, h: Record<string, string>): Promise<R
 // Hanya endpoint di daftar ini yang boleh dipanggil. Isi body dibentuk di dashboard (form + konfirmasi),
 // fungsi ini menandatangani, mengirim, dan mencatat setiap panggilan di mp_write_log.
 // Akses: akun akses penuh, atau leader divisi yang punya modul aksi (promo/ads).
-type MpWriteAction = { mod: 'promo' | 'ads'; conn: string; kind: 'shopee' | 'tiktok' | 'ttads'; method: 'POST' | 'PUT' | 'DELETE'; path: string; label: string };
+type MpWriteAction = { mod: 'promo' | 'ads' | 'marketplace'; conn: string; kind: 'shopee' | 'shopee_video' | 'tiktok' | 'ttads'; method: 'POST' | 'PUT' | 'DELETE'; path: string; label: string };
 const MP_WRITE_ACTIONS: Record<string, MpWriteAction> = {
   'shopee.voucher.add': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/voucher/add_voucher', label: 'Buat voucher Shopee' },
   'shopee.voucher.update': { mod: 'promo', conn: SHOPEE_DATA_LABEL, kind: 'shopee', method: 'POST', path: '/api/v2/voucher/update_voucher', label: 'Ubah voucher Shopee' },
@@ -6549,6 +6554,10 @@ const MP_WRITE_ACTIONS: Record<string, MpWriteAction> = {
   'ttads.campaign.status': { mod: 'ads', conn: 'tiktok_ads', kind: 'ttads', method: 'POST', path: '/campaign/status/update/', label: 'Ubah status campaign TikTok Ads' },
   'ttads.campaign.update': { mod: 'ads', conn: 'tiktok_ads', kind: 'ttads', method: 'POST', path: '/campaign/update/', label: 'Ubah campaign TikTok Ads' },
   'ttads.gmv_max.update': { mod: 'ads', conn: 'tiktok_ads', kind: 'ttads', method: 'POST', path: '/campaign/gmv_max/update/', label: 'Ubah campaign GMV Max TikTok Ads' },
+  // Shopee Video (level akun seller). Video harus sudah diunggah lewat /admin/video/upload/*.
+  'shopee.video.edit': { mod: 'marketplace', conn: 'shopee_video', kind: 'shopee_video', method: 'POST', path: '/api/v2/video/edit_video_info', label: 'Simpan draf Shopee Video' },
+  'shopee.video.post': { mod: 'marketplace', conn: 'shopee_video', kind: 'shopee_video', method: 'POST', path: '/api/v2/video/post_video', label: 'Posting Shopee Video' },
+  'shopee.video.delete': { mod: 'marketplace', conn: 'shopee_video', kind: 'shopee_video', method: 'POST', path: '/api/v2/video/delete_video', label: 'Hapus Shopee Video' },
 };
 
 function mpWriteAllowed(me: AdminMe, a: MpWriteAction): boolean {
@@ -6591,6 +6600,11 @@ async function mpWriteExec(a: MpWriteAction, params: Record<string, unknown>, id
     const token = await shopeeAccessToken(conn, key);
     return { conn, path, data: await shopeePost(conn, key, token, path, params) };
   }
+  if (a.kind === 'shopee_video') {
+    const key = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+    if (!key) throw new Error('Partner Key belum diisi');
+    return { conn, path, data: await shopeeVideoWrite(conn, key, path, params) };
+  }
   if (a.kind === 'tiktok') {
     const secret = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
     if (!secret) throw new Error('App Secret belum diisi');
@@ -6621,11 +6635,221 @@ async function mpWrite(req: Request, me: AdminMe, h: Record<string, string>): Pr
     if (a.mod === 'promo') {
       try { if (a.kind === 'shopee') await promoSyncShopee(r.conn); else await promoSyncTiktok(r.conn); } catch { /* sinkron berikutnya tetap jalan */ }
     }
+    if (a.kind === 'shopee_video') await videoAfterWrite(String(b.action), params, r.data ?? {});
     return json({ ok: true, label: a.label, data: r.data ?? {} }, 200, h);
   } catch (e) {
     const msg = (e as Error).message.slice(0, 500);
     await db.from('mp_write_log').update({ status: 'error', error: msg, finished_at: new Date().toISOString() }).eq('id', log?.id);
     return json({ error: msg }, 502, h);
+  }
+}
+
+// ---------- Shopee Video: upload video & aksi tulis (koneksi shopee_video) ----------
+// Alur resmi: media.init_video_upload → upload_video_part (per bagian, MD5) → complete_video_upload →
+// get_video_upload_result (SUCCEEDED) → video.get_cover_list → video.edit_video_info (draf) → video.post_video.
+// File dari browser masuk dulu ke bucket privat `video-upload` (signed upload URL, tidak lewat Vercel yang
+// membatasi body 4,5 MB). /step membaca file per bagian dengan header Range lalu meneruskannya ke Shopee,
+// sebanyak yang muat dalam SV_STEP_MS; browser memanggil /step berulang sampai semua bagian terkirim.
+const SV_BUCKET = 'video-upload';
+const SV_MAX_BYTES = 50 * 1024 * 1024;
+const SV_STEP_MS = 90000;
+const SV_MIME: Record<string, string> = { 'video/mp4': 'mp4', 'video/quicktime': 'mov' };
+
+async function svConn(): Promise<{ conn: any; key: string }> {
+  const { data: conn } = await db.from('marketplace_connections').select('*').eq('label', 'shopee_video').eq('status', 'aktif').maybeSingle();
+  if (!conn) throw new Error('Koneksi Shopee Video tidak aktif');
+  const key = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+  if (!key) throw new Error('Partner Key Shopee Video belum diisi');
+  return { conn, key };
+}
+
+// API media Shopee bertipe Public: sign = partner_id + path + timestamp (tanpa token, tanpa shop/user).
+async function shopeePublic(conn: any, key: string, path: string, o: { method?: 'GET' | 'POST'; query?: Record<string, string>; json?: Record<string, unknown>; form?: FormData; log?: Record<string, unknown> }): Promise<any> {
+  const ts = Math.floor(Date.now() / 1000);
+  const sign = await hmacHex(key, `${conn.partner_id}${path}${ts}`);
+  const qs = new URLSearchParams({ partner_id: String(conn.partner_id), timestamp: String(ts), sign, ...(o.query ?? {}) });
+  const init: RequestInit = { method: o.method ?? 'POST', signal: AbortSignal.timeout(60000) };
+  if (o.json) { init.headers = { 'content-type': 'application/json' }; init.body = JSON.stringify(o.json); }
+  else if (o.form) init.body = o.form; // content-type multipart + boundary diisi otomatis oleh fetch
+  const res = await fetch(`${SHOPEE_HOSTS[conn.environment]}${path}?${qs}`, init);
+  const text = await res.text();
+  const logged = o.log ?? o.json ?? o.query ?? {};
+  let b: any;
+  try { b = JSON.parse(text); } catch { rawLog('shopee', conn.id, path, logged, res.status, { non_json: text.slice(0, 2000) }); throw new Error(`Shopee ${path}: HTTP ${res.status} respons bukan JSON: ${text.slice(0, 160)}`); }
+  rawLog('shopee', conn.id, path, logged, res.status, b);
+  if (!res.ok || b.error) throw new Error(`Shopee ${path}: ${b.error ?? res.status} ${b.message ?? ''}`.trim());
+  return b.response ?? b;
+}
+
+// Aksi tulis video (level akun seller). API ini batch: alasan gagal per video ada di failure_list, bukan di message.
+async function shopeeVideoWrite(conn: any, key: string, path: string, body: Record<string, unknown>): Promise<any> {
+  const auth = await shopeeVideoAuth(conn, key);
+  const ts = Math.floor(Date.now() / 1000);
+  const sign = await hmacHex(key, `${conn.partner_id}${path}${ts}${auth.token}${auth.userId}`);
+  const qs = new URLSearchParams({ partner_id: String(conn.partner_id), timestamp: String(ts), access_token: auth.token, user_id: String(auth.userId), sign });
+  const res = await fetch(`${SHOPEE_HOSTS[conn.environment]}${path}?${qs}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
+  const text = await res.text();
+  let b: any;
+  try { b = JSON.parse(text); } catch { rawLog('shopee', conn.id, path, body, res.status, { non_json: text.slice(0, 2000) }); throw new Error(`Shopee ${path}: HTTP ${res.status} respons bukan JSON`); }
+  rawLog('shopee', conn.id, path, body, res.status, b);
+  const fails: string[] = (b.response?.failure_list ?? []).map((f: any) => String(f.failed_reason ?? 'gagal'));
+  const oks = (b.response?.success_list ?? []).length;
+  if (!res.ok || b.error) throw new Error(`Shopee ${path}: ${b.error ?? res.status} ${fails.length ? fails.join('; ') : (b.message ?? '')}`.trim());
+  if (fails.length && !oks) throw new Error(`Shopee ${path}: ${fails.join('; ')}`);
+  return b.response ?? {};
+}
+
+function hexOf(buf: ArrayBuffer): string {
+  return Array.from(new Uint8Array(buf), (x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+async function svRow(req: Request): Promise<any> {
+  const b = await req.json().catch(() => null);
+  const id = String(b?.id ?? '');
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error('ID upload tidak valid');
+  const { data } = await db.from('video_uploads').select('*').eq('id', id).maybeSingle();
+  if (!data) throw new Error('Upload tidak ditemukan');
+  return data;
+}
+
+async function videoUploadInit(req: Request, me: AdminMe, h: Record<string, string>): Promise<Response> {
+  try {
+    const b = await req.json().catch(() => null);
+    const ext = SV_MIME[String(b?.mime ?? '')];
+    const size = Number(b?.file_size);
+    const duration = Math.round(Number(b?.duration));
+    const fileName = String(b?.file_name ?? '').replace(/[^\w.\- ]+/g, '_').slice(0, 120) || `video.${ext}`;
+    if (!ext) return json({ error: 'Format video harus MP4 atau MOV' }, 400, h);
+    if (!Number.isFinite(size) || size <= 0 || size > SV_MAX_BYTES) return json({ error: 'Ukuran video maksimal 50 MB' }, 400, h);
+    // Shopee: init menerima 1–180 detik, tetapi edit_video_info menolak video ≤ 3 detik
+    if (!Number.isFinite(duration) || duration < 4 || duration > 180) return json({ error: 'Durasi video harus 4–180 detik' }, 400, h);
+    const { conn, key } = await svConn();
+    const r = await shopeePublic(conn, key, '/api/v2/media/init_video_upload', { json: { business: 3, scene: 1, file_name: fileName, file_size: size, duration } });
+    if (!r.video_upload_id) throw new Error('Shopee tidak mengembalikan video_upload_id');
+    const partSize = Number(r.part_size) > 0 ? Number(r.part_size) : size;
+    const { data: u } = await db.from('admin_users').select('username').eq('id', me.id).maybeSingle();
+    const { data: row, error } = await db.from('video_uploads').insert({
+      admin_id: me.id, username: u?.username ?? null, connection_id: conn.id, video_upload_id: String(r.video_upload_id),
+      file_name: fileName, file_size: size, duration, part_size: partSize, parts_total: Math.ceil(size / partSize),
+    }).select('id, parts_total').single();
+    if (error || !row) throw new Error(error?.message ?? 'Gagal mencatat upload');
+    const storagePath = `${row.id}.${ext}`;
+    await db.from('video_uploads').update({ storage_path: storagePath }).eq('id', row.id);
+    const { data: up, error: upErr } = await db.storage.from(SV_BUCKET).createSignedUploadUrl(storagePath);
+    if (upErr || !up) throw new Error(`Gagal membuat link upload: ${upErr?.message ?? ''}`);
+    return json({ id: row.id, upload_url: up.signedUrl, parts_total: row.parts_total }, 200, h);
+  } catch (e) {
+    return json({ error: (e as Error).message.slice(0, 500) }, 502, h);
+  }
+}
+
+async function videoUploadStep(req: Request, h: Record<string, string>): Promise<Response> {
+  let row: any = null;
+  try {
+    row = await svRow(req);
+    if (row.status !== 'uploading') return json({ status: row.status, parts_done: row.parts_done, parts_total: row.parts_total }, 200, h);
+    const { conn, key } = await svConn();
+    const { data: s, error: sErr } = await db.storage.from(SV_BUCKET).createSignedUrl(row.storage_path, 600);
+    if (sErr || !s) throw new Error('File video belum ada di penyimpanan. Ulangi upload.');
+    const started = Date.now();
+    let done = Number(row.parts_done);
+    while (done < row.parts_total && Date.now() - started < SV_STEP_MS) {
+      const from = done * Number(row.part_size);
+      const to = Math.min(from + Number(row.part_size), Number(row.file_size)) - 1;
+      const res = await fetch(s.signedUrl, { headers: { Range: `bytes=${from}-${to}` }, signal: AbortSignal.timeout(60000) });
+      const whole = res.status === 200 && from === 0 && to === Number(row.file_size) - 1;
+      if (res.status !== 206 && !whole) throw new Error(`Gagal membaca file dari penyimpanan (HTTP ${res.status})`);
+      const buf = new Uint8Array(await res.arrayBuffer());
+      if (buf.length !== to - from + 1) throw new Error('Potongan file tidak lengkap. Ulangi upload.');
+      const form = new FormData();
+      form.set('video_upload_id', row.video_upload_id);
+      form.set('part_seq', String(done));
+      form.set('part_md5', hexOf(await stdCrypto.subtle.digest('MD5', buf)));
+      form.set('part_content', new Blob([buf]), row.file_name);
+      await shopeePublic(conn, key, '/api/v2/media/upload_video_part', { form, log: { video_upload_id: row.video_upload_id, part_seq: done, bytes: buf.length } });
+      done++;
+      await db.from('video_uploads').update({ parts_done: done, updated_at: new Date().toISOString() }).eq('id', row.id);
+    }
+    let status = 'uploading';
+    if (done >= row.parts_total) {
+      await shopeePublic(conn, key, '/api/v2/media/complete_video_upload', { json: { video_upload_id: row.video_upload_id } });
+      status = 'processing';
+      await db.from('video_uploads').update({ status, updated_at: new Date().toISOString() }).eq('id', row.id);
+    }
+    return json({ status, parts_done: done, parts_total: row.parts_total }, 200, h);
+  } catch (e) {
+    const msg = (e as Error).message.slice(0, 500);
+    if (row?.id) await db.from('video_uploads').update({ error: msg, updated_at: new Date().toISOString() }).eq('id', row.id);
+    return json({ error: msg }, 502, h);
+  }
+}
+
+// Cek hasil transcode Shopee. Setelah SUCCEEDED ambil daftar frame untuk cover; file di bucket dihapus.
+async function videoUploadStatus(req: Request, h: Record<string, string>): Promise<Response> {
+  try {
+    const row = await svRow(req);
+    if (row.status !== 'processing') return json({ status: row.status, covers: row.covers ?? [] }, 200, h);
+    const { conn, key } = await svConn();
+    const r = await shopeePublic(conn, key, '/api/v2/media/get_video_upload_result', { method: 'GET', query: { video_upload_id: row.video_upload_id } });
+    const st = String(r.status ?? '');
+    const now = new Date().toISOString();
+    if (st === 'FAILED' || st === 'CANCELLED') {
+      await db.from('video_uploads').update({ status: 'failed', error: `Shopee: ${st} ${r.reason ?? ''}`.trim(), updated_at: now }).eq('id', row.id);
+      if (row.storage_path) await db.storage.from(SV_BUCKET).remove([row.storage_path]);
+      return json({ status: 'failed', error: r.reason ?? st }, 200, h);
+    }
+    if (st !== 'SUCCEEDED') return json({ status: 'processing', shopee_status: st }, 200, h);
+    let covers: string[] = [];
+    try {
+      const auth = await shopeeVideoAuth(conn, key);
+      const c = await shopeeLiveGet(conn, key, auth.token, auth.userId, '/api/v2/video/get_cover_list', { video_upload_id: row.video_upload_id });
+      covers = (c.image_url_list ?? []).map(String).filter((x: string) => /^https:\/\//.test(x));
+    } catch { /* frame cover belum siap (Shopee memprosesnya terpisah); coba lagi di cek berikutnya */ }
+    if (!covers.length) return json({ status: 'processing', shopee_status: 'COVER_PENDING' }, 200, h);
+    await db.from('video_uploads').update({
+      status: 'ready', covers, video_url: r.video_info?.video_url ?? null, thumbnail_url: r.video_info?.video_thumbnail_url ?? null,
+      cover_image_url: covers[0], error: null, updated_at: now,
+    }).eq('id', row.id);
+    if (row.storage_path) await db.storage.from(SV_BUCKET).remove([row.storage_path]);
+    return json({ status: 'ready', covers }, 200, h);
+  } catch (e) {
+    return json({ error: (e as Error).message.slice(0, 500) }, 502, h);
+  }
+}
+
+// Setelah aksi tulis video berhasil (sebagian atau semua), catat hasilnya per video di video_uploads.
+async function videoAfterWrite(action: string, params: Record<string, any>, data: any): Promise<void> {
+  const now = new Date().toISOString();
+  const failed = new Map<string, string>();
+  for (const f of data.failure_list ?? []) failed.set(String(f.fail_video_upload_id ?? f.fail_post_id ?? ''), String(f.failed_reason ?? 'gagal'));
+  for (const [id, reason] of failed) {
+    if (!id) continue;
+    await db.from('video_uploads').update({ error: reason, updated_at: now }).eq('video_upload_id', id);
+    await db.from('video_uploads').update({ error: reason, updated_at: now }).eq('post_id', id);
+  }
+  if (action === 'shopee.video.edit') {
+    const ok = new Set((data.success_list ?? []).map(String));
+    for (const v of params.video_upload_list ?? []) {
+      if (!ok.has(String(v.video_upload_id))) continue;
+      const sch = v.scheduled_info?.scheduled_post ? Number(v.scheduled_info.scheduled_post_time) : null;
+      await db.from('video_uploads').update({
+        status: 'draft', caption: v.caption ?? null, cover_image_url: v.cover_image_url, items: v.item_info ?? [],
+        allow_duet: !!v.allow_info?.allow_duet, allow_stitch: !!v.allow_info?.allow_stitch, aigc_label: !!params.aigc_label,
+        scheduled_post_time: sch ? new Date(sch).toISOString() : null, error: null, updated_at: now,
+      }).eq('video_upload_id', String(v.video_upload_id));
+    }
+  } else if (action === 'shopee.video.post') {
+    for (const s of data.success_list ?? []) {
+      const id = String(s.success_video_upload_id ?? '');
+      const { data: row } = await db.from('video_uploads').select('scheduled_post_time').eq('video_upload_id', id).maybeSingle();
+      const later = row?.scheduled_post_time && Date.parse(row.scheduled_post_time) > Date.now();
+      await db.from('video_uploads').update({ status: later ? 'scheduled' : 'posted', post_id: s.post_id ? String(s.post_id) : null, error: null, updated_at: now }).eq('video_upload_id', id);
+    }
+  } else if (action === 'shopee.video.delete') {
+    for (const s of data.success_list ?? []) {
+      if (s.success_video_upload_id) await db.from('video_uploads').update({ status: 'deleted', error: null, updated_at: now }).eq('video_upload_id', String(s.success_video_upload_id));
+      if (s.success_post_id) await db.from('video_uploads').update({ status: 'deleted', error: null, updated_at: now }).eq('post_id', String(s.success_post_id));
+    }
   }
 }
 
@@ -6657,6 +6881,9 @@ async function admin(req: Request, p: string, h: Record<string, string>): Promis
 
   if (req.method === 'POST' && p === '/admin/mp-write') return mpWrite(req, me, h);
   if (req.method === 'POST' && p === '/admin/mp-write/probe') return mpWriteProbe(me, h);
+  if (req.method === 'POST' && p === '/admin/video/upload/init') return await videoUploadInit(req, me, h);
+  if (req.method === 'POST' && p === '/admin/video/upload/step') return await videoUploadStep(req, h);
+  if (req.method === 'POST' && p === '/admin/video/upload/status') return await videoUploadStatus(req, h);
   if (req.method === 'GET' && p === '/admin/connections') return listConnections();
   if (req.method === 'POST' && p === '/admin/connections') return createConnection(req, h);
 

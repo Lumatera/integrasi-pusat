@@ -23,6 +23,7 @@ export const MODULES: Module[] = [
     key: 'marketplace', label: 'Marketplace', subs: [
       { key: 'shop', label: 'Shop', href: '/shop' },
       { key: 'video', label: 'Video', href: '/video' },
+      { key: 'video_kelola', label: 'Kelola Shopee Video', href: '/video/kelola', leaderOnly: true },
       { key: 'finance', label: 'Keuangan', href: '/finance', leaderOnly: true },
     ],
   },
@@ -122,7 +123,7 @@ export const NAV_GROUPS: NavGroupDef[] = [
   { key: 'saya', label: 'Saya', items: [['saya', 'beranda'], ['saya', 'jadwal'], ['saya', 'tim'], ['saya', 'kehadiran'], ['saya', 'cuti'], ['saya', 'tukar']] },
   { key: 'ringkasan', label: 'Ringkasan', items: [['ringkasan', 'overview']] },
   { key: 'penjualan', label: 'Penjualan', items: [['marketplace', 'shop'], ['marketplace', 'finance']] },
-  { key: 'konten', label: 'Video & Konten', items: [['marketplace', 'video'], ['kol', 'video']] },
+  { key: 'konten', label: 'Video & Konten', items: [['marketplace', 'video'], ['marketplace', 'video_kelola'], ['kol', 'video']] },
   {
     key: 'live', label: 'Live', items: [
       ['live', 'dashboard'], ['live', 'host'], ['live', 'kalender'], ['live', 'kehadiran'],
