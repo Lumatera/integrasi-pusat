@@ -71,13 +71,18 @@ export const json = (body: unknown, status = 200, extra: Record<string, string> 
 export const oauthError = (error: string, description: string, status = 400) =>
   json({ error, error_description: description }, status);
 
-// Redirect URI yang boleh didaftarkan: https, atau http hanya untuk localhost (klien desktop/CLI)
+// Redirect URI hanya ke penyedia AI yang dikenal (cegah phishing persetujuan: klien palsu bernama "ChatGPT" yang
+// mengalihkan kode ke domain penyerang). http hanya untuk localhost (klien desktop/CLI). Tambah host baru di sini.
+export const REDIRECT_HOSTS = ['chatgpt.com', 'chat.openai.com', 'claude.ai', 'claude.com'];
+
 export function validRedirect(uri: string): boolean {
   try {
     const u = new URL(uri);
-    if (u.hash) return false;
-    if (u.protocol === 'https:') return true;
-    return u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1');
+    if (u.hash || u.username || u.password) return false;
+    if (u.protocol === 'http:' || u.protocol === 'https:') {
+      if (u.hostname === 'localhost' || u.hostname === '127.0.0.1') return true;
+    }
+    return u.protocol === 'https:' && REDIRECT_HOSTS.includes(u.hostname);
   } catch {
     return false;
   }

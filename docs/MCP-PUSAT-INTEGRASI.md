@@ -74,7 +74,7 @@ Settings › Developer › Edit Config (`claude_desktop_config.json`):
 
 ### ChatGPT
 - **Lewat API (Responses API):** tool `{"type": "mcp", "server_label": "pusat_integrasi", "server_url": "https://integrasi-pusat.vercel.app/api/mcp", "headers": {"Authorization": "Bearer pi_…"}}`.
-- **Aplikasi ChatGPT / claude.ai (konektor kustom di web):** tambahkan konektor dengan URL `https://integrasi-pusat.vercel.app/api/mcp` dan autentikasi OAuth. Aplikasi mendaftar sendiri (`/oauth/register`), lalu membuka halaman persetujuan `/oauth/authorize`: masuk, lalu pilih **Izinkan**. Token akses berlaku 1 jam, refresh token 30 hari (dirotasi; dipakai ulang = semua token dicabut).
+- **Aplikasi ChatGPT / claude.ai (konektor kustom di web):** tambahkan konektor dengan URL `https://integrasi-pusat.vercel.app/api/mcp` dan autentikasi OAuth. Aplikasi mendaftar sendiri (`/oauth/register`), lalu membuka halaman persetujuan `/oauth/authorize`: masuk, lalu pilih **Izinkan**. Redirect hanya diterima ke `chatgpt.com`, `chat.openai.com`, `claude.ai`, `claude.com`, atau localhost (`REDIRECT_HOSTS`), dan halaman persetujuan menampilkan host tujuan. Token akses berlaku 1 jam, refresh token 30 hari (dirotasi; dipakai ulang = semua token dicabut).
 
 ## Batas data marketplace (hasil probe API, 16 Des 2026)
 

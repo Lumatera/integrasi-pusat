@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   if (!b || typeof b !== 'object') return oauthError('invalid_client_metadata', 'Body harus JSON');
   const uris: unknown = b.redirect_uris;
   if (!Array.isArray(uris) || !uris.length || uris.length > 5 || !uris.every((u) => typeof u === 'string' && u.length <= 500 && validRedirect(u))) {
-    return oauthError('invalid_redirect_uri', 'redirect_uris wajib berisi 1–5 URL https (http hanya untuk localhost)');
+    return oauthError('invalid_redirect_uri', 'redirect_uris wajib berisi 1–5 URL callback penyedia AI yang didukung (ChatGPT, Claude) atau localhost');
   }
   // Rem pendaftaran massal: maksimal 30 klien baru per jam
   const since = new Date(Date.now() - 3600_000).toISOString();

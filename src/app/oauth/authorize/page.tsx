@@ -59,6 +59,7 @@ async function Inner({ searchParams }: { searchParams: PageProps<'/oauth/authori
         <h1>Sambungkan {r.clientName}</h1>
         <p className="muted small">Masuk sebagai <strong>{user.username}</strong></p>
       </div>
+      <p className="small">Akses dikirim ke <strong>{new URL(r.redirectUri).host}</strong>. Nama aplikasi diisi sendiri oleh aplikasinya; pastikan kamu sedang menyambungkan dari situs itu.</p>
       <p><strong>{r.clientName}</strong> akan bisa <strong>membaca</strong> data Pusat Integrasi atas nama kamu:</p>
       <ul className="oauth-scopes">
         {scopes.map((s) => <li key={s}>{SCOPE_TEXT[s] ?? s}</li>)}
