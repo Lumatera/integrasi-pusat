@@ -941,7 +941,7 @@ export const BroadcastStudioModule: React.FC<BroadcastStudioModuleProps> = ({
         batchAbortRef.current = controller;
         const res = await fetch('/api/waha/send', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-pi-broadcast': '1' },
           body: JSON.stringify(reqBody),
           signal: controller.signal,
         });

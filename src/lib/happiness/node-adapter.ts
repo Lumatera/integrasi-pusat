@@ -17,12 +17,19 @@ type LegacyHandler = (
   },
 ) => Promise<unknown>;
 
+// Username staff CRM yang boleh broadcast (huruf kecil). Harus juga anggota divisi CRM.
+export const BROADCAST_STAFF = ['tri'];
+export function canBroadcast(me: { full: boolean; division: string | null; divisionRole: string | null; username: string }): boolean {
+  if (me.full) return true;
+  if (me.division !== 'crm') return false;
+  return me.divisionRole === 'leader' || BROADCAST_STAFF.includes(me.username.toLowerCase());
+}
+
 export async function runLegacyHandler(
   req: NextRequest,
   handler: LegacyHandler,
   _subKey: 'overview' | 'cdp' | 'live-chat' | 'broadcast' = 'cdp',
 ): Promise<NextResponse> {
-  void _subKey;
   const me = await getMe();
   if (!me) {
     return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
@@ -37,6 +44,15 @@ export async function runLegacyHandler(
   const pii = seesPii(me);
   if (!pii && req.method !== 'GET' && req.method !== 'HEAD') {
     return NextResponse.json({ ok: false, error: 'Akun ini hanya bisa melihat Customer Happiness.' }, { status: 403 });
+  }
+  // Broadcast (kirim/jadwalkan/ubah/hapus) ke banyak pelanggan: akses penuh, leader CRM, dan staff CRM yang
+  // ditunjuk (keputusan 17 Des 2026: hanya Tri). Staff CRM lain tetap bisa melihat.
+  // Juga: GET ?runId= (paksa kirim sekarang) dan kiriman massal Broadcast Studio lewat /api/waha/send (bertanda header).
+  const isWrite = req.method !== 'GET' && req.method !== 'HEAD';
+  const broadcastAct = (_subKey === 'broadcast' && (isWrite || req.nextUrl.searchParams.has('runId')))
+    || req.headers.get('x-pi-broadcast') === '1';
+  if (broadcastAct && !canBroadcast(me)) {
+    return NextResponse.json({ ok: false, error: 'Broadcast hanya untuk leader CRM dan staff yang ditunjuk.' }, { status: 403 });
   }
   if (!pii && req.nextUrl.pathname.startsWith('/api/waha/media')) {
     return NextResponse.json({ ok: false, error: 'Media chat pelanggan hanya untuk divisi CRM.' }, { status: 403 });
