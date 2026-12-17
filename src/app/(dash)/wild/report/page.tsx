@@ -6,8 +6,8 @@ import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
 import { addDays, todayWib, validIso } from '@/lib/filters';
 import { dateOnly, dateTime, int, pct, rp } from '@/lib/format';
-import { computeReport, loadAdj, loadAgg, loadFinance, loadParams, num, paramAt, tariffAt } from '@/lib/wild/data';
-import { CHANNEL_LABEL, FORMULA_LABEL, PRODUCT_CODES, calendarWeeks, invoiceBasis, monthRange, rekapValue, sumByProduct, total, type InvoiceFormula, type ReportPayload } from '@/lib/wild/rules';
+import { computeReport, loadAdj, loadAgg, loadFinance, loadParams, paramAt } from '@/lib/wild/data';
+import { CHANNEL_LABEL, FORMULA_LABEL, PRODUCT_CODES, calendarWeeks, invoiceBasis, monthRange, sumByProduct, total, type InvoiceFormula, type ReportPayload } from '@/lib/wild/rules';
 import { finalizeReport } from '../actions';
 import { Tabs } from '../_ui';
 import { PrintButton } from './print-button';
@@ -166,13 +166,13 @@ export default async function WildReport({ searchParams }: PageProps<'/wild/repo
           adj.filter((a) => a.kind === 'retur' && a.product === c).reduce((t, a) => t + a.qty, 0),
           adj.filter((a) => a.kind === 'complimentary' && a.product === c).reduce((t, a) => t + a.qty, 0))]));
         const dashQty = total(basisBy);
-        const dashVal = rekapValue(basisBy, tariffAt(params, from), num(paramAt(params, 'nai_pct', null, from)));
         const nameMismatch = !!inv.evidence_name && !inv.evidence_name.match(new RegExp(`\\b${Number(to.slice(8, 10))}\\b`));
         return {
           inv: inv.inv_no, from, to, method: formula === 'sales_minus_return_plus_comp' ? '(Sales − retur + comp) × 65%' : 'Sales × 65%',
-          qty: inv.qty, amount: inv.amount, dashQty, dashVal,
+          qty: inv.qty, amount: inv.amount, dashQty, pdf: 'Unduh PDF',
           evidence: inv.evidence_name, flag: nameMismatch ? 'Nama bukti tidak sesuai periode' : '',
           href: `/wild/report?tab=weekly&dari=${from}&sampai=${to}`,
+          pdfHref: `/wild/report/cetak?kind=weekly&dari=${from}&sampai=${to}`,
         };
       }));
       return (
@@ -180,11 +180,11 @@ export default async function WildReport({ searchParams }: PageProps<'/wild/repo
           {head}
           <section className="panel">
             <div className="panel-head"><h2>Report historis (invoice Hak NAI di Finance)</h2>
-              <p>{hist.length} periode. Qty & nominal = report yang sudah ditagihkan; kolom dashboard = hitungan ulang dari data saat ini untuk periode yang sama. Klik periode untuk pratinjau.</p></div>
+              <p>{hist.length} periode. Qty & nominal = report yang sudah ditagihkan; qty dashboard = hitungan ulang dari data saat ini untuk periode yang sama. Klik periode untuk pratinjau, atau Unduh PDF untuk dokumen Report NAI periode itu.</p></div>
             <DataTable rows={hist} csv="wild-report-historis" empty="Belum ada invoice Hak NAI dari spreadsheet." cols={[
               { key: 'inv', label: 'Invoice' }, { key: 'from', label: 'Dari', fmt: 'date', link: 'href' }, { key: 'to', label: 'Sampai', fmt: 'date' }, { key: 'method', label: 'Metode' },
               { key: 'qty', label: 'Qty report', fmt: 'int' }, { key: 'amount', label: 'Nominal report', fmt: 'rp' }, { key: 'dashQty', label: 'Qty dashboard', fmt: 'int' },
-              { key: 'dashVal', label: 'Nominal dashboard', fmt: 'rp' },
+              { key: 'pdf', label: 'PDF', link: 'pdfHref' },
               { key: 'evidence', label: 'Bukti', fmt: 'clip' }, { key: 'flag', label: 'Catatan', fmt: 'clip' },
             ]} />
           </section>
