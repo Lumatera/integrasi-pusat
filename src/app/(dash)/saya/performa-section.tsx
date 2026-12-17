@@ -5,17 +5,17 @@ import { db } from '@/lib/db';
 import { todayWib } from '@/lib/filters';
 import { rp } from '@/lib/format';
 import { commission, earnsCommission, hostTargets, organic } from '@/lib/live-commission';
-import { loadLiveMonth } from '../live/_lib/data';
+import { loadLiveMonthFinal } from '../live/_lib/data';
 import { bulanLabel, shiftMonth } from './_lib';
 
 // Performa host di Beranda portal: omzet (bukan dasar organik), target, gap ke target, perkiraan komisi (Full-Time/Freelance saja), dan sesi live.
-// Komisi tetap memakai rumus Komisi Live (brief v5); host hanya melihat barisnya sendiri.
+// Komisi tetap memakai rumus Komisi Live (brief v5); host hanya melihat barisnya sendiri. Bulan yang sudah dikunci memakai salinan finalnya.
 export async function PerformaSection({ host, month, href }: { host: string; month: string; href: (m: string) => string }) {
   const [y, mo] = month.split('-').map(Number);
   const daysInMonth = new Date(Date.UTC(y, mo, 0)).getUTCDate();
   const last = `${month}-${String(daysInMonth).padStart(2, '0')}`;
-  const [d, ss] = await Promise.all([
-    loadLiveMonth(month),
+  const [{ d }, ss] = await Promise.all([
+    loadLiveMonthFinal(month, false),
     db().from('live_sessions_host').select('platform, session_id, title, start_time, duration_min, gmv, orders, viewers, peak_viewers')
       .eq('host_code', host).gte('session_date', `${month}-01`).lte('session_date', last).order('start_time', { ascending: false }).limit(300),
   ]);

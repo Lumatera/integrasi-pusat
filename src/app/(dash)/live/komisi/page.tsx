@@ -1,22 +1,25 @@
 import Link from 'next/link';
 import { canEditModule, requirePage } from '@/lib/access';
-import { loadPayees, payeeKey, payeeLine } from '@/lib/live-payees';
+import { payeeKey, payeeLine } from '@/lib/live-payees';
+import { ActionForm } from '@/components/action-form';
 import { Kpi } from '@/components/kpi';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
-import { pct, rp } from '@/lib/format';
+import { dateTime, pct, rp } from '@/lib/format';
 import { SHIFT_WAJIB_DEFAULT, WORK_TYPE_LABEL, liveCommissionMonth, type WorkType } from '@/lib/live-commission';
-import { loadLiveMonth, monthLabel, monthOf } from '../_lib/data';
+import { loadLiveMonthFinal, monthLabel, monthOf } from '../_lib/data';
+import { lockLiveMonth, unlockLiveMonth } from './actions';
 import { parseFilters } from '@/lib/filters';
 
 export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/komisi'>) {
   const me = await requirePage('live', 'komisi');
   const mask = me.ceo || !canEditModule(me, 'live');
+  const canFinal = !me.ceo && canEditModule(me, 'live');
   const f = parseFilters(await searchParams);
   const month = monthOf(f.to);
-  let d;
-  let payees: Awaited<ReturnType<typeof loadPayees>>;
-  try { [d, payees] = await Promise.all([loadLiveMonth(month), loadPayees()]); } catch (e) { return <><PageHead title="Komisi Live" /><ErrorPanel error={e} /></>; }
+  let data: Awaited<ReturnType<typeof loadLiveMonthFinal>>;
+  try { data = await loadLiveMonthFinal(month); } catch (e) { return <><PageHead title="Komisi Live" /><ErrorPanel error={e} /></>; }
+  const { d, lock, payees } = data;
   const { c, tg, wtOf, ads, lead } = liveCommissionMonth(d);
   const s = c.summary;
   const missing: string[] = [];
@@ -37,9 +40,13 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
         <span className="row" style={{ gap: 12, alignItems: 'center' }}>
           <Link className="small" href={`/live/pengaturan?bulan=${month}`}>Atur target, kehadiran, biaya iklan, dan parameter</Link>
           <Link className="small" href={`/live/pengaturan?bulan=${month}&tab=rekening`}>Atur rekening penerima</Link>
-          <a className="btn ghost" href={`/live/komisi/export?bulan=${month}`} target="_blank" rel="noopener">Unduh PDF · draf</a>
+          <a className={lock ? 'btn' : 'btn ghost'} href={`/live/komisi/export?bulan=${month}`} target="_blank" rel="noopener">{lock ? 'Unduh PDF Final' : 'Unduh PDF · draf'}</a>
+          {canFinal ? (lock
+            ? <ActionForm action={unlockLiveMonth} submit="Buka kunci" inline danger confirmText={`Buka kunci Komisi Live ${monthLabel(month)}? Angka dan rekening akan kembali mengikuti data terbaru.`}><input type="hidden" name="month" value={month} /></ActionForm>
+            : <ActionForm action={lockLiveMonth} submit="Kunci & finalkan" inline confirmText={`Kunci Komisi Live ${monthLabel(month)}? Angka dan rekening penerima disalin dan tidak berubah lagi sampai kunci dibuka.`}><input type="hidden" name="month" value={month} /></ActionForm>) : null}
         </span>
       </div>
+      {lock ? <div className="notice" role="status">Final: dikunci oleh {lock.locked_by ?? '-'} pada {dateTime(lock.locked_at)} WIB. Angka dan rekening di halaman ini serta PDF Final memakai salinan saat dikunci; perubahan di Pengaturan Live tidak memengaruhinya sampai kunci dibuka.</div> : null}
       {missing.length ? <div className="notice" role="status">Data belum lengkap: {missing.join(', ')}. Komisi yang bergantung pada data itu tampil kosong, bukan 0.</div> : null}
       <section className="kpis">
         <Kpi lead label="Total omzet live" cur={c.rows.reduce((t, r) => t + r.totalOmzet, 0)} f="rp" note="TikTok + Shopee, semua host" />

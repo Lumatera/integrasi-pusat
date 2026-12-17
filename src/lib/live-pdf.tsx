@@ -1,14 +1,19 @@
 import { Document, Page, Text, View, renderToBuffer } from '@react-pdf/renderer';
 import { SHIFT_WAJIB_DEFAULT, WORK_TYPE_LABEL, liveCommissionMonth, shiftWajib, type LiveMonthInput, type WorkType } from '@/lib/live-commission';
 import { intTxt, makeKit, money, moneyOrDash, pctTxt, wib, type Cell } from '@/lib/pdf-kit';
+import { maskAccount, payeeKey, type Payee } from '@/lib/live-payees';
 
-// PDF "Hasil Perhitungan Komisi Live · Review Tim" untuk satu bulan. Angka dihitung dengan
-// liveCommissionMonth() yang sama dengan halaman Komisi Live. Live belum punya fitur kunci,
-// jadi dokumen selalu berstatus draf (data live).
+// PDF "Hasil Perhitungan Komisi Live" untuk satu bulan. Angka dihitung dengan liveCommissionMonth() yang sama
+// dengan halaman Komisi Live. Bila bulan sudah dikunci (live_commission_locks), dokumen berstatus Final dan
+// memakai salinan data + rekening saat dikunci; selain itu draf dari data live.
 
 export interface LivePdfInput {
   month: string;
   d: Omit<LiveMonthInput, 'hosts'> & { hosts: { code: string; name: string | null; work_type?: string | null }[] };
+  lock?: { locked_by: string | null; locked_at: string } | null;
+  payees?: Map<string, Payee>;
+  // true: nomor rekening disamarkan (CEO / peninjau bukan editor Live)
+  mask?: boolean;
 }
 
 const { s, Table, Section } = makeKit({ accent: '#a3245b', head: '#f7ecf1', card: '#fbf5f8', line: '#d8bfca' });
@@ -16,7 +21,7 @@ const { s, Table, Section } = makeKit({ accent: '#a3245b', head: '#f7ecf1', card
 const ratio = (v: number | null | undefined) => (v == null ? '-' : v.toLocaleString('id-ID', { maximumFractionDigits: 2 }));
 const SRC: Record<string, string> = { manual: 'manual', histori: 'histori', belum: 'belum' };
 
-function LivePdf({ month, d }: LivePdfInput) {
+function LivePdf({ month, d, lock = null, payees, mask = true }: LivePdfInput) {
   const { c, tg, wtOf, ads, lead } = liveCommissionMonth(d);
   const sm = c.summary;
   const p = d.params;
@@ -45,6 +50,19 @@ function LivePdf({ month, d }: LivePdfInput) {
   if (ads?.tt_total == null) missing.push('biaya iklan TikTok');
   if (!d.attendance.length) missing.push('kehadiran host');
 
+  // Daftar transfer: host berkomisi dengan nominal > 0, lalu leader
+  const acct = (pv: Payee | undefined): Cell[] => [pv?.bank_name ?? '-', pv?.account_no ? (mask ? maskAccount(pv.account_no) ?? '-' : pv.account_no) : 'belum diisi', pv?.account_name ?? '-'];
+  const transfer: { who: Cell; amt: number; pv: Payee | undefined }[] = [
+    ...rows.filter((r) => r.eligible && (r.total ?? 0) > 0).map((r) => ({ who: who(r.host, 'Host'), amt: r.total ?? 0, pv: payees?.get(payeeKey('host', r.host)) })),
+    ...lead.rows.filter((r) => (r.dibayar ?? 0) > 0).map((r) => {
+      const pv = payees?.get(payeeKey('leader', r.name));
+      return { who: { main: r.name.toUpperCase(), sub: [pv?.full_name, `Leader · porsi ${pctTxt(r.porsi, 0)}`].filter(Boolean).join(' · ') }, amt: r.dibayar ?? 0, pv };
+    }),
+  ];
+  const transferRows: Cell[][] = transfer.map((t) => [t.who, money(t.amt), ...acct(t.pv)]);
+  const transferTotal = transfer.reduce((a, t) => a + t.amt, 0);
+  const rekKosong = transfer.filter((t) => !t.pv?.account_no).length;
+
   const komisiRows: Cell[][] = rows.map((r) => [
     who(r.host, `${tipe(r.host)}${r.eligible ? '' : ' · tanpa komisi'}`),
     money(r.dasar), pctTxt(r.capaian), ratio(r.pengali), moneyOrDash(r.komisiUtama), moneyOrDash(r.bonus), moneyOrDash(r.total),
@@ -55,8 +73,8 @@ function LivePdf({ month, d }: LivePdfInput) {
     <Document title={`Hasil Perhitungan Komisi Live ${month}`} author="Pusat Integrasi" creator="Pusat Integrasi">
       <Page size="A4" orientation="landscape" style={s.page}>
         <View style={s.band} />
-        <Text style={s.title}>Hasil Perhitungan Komisi Live · Review Tim</Text>
-        <Text style={s.subtitle}>Scentplus Live Commerce · Periode {month} · Draf (data live)</Text>
+        <Text style={s.title}>Hasil Perhitungan Komisi Live · {lock ? 'Final' : 'Review Tim'}</Text>
+        <Text style={s.subtitle}>Scentplus Live Commerce · Periode {month} · {lock ? `Final, dikunci ${wib(lock.locked_at)} WIB` : 'Draf (data live)'}</Text>
         <View style={s.cards}>
           {cards.map(([label, value, note]) => (
             <View key={label} style={s.card4}>
@@ -67,7 +85,7 @@ function LivePdf({ month, d }: LivePdfInput) {
           ))}
         </View>
         <Text style={s.meta}><Text style={s.b}>Nomor referensi: </Text>LIVE-{month}</Text>
-        <Text style={s.meta}><Text style={s.b}>Status dokumen: </Text>Untuk review tim - angka mengikuti data live saat diunduh</Text>
+        <Text style={s.meta}><Text style={s.b}>Status dokumen: </Text>{lock ? `Final - angka dan rekening dikunci oleh ${lock.locked_by ?? '-'}, untuk persetujuan dan pembayaran` : 'Untuk review tim - angka mengikuti data live saat diunduh'}</Text>
         <Text style={s.meta}><Text style={s.b}>Rumus: </Text>komisi utama = dasar organik x tarif {pctTxt(p.tarif_utama)} x pengali capaian x faktor divisi; ditambah bonus kehadiran.</Text>
         {missing.length ? <Text style={[s.meta, { color: '#a3245b' }]}><Text style={s.b}>Data belum lengkap: </Text>{missing.join(', ')}. Komisi yang bergantung pada data itu tertulis &quot;-&quot;.</Text> : null}
       </Page>
@@ -93,6 +111,19 @@ function LivePdf({ month, d }: LivePdfInput) {
           Dibayar dari sisa anggaran setelah komisi host ({money(sm.sisa)}); bila tidak cukup, sisa itu dibagi dengan porsi yang sama.{lead.dipotong ? ' Bulan ini hasil hitung melebihi sisa anggaran, jadi dibayar sebatas sisa.' : ''}
         </Text>
       </Section>
+
+      {payees ? (
+        <Section title="Rekening penerima">
+          <Table rows={[...transferRows, [{ main: 'TOTAL TRANSFER' }, money(transferTotal), '', '', '']]} cols={[
+            { label: 'Penerima', w: 28 }, { label: 'Jumlah transfer (Rp)', w: 18, right: true, bold: true, shade: true }, { label: 'Bank', w: 14 },
+            { label: 'Nomor rekening', w: 18 }, { label: 'Nama pemilik rekening', w: 22 },
+          ]} />
+          <Text style={s.foot}>
+            Host Full-Time dan Freelance dengan komisi di atas 0, ditambah leader.{rekKosong ? ` ${rekKosong} penerima belum punya rekening; lengkapi di Pengaturan Live${lock ? ', lalu buka dan kunci ulang periode ini' : ''}.` : ''}
+            {mask ? ' Nomor rekening disamarkan untuk peninjau; nomor lengkap ada di dokumen yang diunduh leader Live.' : ''}
+          </Text>
+        </Section>
+      ) : null}
 
       <Section title="Dasar perhitungan">
         <Table cols={[{ label: 'Keterangan', w: 58 }, { label: 'Nilai', w: 42 }]} rows={[
@@ -154,7 +185,8 @@ function LivePdf({ month, d }: LivePdfInput) {
           ['Perusahaan', 'Scentplus'],
           ['Divisi', 'Live Commerce'],
           ['Periode', month],
-          ['Status data', 'Draf (data live)'],
+          ['Status data', lock ? `Final, dikunci oleh ${lock.locked_by ?? '-'}` : 'Draf (data live)'],
+          ['Dikunci pada', lock ? `${wib(lock.locked_at)} WIB` : '-'],
           ['Jumlah host', `${c.rows.length} (${c.rows.filter((r) => r.eligible).length} berkomisi)`],
           ['Dibuat pada', `${wib(now)} WIB`],
           ['Mata uang', 'IDR'],
