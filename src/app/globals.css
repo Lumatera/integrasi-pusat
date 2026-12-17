@@ -984,3 +984,5 @@ dialog.cm::backdrop { background: rgba(10,14,25,.55); }
 .set-dl dt { color: var(--muted); }
 .set-dl dd { margin: 0; }
 @media (max-width: 560px) { .set-att { grid-template-columns: repeat(3, minmax(0, 1fr)); } .set-fields { grid-template-columns: 1fr; } }
+.set-card .row { flex-wrap: wrap; }
+.set-card :is(input:not([type='checkbox']):not([type='radio']), select) { max-width: 100%; }

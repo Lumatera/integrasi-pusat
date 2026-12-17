@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { requirePage } from '@/lib/access';
 import { ACCESS_MODULES } from '@/lib/modules';
 import { ActionForm } from '@/components/action-form';
@@ -39,181 +40,226 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
     const { data: clients } = await db().from('api_clients').select('id, name, key_prefix, scopes, active, created_at, last_used_at').order('created_at');
     const required = ((data ?? []).find((r) => r.key === 'required_scopes')?.value ?? {}) as Record<string, string[]>;
     const get = (k: string) => (data ?? []).find((r) => r.key === k)?.value ?? {};
+    const badConns = (conns ?? []).filter((c) => c.status !== 'aktif' || !c.app_secret_vault_name).length;
+    const tabs = [
+      { key: 'umum', label: 'Umum' },
+      { key: 'koneksi', label: 'Koneksi', count: badConns || null, warn: badConns > 0 },
+      { key: 'akun', label: 'Akun', count: pending.length || null, warn: pending.length > 0 },
+      { key: 'divisi', label: 'Divisi & modul' },
+      { key: 'sumber', label: 'Sumber data' },
+      { key: 'api', label: 'Kunci API' },
+    ];
+    // Hasil OAuth kembali ke /settings?connected=… atau ?oauth_error=…: langsung buka tab Koneksi
+    const tabKey = typeof sp.tab === 'string' && tabs.some((t) => t.key === sp.tab) ? sp.tab : sp.oauth_error || sp.connected ? 'koneksi' : 'umum';
+    const tabHref = (k: string) => `/settings?tab=${k}`;
     return (
       <>
-        <PageHead title="Settings" desc="Bobot health score, threshold alert, dan zona waktu. HPP dan harga dikelola di SKU & Bundling."
+        <PageHead title="Settings" desc="Pengaturan sistem: health score dan alert, koneksi toko, akun dan akses, modul per divisi, sumber data luar, dan kunci API."
           updated={(data ?? []).reduce((m, r) => (r.updated_at > m ? r.updated_at : m), '')} />
-        <section className="panel stack">
-          <SettingsForm weights={get('health_weights') as Record<string, number>} thresholds={get('alert_thresholds') as Record<string, number>}
-            labels={(conns ?? []).filter((c) => c.marketplace !== 'wacommerce').map((c) => c.label)} required={required} />
-        </section>
-        {sp.oauth_error ? <div className="notice" role="alert">Otorisasi gagal: {String(sp.oauth_error)}</div> : null}
-        {sp.connected ? <div className="notice" role="status">Otorisasi berhasil. Scope yang diberikan tampil di tabel di bawah setelah token tersimpan.</div> : null}
-        <section className="panel stack">
-          <h2>Koneksi toko</h2>
-          <p className="small muted">
-            Hubungkan atau otorisasi ulang tiap aplikasi API. Koneksi yang sedang aktif tetap aktif selama proses. Setelah scope TikTok ditambah,
-            otorisasi ulang supaya scope baru ikut diberikan. WhatsApp Commerce memakai API key: simpan lewat form Kunci rahasia di bawah, lalu Tes koneksi. Meta Ads memakai access token (disarankan token System User dengan izin ads_read): tambah koneksi Meta Ads, simpan token lewat Kunci rahasia, lalu klik Tes token &amp; tarik data.
-          </p>
-          <div className="table-wrap">
-            <table className="t">
-              <thead><tr><th>Marketplace</th><th>Aplikasi</th><th>Status</th><th>Token sampai</th><th>Scope diberikan</th><th>Scope wajib belum ada</th><th>Otorisasi terakhir</th><th>Kunci</th><th><span className="sr-only">Aksi</span></th></tr></thead>
-              <tbody>
-                {(conns ?? []).map((c) => {
-                  const granted: string[] = Array.isArray(c.granted_scopes) ? c.granted_scopes.map(String) : [];
-                  const missing = (required[c.label] ?? []).filter((x) => !granted.includes(x));
-                  const oauth = c.marketplace !== 'wacommerce' && c.marketplace !== 'meta_ads';
-                  return (
-                    <tr key={c.id}>
-                      <td>{c.marketplace}</td>
-                      <td>{c.label}</td>
-                      <td><span className={`tag ${c.status === 'aktif' ? 'ok' : 'bad'}`}>{c.status}</span></td>
-                      <td className="nowrap small">{dateTime(c.token_expires_at)}</td>
-                      <td className="small">{c.granted_scopes == null ? <span className="muted">{c.marketplace === 'shopee' ? 'tidak disediakan API Shopee' : 'belum tercatat (terisi saat refresh token berikutnya)'}</span> : <span title={granted.join(', ')}>{granted.length} scope</span>}</td>
-                      <td className="small">{missing.length ? <span className="neg">{missing.join(', ')}</span> : <span className="muted">–</span>}</td>
-                      <td className="nowrap small">{dateTime(c.authorized_at)}</td>
-                      <td className="small">{c.app_secret_vault_name ? 'tersimpan' : <span className="neg">belum ada</span>}</td>
-                      <td>
-                        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                          {oauth ? <AuthorizeButton id={c.id} label={c.status === 'aktif' ? 'Otorisasi ulang' : 'Hubungkan'} /> : c.marketplace === 'meta_ads' ? <MetaTestButton id={c.id} /> : <WaTestButton id={c.id} />}
-                          <DeleteButton kind="connection" id={c.id} name={c.label || c.marketplace} />
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <h3>Tambah koneksi</h3>
-          <AddConnectionForm />
-          <h3>Kunci rahasia</h3>
-          <p className="small muted">Partner Key, App Secret, atau API key WhatsApp disimpan di Vault dan tidak pernah ditampilkan lagi. Service ID khusus TikTok.</p>
-          <SecretForm conns={(conns ?? []).map((c) => ({ id: c.id, name: `${c.label || c.marketplace} (${c.marketplace}, ${c.environment})` }))} />
-          <h3>Push Key webhook Shopee</h3>
-          <p className="small muted">URL webhook: <code>https://integrasi-pusat.vercel.app/webhooks/shopee</code></p>
-          <PushKeyForm />
-          <p className="small muted">Zona waktu: Asia/Jakarta (WIB). Mata uang: IDR saja, data selain IDR ditolak dan dicatat. Push stok ke marketplace: <b>nonaktif</b>, hanya diaktifkan atas permintaan.</p>
-        </section>
-        <section className="panel stack" id="permintaan-akun">
-          <h2>Permintaan akun{pending.length ? ` (${pending.length})` : ''}</h2>
-          <p className="small muted">
-            Pendaftaran dari halaman /daftar. Akun belum bisa masuk sampai disetujui. Pilih divisi dan peran, atau tautkan ke host untuk akun portal Saya.
-            Permintaan yang tidak diproses dalam {PENDING_DAYS} hari terhapus otomatis.
-          </p>
-          {pending.length ? (
-            <div className="table-wrap">
-              <table className="t">
-                <thead><tr><th>Pendaftar</th><th>Kontak</th><th>Diminta</th><th>Dikirim</th><th>Setujui sebagai</th><th><span className="sr-only">Tolak</span></th></tr></thead>
-                <tbody>
-                  {pending.map((u) => (
-                    <tr key={u.id}>
-                      <td><b>{u.full_name ?? u.username}</b><br /><span className="small muted">{u.username}</span></td>
-                      <td className="small">{u.email ?? ''}{u.email && u.phone ? <br /> : null}{u.phone ? `+${u.phone}` : ''}</td>
-                      <td className="small">{u.signup_division ? divName(u.signup_division) : 'Belum tahu'}{u.signup_note ? <><br /><span className="muted">{u.signup_note}</span></> : null}</td>
-                      <td className="nowrap small">{dateTime(u.created_at)}</td>
-                      <td><ApproveForm id={u.id} division={u.signup_division} divisions={divisions ?? []} hosts={freeHosts} canDev={canDev} /></td>
-                      <td><RejectForm id={u.id} name={u.username} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        <nav className="tabs set-tabs" aria-label="Bagian Settings">
+          {tabs.map((t) => (
+            <Link key={t.key} href={tabHref(t.key)} aria-current={t.key === tabKey ? 'page' : undefined}>
+              {t.label}{t.count ? <span className={`set-count${t.warn ? ' warn' : ''}`}>{t.count}</span> : null}
+            </Link>
+          ))}
+        </nav>
+
+        {tabKey === 'umum' ? (
+          <section className="panel stack">
+            <div className="panel-head"><h2>Health score &amp; alert</h2><p>Bobot health score, threshold alert, dan scope wajib per aplikasi. HPP dan harga dikelola di SKU &amp; Bundling.</p></div>
+            <SettingsForm weights={get('health_weights') as Record<string, number>} thresholds={get('alert_thresholds') as Record<string, number>}
+              labels={(conns ?? []).filter((c) => c.marketplace !== 'wacommerce').map((c) => c.label)} required={required} />
+            <div className="set-kpis">
+              <div><span>Zona waktu</span><b>Asia/Jakarta (WIB)</b></div>
+              <div><span>Mata uang</span><b>IDR saja</b></div>
+              <div><span>Push stok ke marketplace</span><b>Nonaktif</b></div>
             </div>
-          ) : <p className="small muted">Tidak ada permintaan yang menunggu.</p>}
-          <h3>Link undangan</h3>
-          <p className="small muted">Orang yang mendaftar lewat link undangan langsung aktif dengan divisi dan peran dari undangan. Satu link untuk satu orang.</p>
-          <InviteForm divisions={divisions ?? []} hosts={freeHosts} />
-          {invites?.length ? (
-            <div className="table-wrap">
-              <table className="t">
-                <thead><tr><th>Untuk</th><th>Catatan</th><th>Dibuat</th><th>Berlaku sampai</th><th><span className="sr-only">Aksi</span></th></tr></thead>
-                <tbody>
+            <p className="small muted">Data selain IDR ditolak dan dicatat. Push stok hanya diaktifkan atas permintaan.</p>
+          </section>
+        ) : null}
+
+        {tabKey === 'koneksi' ? (<>
+          {sp.oauth_error ? <div className="notice" role="alert">Otorisasi gagal: {String(sp.oauth_error)}</div> : null}
+          {sp.connected ? <div className="notice" role="status">Otorisasi berhasil. Scope yang diberikan tampil di kartu koneksi setelah token tersimpan.</div> : null}
+          <section className="panel stack">
+            <div className="panel-head">
+              <h2>Koneksi toko</h2>
+              <p>{(conns ?? []).length} koneksi</p>
+            </div>
+            <p className="small muted">
+              Hubungkan atau otorisasi ulang tiap aplikasi API; koneksi aktif tetap jalan selama proses. Setelah scope TikTok ditambah, otorisasi ulang supaya scope baru ikut.
+              WhatsApp Commerce dan Meta Ads memakai kunci: simpan di Kunci rahasia, lalu tes.
+            </p>
+            <div className="set-grid wide">
+              {(conns ?? []).map((c) => {
+                const granted: string[] = Array.isArray(c.granted_scopes) ? c.granted_scopes.map(String) : [];
+                const missing = (required[c.label] ?? []).filter((x) => !granted.includes(x));
+                const oauth = c.marketplace !== 'wacommerce' && c.marketplace !== 'meta_ads';
+                return (
+                  <article key={c.id} className="set-card">
+                    <div className="set-card-head">
+                      <div><b className="set-code">{c.label || c.marketplace}</b><div className="small muted">{c.marketplace} · {c.environment}</div></div>
+                      <span className={`tag ${c.status === 'aktif' ? 'ok' : 'bad'}`}>{c.status}</span>
+                    </div>
+                    <dl className="set-dl">
+                      <dt>Token sampai</dt><dd>{dateTime(c.token_expires_at)}</dd>
+                      <dt>Otorisasi</dt><dd>{dateTime(c.authorized_at)}</dd>
+                      <dt>Scope</dt><dd>{c.granted_scopes == null ? <span className="muted">{c.marketplace === 'shopee' ? 'tidak disediakan API Shopee' : 'tercatat saat refresh berikutnya'}</span> : <span title={granted.join(', ')}>{granted.length} scope</span>}</dd>
+                      <dt>Kunci</dt><dd>{c.app_secret_vault_name ? 'tersimpan' : <span className="neg">belum ada</span>}</dd>
+                    </dl>
+                    {missing.length ? <div className="small neg">Scope wajib belum ada: {missing.join(', ')}</div> : null}
+                    {c.last_error ? <div className="small neg" title={c.last_error}>Error terakhir: {String(c.last_error).slice(0, 140)}</div> : null}
+                    <div className="set-card-foot row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                      {oauth ? <AuthorizeButton id={c.id} label={c.status === 'aktif' ? 'Otorisasi ulang' : 'Hubungkan'} /> : c.marketplace === 'meta_ads' ? <MetaTestButton id={c.id} /> : <WaTestButton id={c.id} />}
+                      <DeleteButton kind="connection" id={c.id} name={c.label || c.marketplace} />
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+          <div className="grid grid-2">
+            <section className="panel stack">
+              <div className="panel-head"><h2>Tambah koneksi</h2></div>
+              <AddConnectionForm />
+            </section>
+            <section className="panel stack">
+              <div className="panel-head"><h2>Kunci rahasia</h2></div>
+              <p className="small muted">Partner Key, App Secret, atau API key disimpan di Vault dan tidak pernah ditampilkan lagi. Service ID khusus TikTok.</p>
+              <SecretForm conns={(conns ?? []).map((c) => ({ id: c.id, name: `${c.label || c.marketplace} (${c.marketplace}, ${c.environment})` }))} />
+            </section>
+          </div>
+          <section className="panel stack">
+            <div className="panel-head"><h2>Push Key webhook Shopee</h2><p>URL webhook: <code>https://integrasi-pusat.vercel.app/webhooks/shopee</code></p></div>
+            <PushKeyForm />
+          </section>
+        </>) : null}
+
+        {tabKey === 'akun' ? (<>
+          <section className="panel stack" id="permintaan-akun">
+            <div className="panel-head">
+              <h2>Permintaan akun{pending.length ? ` (${pending.length})` : ''}</h2>
+              <p>Terhapus otomatis bila tidak diproses dalam {PENDING_DAYS} hari</p>
+            </div>
+            <p className="small muted">Pendaftaran dari halaman /daftar. Akun belum bisa masuk sampai disetujui. Pilih divisi dan peran, atau tautkan ke host untuk akun portal Saya.</p>
+            {pending.length ? (
+              <div className="set-grid wide">
+                {pending.map((u) => (
+                  <article key={u.id} className="set-card">
+                    <div className="set-card-head">
+                      <div><b className="set-code">{u.full_name ?? u.username}</b><div className="small muted">{u.username}</div></div>
+                      <span className="small muted">{dateTime(u.created_at)}</span>
+                    </div>
+                    <dl className="set-dl">
+                      <dt>Kontak</dt><dd>{[u.email, u.phone ? `+${u.phone}` : null].filter(Boolean).join(' · ') || '–'}</dd>
+                      <dt>Minta divisi</dt><dd>{u.signup_division ? divName(u.signup_division) : 'Belum tahu'}</dd>
+                      {u.signup_note ? <><dt>Catatan</dt><dd>{u.signup_note}</dd></> : null}
+                    </dl>
+                    <ApproveForm id={u.id} division={u.signup_division} divisions={divisions ?? []} hosts={freeHosts} canDev={canDev} />
+                    <div className="set-card-foot"><RejectForm id={u.id} name={u.username} /></div>
+                  </article>
+                ))}
+              </div>
+            ) : <div className="empty">Tidak ada permintaan yang menunggu.</div>}
+          </section>
+
+          <section className="panel stack">
+            <div className="panel-head"><h2>Akun &amp; akses</h2><p>{users.length} akun aktif</p></div>
+            <p className="small muted">Developer dan Superadmin membuka semua modul. Anggota divisi hanya membuka modul divisinya: Leader melihat dan mengubah, Staff hanya melihat. Modul Sistem hanya untuk Developer dan Superadmin.</p>
+            <div className="set-grid wide">
+              {users.map((u) => (
+                <article key={u.id} className="set-card">
+                  <div className="set-card-head">
+                    <div><b className="set-code">{u.username}</b>{u.id === session.adminId ? <span className="small muted"> (kamu)</span> : null}<div className="small muted">{u.full_name ?? ''}{u.host_code ? ` · host ${u.host_code}` : ''}</div></div>
+                    <span className="small muted">{dateTime(u.created_at)}</span>
+                  </div>
+                  <UserAccessForm id={u.id} role={u.role} division={u.division} divisionRole={u.division_role} divisions={divisions ?? []} canDev={canDev} />
+                  <ContactForm id={u.id} phone={u.phone} email={u.email} compact />
+                  <div className="set-card-foot">
+                    {u.id === session.adminId ? <span className="small muted">akun aktif</span> : <div className="row" style={{ gap: 6, alignItems: 'flex-start', flexWrap: 'wrap' }}><ResetLinkButton id={u.id} /><DeleteButton kind="user" id={u.id} name={u.username} /></div>}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <div className="grid grid-2">
+            <section className="panel stack">
+              <div className="panel-head"><h2>Tambah akun</h2></div>
+              <AddUserForm divisions={divisions ?? []} canDev={canDev} />
+            </section>
+            <section className="panel stack">
+              <div className="panel-head"><h2>Link undangan</h2></div>
+              <p className="small muted">Pendaftar lewat link undangan langsung aktif dengan divisi dan peran dari undangan. Satu link untuk satu orang.</p>
+              <InviteForm divisions={divisions ?? []} hosts={freeHosts} />
+              {invites?.length ? (
+                <ul className="set-list">
                   {invites.map((i) => (
-                    <tr key={i.id}>
-                      <td>{i.host_code ? `Host ${i.host_code}` : `${divName(i.division)} · ${i.division_role === 'leader' ? 'Leader' : 'Staff'}`}</td>
-                      <td className="small">{i.note ?? '–'}</td>
-                      <td className="nowrap small">{dateTime(i.created_at)}</td>
-                      <td className="nowrap small">{dateTime(i.expires_at)}</td>
-                      <td><RevokeInviteButton id={i.id} /></td>
-                    </tr>
+                    <li key={i.id}>
+                      <span className="small"><b>{i.host_code ? `Host ${i.host_code}` : `${divName(i.division)} · ${i.division_role === 'leader' ? 'Leader' : 'Staff'}`}</b>{i.note ? ` · ${i.note}` : ''}<br /><span className="muted">berlaku sampai {dateTime(i.expires_at)}</span></span>
+                      <RevokeInviteButton id={i.id} />
+                    </li>
                   ))}
-                </tbody>
-              </table>
+                </ul>
+              ) : null}
+            </section>
+          </div>
+
+          <section className="panel stack">
+            <div className="panel-head"><h2>Ganti password akun kamu</h2></div>
+            <ChangePasswordForm />
+          </section>
+        </>) : null}
+
+        {tabKey === 'divisi' ? (
+          <section className="panel stack">
+            <div className="panel-head"><h2>Modul per divisi</h2><p>Sub-modul Keuangan hanya untuk Leader</p></div>
+            <p className="small muted">Centang modul yang boleh dibuka tiap divisi.</p>
+            <DivisionModulesForm divisions={divisions ?? []} modules={ACCESS_MODULES} current={(dm ?? []).map((r) => `${r.division}:${r.module}`)} />
+          </section>
+        ) : null}
+
+        {tabKey === 'sumber' ? (
+          <section className="panel stack">
+            <div className="panel-head"><h2>Sumber data luar</h2><p>Sinkron terakhir {dateTime(extRun?.started_at)}</p></div>
+            <p className="small muted">Disalin satu arah tiap jam (menit ke-17) ke Integrasi; Integrasi tidak pernah menulis ke sumber.</p>
+            <div className="set-grid wide">
+              <article className="set-card">
+                <div className="set-card-head"><b className="set-code">Performance Ads</b><span className="tag">diputus</span></div>
+                <p className="small muted">Diputus 16 Des 2026: target iklan dari Target Ads, realisasi dari API sendiri. Data lama disimpan sebagai arsip.</p>
+              </article>
+              <article className="set-card">
+                <div className="set-card-head"><b className="set-code">wacommerce-kol</b>{extStatus?.ext_kol_service_key ? <span className="tag ok">kunci tersimpan</span> : <span className="tag bad">kunci belum ada</span>}</div>
+                <p className="small muted">CRM KOL: KOL, akun sosial, kampanye, konten, seeding, pembayaran.</p>
+                <ActionForm action={saveExtSecretAction} submit="Simpan kunci & sinkron">
+                  <input type="hidden" name="name" value="ext_kol_service_key" />
+                  <label className="lf">Service role key<input name="value" type="password" placeholder="Supabase wacommerce-kol → Project Settings → API Keys" autoComplete="off" required /></label>
+                </ActionForm>
+                <div className="set-card-foot"><ActionForm action={extSyncNowAction} submit="Sinkron sekarang" inline /></div>
+              </article>
             </div>
-          ) : null}
-        </section>
-        <section className="panel stack">
-          <h2>Akun & akses</h2>
-          <p className="small muted">
-            Developer dan Superadmin bisa membuka semua modul. Anggota divisi hanya membuka modul divisinya: Leader bisa melihat dan mengubah, Staff hanya melihat.
-            Modul Sistem (Health, Decision Center, Settings) hanya untuk Developer dan Superadmin.
-          </p>
-          <div className="table-wrap">
-            <table className="t">
-              <thead><tr><th>Username</th><th>WhatsApp &amp; email (untuk link reset)</th><th>Akses</th><th>Dibuat</th><th><span className="sr-only">Aksi</span></th></tr></thead>
-              <tbody>
-                {users.map((u) => (
-                  <tr key={u.id}>
-                    <td>{u.username}{u.id === session.adminId ? <span className="small muted"> (kamu)</span> : null}</td><td><ContactForm id={u.id} phone={u.phone} email={u.email} compact /></td><td><UserAccessForm id={u.id} role={u.role} division={u.division} divisionRole={u.division_role} divisions={divisions ?? []} canDev={canDev} /></td><td className="nowrap small">{dateTime(u.created_at)}</td>
-                    <td>{u.id === session.adminId ? <span className="small muted">akun aktif</span> : <div className="row" style={{ gap: 6, alignItems: 'flex-start' }}><ResetLinkButton id={u.id} /><DeleteButton kind="user" id={u.id} name={u.username} /></div>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <AddUserForm divisions={divisions ?? []} canDev={canDev} />
-          <h3>Ganti password akun kamu</h3>
-          <ChangePasswordForm />
-        </section>
-        <section className="panel stack">
-          <h2>Sumber data luar</h2>
-          <p className="small muted">
-            Disalin satu arah tiap jam (menit ke-17) ke Integrasi; Integrasi tidak pernah menulis ke sumber. Sinkron terakhir: {dateTime(extRun?.started_at)}.
-          </p>
-          <div className="table-wrap">
-            <table className="t">
-              <thead><tr><th>Sumber</th><th>Isi</th><th>Kunci</th></tr></thead>
-              <tbody>
-                <tr><td>Performance Ads</td><td className="small">Diputus 16 Des 2026: target iklan dari Target Ads, realisasi dari API sendiri. Data lama disimpan sebagai arsip.</td><td><span className="tag">diputus</span></td></tr>
-                <tr><td>wacommerce-kol</td><td className="small">CRM KOL: KOL, akun sosial, kampanye, konten, seeding, pembayaran</td><td>{extStatus?.ext_kol_service_key ? <span className="tag ok">tersimpan</span> : <span className="tag bad">belum</span>}</td></tr>
-              </tbody>
-            </table>
-          </div>
-          <h3>Kunci wacommerce-kol</h3>
-          <p className="small muted">Isi dengan service role (secret) key proyek Supabase wacommerce-kol: Dashboard Supabase → proyek wacommerce-kol → Project Settings → API Keys. Kunci disimpan di Vault dan tidak ditampilkan lagi.</p>
-          <ActionForm action={saveExtSecretAction} submit="Simpan kunci & sinkron" inline>
-            <input type="hidden" name="name" value="ext_kol_service_key" />
-            <input aria-label="Service role key wacommerce-kol" name="value" type="password" placeholder="Service role key wacommerce-kol" autoComplete="off" size={40} required />
-          </ActionForm>
-          <ActionForm action={extSyncNowAction} submit="Sinkron sekarang" inline />
-        </section>
-        <section className="panel stack">
-          <h2>Modul per divisi</h2>
-          <p className="small muted">Centang modul yang boleh dibuka tiap divisi. Sub-modul Keuangan hanya untuk Leader.</p>
-          <DivisionModulesForm divisions={divisions ?? []} modules={ACCESS_MODULES} current={(dm ?? []).map((r) => `${r.division}:${r.module}`)} />
-        </section>
-        <section className="panel stack">
-          <h2>Kunci API untuk sistem lain</h2>
-          <p className="small muted">
-            Untuk sistem yang membaca data lewat API data (lihat <a href="/docs/api/">dokumentasi</a>). Scope tersedia: connections, overview, sync, fx, seller,
-            orders, products, returns, ads, ams, video, live, affiliate, finance, chats (tulis dengan akhiran :read, mis. orders:read).
-          </p>
-          <div className="table-wrap">
-            <table className="t">
-              <thead><tr><th>Nama</th><th>Awalan kunci</th><th>Scope</th><th>Dibuat</th><th>Terakhir dipakai</th><th>Status</th></tr></thead>
-              <tbody>
+          </section>
+        ) : null}
+
+        {tabKey === 'api' ? (
+          <section className="panel stack">
+            <div className="panel-head"><h2>Kunci API untuk sistem lain</h2><p><a href="/docs/api/">Dokumentasi API</a></p></div>
+            <p className="small muted">Scope tersedia: connections, overview, sync, fx, seller, orders, products, returns, ads, ams, video, live, affiliate, finance, chats (akhiran :read, mis. orders:read).</p>
+            {(clients ?? []).length ? (
+              <div className="set-grid wide">
                 {(clients ?? []).map((c) => (
-                  <tr key={c.id}>
-                    <td>{c.name}</td><td><code>{c.key_prefix}…</code></td><td className="small">{(c.scopes ?? []).join(', ')}</td>
-                    <td className="nowrap small">{dateTime(c.created_at)}</td><td className="nowrap small">{dateTime(c.last_used_at)}</td>
-                    <td><span className={`tag ${c.active ? 'ok' : 'bad'}`}>{c.active ? 'aktif' : 'dicabut'}</span></td>
-                  </tr>
+                  <article key={c.id} className="set-card">
+                    <div className="set-card-head"><div><b className="set-code">{c.name}</b><div className="small muted"><code>{c.key_prefix}…</code></div></div><span className={`tag ${c.active ? 'ok' : 'bad'}`}>{c.active ? 'aktif' : 'dicabut'}</span></div>
+                    <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>{(c.scopes ?? []).map((x: string) => <span key={x} className="tag">{x}</span>)}</div>
+                    <dl className="set-dl"><dt>Dibuat</dt><dd>{dateTime(c.created_at)}</dd><dt>Terakhir dipakai</dt><dd>{dateTime(c.last_used_at)}</dd></dl>
+                  </article>
                 ))}
-              </tbody>
-            </table>
-          </div>
-          <ApiClientForm />
-        </section>
+              </div>
+            ) : <div className="empty">Belum ada kunci API.</div>}
+            <h3 className="set-group">Buat kunci baru</h3>
+            <ApiClientForm />
+          </section>
+        ) : null}
       </>
     );
   };

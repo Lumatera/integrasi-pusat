@@ -55,13 +55,13 @@ export function ApiDocs() {
                 <dl className="apidoc-kv"><dt>URL</dt><dd><code>{BASE}/api/mcp</code></dd><dt>Autentikasi</dt><dd>Header <code>Authorization: Bearer</code></dd><dt>Transport</dt><dd>Streamable HTTP, hanya baca</dd></dl>
               </div>
             </div>
-            <p className="small muted">Kedua cara memakai kunci yang sama jenisnya, dibuat di <Link href="/settings">Settings › Sistem konsumer</Link>. Buat satu kunci per sistem/aplikasi agar bisa dicabut terpisah.</p>
+            <p className="small muted">Kedua cara memakai kunci yang sama jenisnya, dibuat di <Link href="/settings?tab=api">Settings › Kunci API</Link>. Buat satu kunci per sistem/aplikasi agar bisa dicabut terpisah.</p>
           </section>
 
           <section className="panel" id="mulai">
             <div className="panel-head"><h2>Mulai cepat</h2></div>
             <ol className="apidoc-steps">
-              <li><b>Buat kunci API.</b> Di <Link href="/settings">Settings › Sistem konsumer</Link>, isi nama sistem dan scope yang dibutuhkan (lihat daftar scope di bawah), lalu salin kunci <code>pi_…</code>. Kunci hanya tampil sekali.</li>
+              <li><b>Buat kunci API.</b> Di <Link href="/settings?tab=api">Settings › Kunci API</Link>, isi nama sistem dan scope yang dibutuhkan (lihat daftar scope di bawah), lalu salin kunci <code>pi_…</code>. Kunci hanya tampil sekali.</li>
               <li><b>Simpan di server Anda</b> sebagai variabel lingkungan, misalnya <code>PI_KEY</code>. Jangan taruh di kode browser atau aplikasi mobile.</li>
               <li><b>Panggil endpoint pertama.</b> <code>/data/v1/connections</code> memberi daftar toko beserta <code>connection_id</code> yang dipakai endpoint lain.</li>
             </ol>

@@ -42,7 +42,7 @@ export default async function HealthPage() {
                 <tr key={String(c.id)}>
                   <td>{String(c.marketplace)}</td>
                   <td>{String(c.label)}</td>
-                  <td><span className={`tag ${statusTone(c.state)}`}>{statusLabel(c.state)}</span>{c.state !== 'connected' ? <> <a className="small" href="/settings">Buka Settings</a></> : null}</td>
+                  <td><span className={`tag ${statusTone(c.state)}`}>{statusLabel(c.state)}</span>{c.state !== 'connected' ? <> <a className="small" href="/settings?tab=koneksi">Buka Settings</a></> : null}</td>
                   <td>{dateTime(c.token_expires_at)}</td>
                   <td><span className="clip small" title={String(c.last_error ?? '')}>{String(c.last_error ?? '–')}</span></td>
                 </tr>

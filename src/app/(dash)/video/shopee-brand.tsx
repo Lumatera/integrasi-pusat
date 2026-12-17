@@ -63,7 +63,7 @@ export async function ShopeeBrandVideo({ periode, qs }: { periode: Periode; qs: 
         <div className="notice" role="alert">
           {stale ? `Data terakhir ditarik ${dateTime(v.fetchedAt)}, sinkronisasi per jam sedang berhenti. ` : null}
           {conn?.last_error ? <>Error terakhir: {conn.last_error} </> : null}
-          <Link href="/settings">Buka Settings › Koneksi</Link>
+          <Link href="/settings?tab=koneksi">Buka Settings › Koneksi</Link>
         </div>
       ) : null}
       <nav className="seg" aria-label="Periode">
