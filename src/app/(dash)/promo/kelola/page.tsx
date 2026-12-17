@@ -4,6 +4,7 @@ import { rpc } from '@/lib/db';
 import { dateOnly, dateTime, rp } from '@/lib/format';
 import { KIND, divisiLabel } from '../_lib';
 import { CampaignRow } from './campaign-row';
+import { isSalesObjective, objectiveLabel } from '@/lib/ads/trend';
 import { PromoRow } from './promo-row';
 import { promoOps } from './ops';
 
@@ -89,14 +90,16 @@ export default async function KelolaPage({ searchParams }: PageProps<'/promo/kel
           <tbody>
             {tt.length ? tt.map((c) => (
               <CampaignRow key={`${c.advertiser_id}-${c.campaign_id}`} platform="tiktok_ads" id={c.campaign_id} account={c.advertiser_id}
-                name={c.name ?? c.campaign_id} status={c.status} canEdit={canAds} canPlan={canPlan}
+                name={c.name ?? c.campaign_id} status={c.status} objective={c.objective} canEdit={canAds} canPlan={canPlan}
                 ops={[c.status === 'ENABLE' ? 'ttads_disable' : 'ttads_enable', 'ttads_budget']}>
                 <td>{c.name ?? c.campaign_id}<div className="small muted">ID {c.campaign_id} · akun {c.advertiser_id}</div></td>
-                <td className="small">{c.objective ?? '–'}</td>
+                <td className="small">{objectiveLabel(c.objective)}{isSalesObjective(c.objective) ? null : <div className="muted">non-penjualan</div>}</td>
                 <td><span className={`chip${c.status === 'ENABLE' ? ' live' : ''}`}>{c.status === 'ENABLE' ? 'menyala' : 'dijeda'}</span></td>
                 <td className="num">{rp(c.spend)}</td>
-                <td className="num">{rp(c.revenue)}</td>
-                <td className="num">{roas(c.spend, c.revenue)}</td>
+                {isSalesObjective(c.objective) ? <>
+                  <td className="num">{rp(c.revenue)}</td>
+                  <td className="num">{roas(c.spend, c.revenue)}</td>
+                </> : <td className="num muted" colSpan={2} title="TikTok tidak melacak omzet untuk tujuan ini">tidak dilacak</td>}
               </CampaignRow>
             )) : <tr><td colSpan={7} className="muted">Tidak ada campaign{q ? ' yang cocok' : ' yang menyala'}.</td></tr>}
           </tbody>

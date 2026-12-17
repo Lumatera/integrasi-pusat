@@ -32,4 +32,21 @@ describe('campaignTrend', () => {
     const s = days([...flat(100_000, 500_000), ...flat(100_000, 500_000)]);
     expect(campaignTrend(s, s[s.length - 1].date).verdict).toBe('kurang_data');
   });
+
+  it('campaign non-penjualan tidak pernah disarankan jeda karena omzet 0', () => {
+    const imp = (n: number) => (d: Day) => ({ ...d, impressions: n });
+    const s = days([...flat(1_500_000, 0), ...flat(1_500_000, 0)]).map(imp(150_000));
+    const t = campaignTrend(s, TODAY, 'BRAND_CONSIDERATION');
+    expect(t.verdict).toBe('non_penjualan');
+    expect(t.cur.cpm).toBe(10_000);
+  });
+  it('campaign non-penjualan dipantau bila CPM naik tajam', () => {
+    const s = days([...flat(1_000_000, 0), ...flat(1_000_000, 0)]).map((d, i) => ({ ...d, impressions: i < 7 ? 200_000 : 100_000 }));
+    expect(campaignTrend(s, TODAY, 'TRAFFIC').verdict).toBe('pantau');
+  });
+  it('objective penjualan atau kosong tetap memakai aturan omzet', () => {
+    const s = days([...flat(100_000, 500_000), ...flat(100_000, 500_000, 4), ...flat(100_000, 0, 3)]);
+    expect(campaignTrend(s, TODAY, 'PRODUCT_SALES').verdict).toBe('turunkan');
+    expect(campaignTrend(s, TODAY, null).verdict).toBe('turunkan');
+  });
 });

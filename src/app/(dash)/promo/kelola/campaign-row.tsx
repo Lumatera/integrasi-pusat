@@ -2,14 +2,14 @@
 
 import { useRef, useState } from 'react';
 import { ActionForm } from '@/components/action-form';
-import { campaignTrend, VERDICT_LABEL, type Verdict } from '@/lib/ads/trend';
+import { campaignTrend, isSalesObjective, objectiveLabel, VERDICT_LABEL, type Verdict } from '@/lib/ads/trend';
 import { campaignDetailAction, mpWriteAction, savePlanAction, type CampaignDetail } from './actions';
 import { OPS, type Op } from './ops';
 
 // Satu baris campaign yang bisa diklik → modal "Performa Detail" (performa 14 hari, rekomendasi tren,
 // budget marketplace vs plan, dan aksi). Data detail baru diambil saat modal dibuka.
 type Props = {
-  platform: 'tiktok_ads' | 'shopee_ads'; id: string; account?: string; name: string; status?: string | null;
+  platform: 'tiktok_ads' | 'shopee_ads'; id: string; account?: string; name: string; status?: string | null; objective?: string | null;
   ops: Op[]; canEdit: boolean; canPlan: boolean; children: React.ReactNode;
 };
 
@@ -18,7 +18,7 @@ const n0 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ?
 const x1 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? 'N/A' : `${v.toFixed(1).replace('.', ',')}×`);
 const pc = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? '' : ` (${v > 0 ? '+' : ''}${Math.round(v)}%)`);
 const todayWib = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
-const TONE: Record<Verdict, string> = { naikkan: 'pos', pertahankan: 'pos', pantau: '', turunkan: 'neg', kurang_data: 'muted' };
+const TONE: Record<Verdict, string> = { naikkan: 'pos', pertahankan: 'pos', pantau: '', turunkan: 'neg', kurang_data: 'muted', non_penjualan: 'muted' };
 
 export function OpForm({ op, id, account, name }: { op: Op; id: string; account?: string; name: string }) {
   const d = OPS[op];
@@ -54,7 +54,7 @@ function Bars({ series }: { series: CampaignDetail['series'] }) {
   );
 }
 
-export function CampaignRow({ platform, id, account, name, status, ops, canEdit, canPlan, children }: Props) {
+export function CampaignRow({ platform, id, account, name, status, objective, ops, canEdit, canPlan, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [data, setData] = useState<CampaignDetail | { error: string } | null>(null);
 
@@ -66,7 +66,8 @@ export function CampaignRow({ platform, id, account, name, status, ops, canEdit,
 
   const today = todayWib();
   const d = data && !('error' in data) ? data : null;
-  const t = d ? campaignTrend(d.series, today) : null;
+  const sales = isSalesObjective(objective);
+  const t = d ? campaignTrend(d.series, today, objective) : null;
   const last7 = d ? d.series.filter((r) => r.date < today).slice(-7) : [];
   const s7 = (k: 'orders' | 'impressions' | 'clicks') => last7.reduce((a, r) => a + (Number(r[k]) || 0), 0);
   const orders = s7('orders'), clicks = s7('clicks'), imp = s7('impressions');
@@ -86,7 +87,7 @@ export function CampaignRow({ platform, id, account, name, status, ops, canEdit,
               <div>
                 <h2 id={`cm-${platform}-${id}`} style={{ margin: 0 }}>Performa Detail</h2>
                 <div>{name}</div>
-                <div className="small muted">{platform === 'tiktok_ads' ? 'TikTok Ads' : 'Iklan manual Shopee'} · ID {id}{status ? ` · ${status === 'ENABLE' ? 'menyala' : status}` : ''}</div>
+                <div className="small muted">{platform === 'tiktok_ads' ? 'TikTok Ads' : 'Iklan manual Shopee'}{objective ? ` · ${objectiveLabel(objective)}` : ''} · ID {id}{status ? ` · ${status === 'ENABLE' ? 'menyala' : status}` : ''}</div>
               </div>
               <button type="button" className="btn ghost" onClick={() => ref.current?.close()} aria-label="Tutup">×</button>
             </div>
@@ -100,14 +101,20 @@ export function CampaignRow({ platform, id, account, name, status, ops, canEdit,
 
               <div className="cm-kpis">
                 <div><span className="small muted">Spend 7h</span><strong>{rp(t.cur.spend)}</strong><span className="small muted">vs {rp(t.prev.spend)}</span></div>
+                {sales ? <>
                 <div><span className="small muted">Omzet 7h</span><strong>{rp(t.cur.revenue)}</strong><span className="small muted">{pc(t.revenueChangePct)}</span></div>
                 <div><span className="small muted">ROAS</span><strong>{x1(t.cur.roas)}</strong><span className="small muted">vs {x1(t.prev.roas)}{pc(t.roasChangePct)}</span></div>
                 <div><span className="small muted">Order 7h</span><strong>{n0(orders)}</strong><span className="small muted">Biaya/order {orders ? rp(t.cur.spend / orders) : 'N/A'}</span></div>
+                </> : <>
+                <div><span className="small muted">CPM (per 1.000 tayangan)</span><strong>{rp(t.cur.cpm)}</strong><span className="small muted">vs {rp(t.prev.cpm)}</span></div>
+                <div><span className="small muted">Biaya per klik</span><strong>{clicks ? rp(t.cur.spend / clicks) : 'N/A'}</strong><span className="small muted">{clicks ? '' : 'klik tidak dihitung untuk campaign ini'}</span></div>
+                <div><span className="small muted">Omzet</span><strong>tidak dilacak</strong><span className="small muted">bukan campaign penjualan</span></div>
+                </>}
                 <div><span className="small muted">Impresi · Klik</span><strong>{n0(imp)} · {n0(clicks)}</strong><span className="small muted">CTR {imp ? `${((clicks / imp) * 100).toFixed(2).replace('.', ',')}%` : 'N/A'}</span></div>
               </div>
 
               <div>
-                <div className="small muted">Omzet (batang) dan spend (garis) per hari, 14 hari</div>
+                <div className="small muted">{sales ? 'Omzet (batang) dan spend (garis) per hari, 14 hari' : 'Spend (garis) per hari, 14 hari; omzet tidak dilacak untuk tujuan ini'}</div>
                 {d!.series.length ? <Bars series={d!.series} /> : <p className="muted small">Belum ada data harian.</p>}
               </div>
 
