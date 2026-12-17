@@ -104,6 +104,124 @@ function addDays(iso: string, delta: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
+interface MasterSkuEntry {
+  code: string;
+  name: string;
+  kind: 'single' | 'bundle';
+  tokens: string[];
+}
+
+const GENERIC_SKU_TOKENS = new Set([
+  'scentplus',
+  'parfum',
+  'perfume',
+  'extrait',
+  'edp',
+  'eau',
+  'de',
+  'box',
+  'free',
+  'promo',
+  'special',
+  'bundle',
+  'bundling',
+  'paket',
+  'catalog',
+  'signature',
+  'merchandise',
+  'ml',
+  '35ml',
+  '50ml',
+  '100ml',
+  '5ml',
+  '10ml',
+  'vial',
+  'tester',
+  'and',
+  'dan',
+  'with',
+  'for',
+  'by',
+]);
+
+function extractSkuTokens(text: string): string[] {
+  return (text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length >= 2 && !GENERIC_SKU_TOKENS.has(t));
+}
+
+async function fetchMasterSkuCatalog(): Promise<MasterSkuEntry[]> {
+  const entries: MasterSkuEntry[] = [];
+  try {
+    const supabase = db();
+    const [{ data: singles }, { data: bundles }] = await Promise.all([
+      supabase
+        .from('sku_single')
+        .select('sku_code,name,status')
+        .eq('status', 'AKTIF')
+        .limit(500)
+        .abortSignal(AbortSignal.timeout(6000)),
+      supabase
+        .from('sku_bundle')
+        .select('bundle_code,name,status')
+        .eq('status', 'AKTIF')
+        .limit(1000)
+        .abortSignal(AbortSignal.timeout(6000)),
+    ]);
+
+    for (const r of (singles ?? []) as Array<{ sku_code?: string; name?: string }>) {
+      const code = String(r.sku_code ?? '').trim();
+      const name = String(r.name ?? '').trim();
+      if (!code || !name) continue;
+      entries.push({ code, name, kind: 'single', tokens: extractSkuTokens(name) });
+    }
+    for (const r of (bundles ?? []) as Array<{ bundle_code?: string; name?: string }>) {
+      const code = String(r.bundle_code ?? '').trim();
+      const name = String(r.name ?? '').trim();
+      if (!code || !name) continue;
+      entries.push({ code, name, kind: 'bundle', tokens: extractSkuTokens(name) });
+    }
+  } catch {
+    // Non-fatal fallback
+  }
+  return entries;
+}
+
+function resolveMasterSku(
+  listingName: string,
+  catalog: MasterSkuEntry[],
+): { code: string; name: string } | null {
+  if (!listingName || catalog.length === 0) return null;
+  const listingTokens = new Set(extractSkuTokens(listingName));
+  if (listingTokens.size === 0) return null;
+
+  let best: MasterSkuEntry | null = null;
+  let bestScore = 0;
+
+  for (const sku of catalog) {
+    if (sku.tokens.length === 0) continue;
+    let matched = 0;
+    for (const t of sku.tokens) {
+      if (listingTokens.has(t)) matched += 1;
+    }
+    if (matched === 0) continue;
+
+    // Require strong overlap; prefer single SKUs slightly when score ties
+    const coverage = matched / sku.tokens.length;
+    const score = matched * 10 + coverage * 5 + (sku.kind === 'single' ? 1 : 0);
+    if (matched >= 2 || coverage >= 0.65 || (sku.tokens.length === 1 && matched === 1)) {
+      if (score > bestScore) {
+        bestScore = score;
+        best = sku;
+      }
+    }
+  }
+
+  return best ? { code: best.code, name: best.name } : null;
+}
+
 function inferProductFromTitle(
   title: string,
   existingProducts: RealProductRecord[],
@@ -226,9 +344,10 @@ export async function buildLiveCreativeDataset(options?: {
   syncIfStale?: boolean;
   forceSync?: boolean;
 }): Promise<LiveCreativeDatasetResult> {
-  const [rows, videoProdMap, nocoResult] = await Promise.all([
+  const [rows, videoProdMap, masterCatalog, nocoResult] = await Promise.all([
     fetchAllVideoMetricsDaily(),
     fetchVideoProductMap(),
+    fetchMasterSkuCatalog(),
     Promise.all([
       fetchNocoList<Record<string, unknown>>(NOCODB_TABLES.videos, 1000),
       fetchNocoList<Record<string, unknown>>(NOCODB_TABLES.products, 100),
@@ -549,10 +668,15 @@ export async function buildLiveCreativeDataset(options?: {
     const tmpl = prodTemplateById.get(pid);
     let rec = prodAgg.get(pid);
     if (!rec) {
+      const rawName = tmpl?.productName || v.productName || 'Produk Scentplus Lainnya';
+      const isGeneric =
+        rawName === 'Produk Scentplus' || rawName === 'Produk Scentplus Lainnya';
+      const master = !isGeneric ? resolveMasterSku(rawName, masterCatalog) : null;
+      const rawVariant = tmpl?.variant || v.productName || 'Varian Scentplus lainnya (belum dipetakan ke SKU)';
       rec = {
         productId: pid,
-        productName: tmpl?.productName || v.productName || 'Produk Scentplus Lainnya',
-        variant: tmpl?.variant || v.productName || 'Varian Scentplus lainnya (belum dipetakan ke SKU)',
+        productName: master?.name || rawName,
+        variant: master ? `${master.code} • ${rawVariant}` : rawVariant,
         code: tmpl?.code || 'SP',
         accentBg: tmpl?.accentBg || 'bg-zinc-100',
         accentText: tmpl?.accentText || 'text-zinc-700',
