@@ -1,6 +1,6 @@
 import { ActionForm } from '@/components/action-form';
 import { ErrorPanel, PageHead } from '@/components/page-head';
-import { canEditModule, requirePage } from '@/lib/access';
+import { canEditModule, requirePage, seesAdsData } from '@/lib/access';
 import { rpc } from '@/lib/db';
 import { dateOnly, dateTime, rp } from '@/lib/format';
 import { KIND, divisiLabel } from '../_lib';
@@ -44,7 +44,7 @@ export default async function KelolaPage({ searchParams }: PageProps<'/promo/kel
   // Plan budget per campaign (plan Zahara): leader Ads atau Marketplace/Promosi
   const canPlan = !me.ceo && (canAds || canEditModule(me, 'promo'));
   // Data iklan (spend/omzet campaign) hanya untuk akun yang punya modul Ads
-  const seeAds = me.full || me.ceo || me.modules.has('ads');
+  const seeAds = seesAdsData(me);
   const today = wib();
   let promo: Promo, ads: Ads;
   try {

@@ -50,6 +50,22 @@ export function canViewSub(me: Me, mod: Module, sub: SubModule): boolean {
   return !sub.leaderOnly || me.divisionRole === 'leader';
 }
 
+// Boleh melihat angka iklan (spend/omzet campaign) di halaman lain, mis. Kelola Promo & Iklan:
+// sama dengan aturan modul Ads (staff divisi di luar staffOwners tidak melihat, akun host tidak).
+export function seesAdsData(me: Me): boolean {
+  if (me.hostCode) return false;
+  if (me.full || me.ceo) return true;
+  const mod = MODULES.find((m) => m.key === 'ads');
+  if (!mod || !me.modules.has('ads')) return false;
+  return !(mod.staffOwners && me.divisionRole !== 'leader' && !mod.staffOwners.includes(me.division ?? ''));
+}
+
+// Boleh membuka sub-halaman tertentu (versi tanpa redirect, untuk server action).
+export function canViewPage(me: Me, moduleKey: string, subKey: string): boolean {
+  const f = findSub(moduleKey, subKey);
+  return !!f && canViewSub(me, f.mod, f.sub);
+}
+
 // Ubah data di modul: akun akses penuh, atau leader divisi yang punya modul tersebut.
 export function canEditModule(me: Me, moduleKey: string): boolean {
   if (me.hostCode) return false;

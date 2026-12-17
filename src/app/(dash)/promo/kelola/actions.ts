@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { canEditModule, editGuard, getMe } from '@/lib/access';
+import { canEditModule, canViewPage, editGuard, getMe, seesAdsData } from '@/lib/access';
 import { db, rpc } from '@/lib/db';
 import { edge } from '@/lib/edge';
 import { buildMpWrite, isOp, OPS } from './ops';
@@ -46,7 +46,8 @@ const ID_RE = /^\d{1,25}$/;
 export async function campaignDetailAction(platform: string, campaignId: string, account?: string): Promise<CampaignDetail | { error: string }> {
   const me = await getMe();
   if (!me) return { error: 'Sesi habis. Silakan masuk lagi.' };
-  if (!(me.full || me.ceo || me.modules.has('ads'))) return { error: 'Akunmu tidak punya akses data iklan.' };
+  // Sama dengan halaman: boleh membuka Kelola Promo & Iklan DAN boleh melihat data iklan (aturan modul Ads).
+  if (!canViewPage(me, 'promo', 'kelola') || !seesAdsData(me)) return { error: 'Akunmu tidak punya akses data iklan.' };
   if (!PLATFORMS.has(platform) || !ID_RE.test(campaignId) || (account && !ID_RE.test(account))) return { error: 'Campaign tidak valid.' };
   try {
     return await rpc<CampaignDetail>('ads_campaign_detail', { p_platform: platform, p_campaign_id: campaignId, p_account: account || null });
@@ -59,7 +60,7 @@ export async function campaignDetailAction(platform: string, campaignId: string,
 export async function savePlanAction(_: State, fd: FormData): Promise<State> {
   const me = await getMe();
   if (!me) return { error: 'Sesi habis. Silakan masuk lagi.' };
-  if (me.ceo || !(canEditModule(me, 'ads') || canEditModule(me, 'promo'))) return { error: 'Plan budget diisi leader tim Ads atau Marketplace.' };
+  if (me.ceo || !canViewPage(me, 'promo', 'kelola') || !(canEditModule(me, 'ads') || canEditModule(me, 'promo'))) return { error: 'Plan budget diisi leader tim Ads atau Marketplace.' };
   const platform = String(fd.get('platform') ?? ''), campaignId = String(fd.get('campaign_id') ?? '');
   if (!PLATFORMS.has(platform) || !ID_RE.test(campaignId)) return { error: 'Campaign tidak valid.' };
   const raw = String(fd.get('daily_budget') ?? '').replace(/[^\d]/g, '');
