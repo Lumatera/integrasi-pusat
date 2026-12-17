@@ -3501,6 +3501,32 @@ async function backfillPackagesSafe(conn: any): Promise<void> {
   }
 }
 
+// Paket maju: backfill di atas hanya berjalan mundur (selesai sampai 2023), jadi paket baru sejak 2 Des 2026
+// tidak pernah ditarik (audit 17 Des). Isi celah per 7 hari tiap 5 menit, lalu tarik ulang 7 hari terakhir tiap jam.
+const PKG_FWD_START = '2026-12-02';
+async function forwardPackagesSafe(conn: any): Promise<void> {
+  const key = `pkgfwd:${conn.id}`;
+  const st = JSON.parse((await getState(key)) || '{}') as { cur?: string; next_at?: number };
+  if (Date.now() < (st.next_at ?? 0)) return;
+  const today = todayDash();
+  const recentStart = bfAddDays(today, -6);
+  const cur = st.cur ?? PKG_FWD_START;
+  const catchingUp = cur < recentStart;
+  const start = catchingUp ? cur : recentStart;
+  const end = catchingUp ? bfAddDays(cur, 6) : today;
+  await setState(key, JSON.stringify({ ...st, next_at: Date.now() + (catchingUp ? 5 : 60) * 60 * 1000 }));
+  try {
+    const secret = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+    if (!secret) throw new Error('App Secret belum diisi');
+    const token = await tiktokAccessToken(conn, secret);
+    const n = await bfTtPackages(conn, secret, token, start, end);
+    await setState(key, JSON.stringify({ cur: catchingUp ? bfAddDays(cur, 7) : cur, next_at: Date.now() + (catchingUp ? 5 : 60) * 60 * 1000, last: { start, end, records: n, at: new Date().toISOString() } }));
+  } catch (e) {
+    if (/36009002/.test((e as Error).message)) return; // batas laju: coba di jadwal berikutnya
+    await logSyncFail(conn, 'forwardPackages', e);
+  }
+}
+
 // Gudang: tidak punya parameter tanggal, jadi dicatat harian (kunci d{tanggal})
 async function warehousesDailySafe(conn: any): Promise<void> {
   try {
@@ -3524,9 +3550,12 @@ async function ttPackagesInRange(cid: string, lo: string, hi: string): Promise<a
   const loS = Math.floor(Date.parse(`${lo}T00:00:00+07:00`) / 1000), hiS = Math.floor(Date.parse(`${hi}T23:59:59+07:00`) / 1000);
   const m = new Map<string, any>();
   for (const r of await apiRowsKeyed(cid, 'tt.packages', (k) => keyWinOverlaps(k, lo, hi, 7))) for (const p of (r.payload?.packages ?? [])) {
-    const id = String(p.id ?? ''); if (!id || m.has(id)) continue;
+    const id = String(p.id ?? ''); if (!id) continue;
     const ct = Number(p.create_time ?? 0);
     if (ct < loS || ct > hiS) continue;
+    // Paket bisa muncul di beberapa jendela (sync maju menarik ulang 7 hari): pakai versi dengan update_time terbaru
+    const prev = m.get(id);
+    if (prev && prev.update_time && (!p.update_time || new Date(Number(p.update_time) * 1000).toISOString() <= prev.update_time)) continue;
     m.set(id, { id, status: String(p.status ?? ''), create_time: new Date(ct * 1000).toISOString(), update_time: p.update_time ? new Date(Number(p.update_time) * 1000).toISOString() : null, order_ids: (p.orders ?? []).map((o: any) => String(o.id ?? '')) });
   }
   return [...m.values()];
@@ -5022,7 +5051,7 @@ async function syncAll(req: Request, h: Record<string, string>): Promise<Respons
     const convJob = c.label === 'shopee_affiliate' ? shopeeAffConversionSafe(c) : null;
     const sampleJob = c.label === 'tiktok_shop' ? ttSampleSafe(c) : null;
     const vidJob = c.label === 'tiktok_shop' ? Promise.all([backfillVideosSafe(c), refreshVideosRecentSafe(c)]) : null;
-    const logJob = c.label === 'tiktok_shop' ? Promise.all([backfillPackagesSafe(c), warehousesDailySafe(c)]) : null;
+    const logJob = c.label === 'tiktok_shop' ? Promise.all([backfillPackagesSafe(c), forwardPackagesSafe(c), warehousesDailySafe(c)]) : null;
     const amsDayJob = c.label === 'shopee_affiliate' ? amsDailySafe(c) : null;
     const liveMetJob = c.label === 'shopee_live' ? liveSessionLiveSafe(c) : null;
     const bfJob = (c.label === 'tiktok_shop' || c.label === 'shopee_affiliate') ? backfillSafe(c) : c.label === 'tiktok_ads' ? backfillAdsSafe(c) : null;
