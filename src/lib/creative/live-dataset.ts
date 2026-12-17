@@ -50,7 +50,11 @@ function getNocoConfig() {
   return { url, token };
 }
 
-async function nocoRequest<T>(endpoint: string, init: RequestInit = {}): Promise<T | null> {
+async function nocoRequest<T>(
+  endpoint: string,
+  init: RequestInit = {},
+  timeoutMs = 4500,
+): Promise<T | null> {
   const { url, token } = getNocoConfig();
   if (!token) return null;
   const res = await fetch(`${url}${endpoint}`, {
@@ -60,7 +64,7 @@ async function nocoRequest<T>(endpoint: string, init: RequestInit = {}): Promise
       'Content-Type': 'application/json',
       ...(init.headers ?? {}),
     },
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(timeoutMs),
     cache: 'no-store',
   });
   if (!res.ok) {
@@ -756,17 +760,26 @@ export async function buildLiveCreativeDataset(options?: {
     if (!activeSyncPromise) {
       activeSyncPromise = (async () => {
         try {
-          for (let i = 0; i < videoPatches.length; i += 50) {
-            await nocoRequest(`/api/v2/tables/${NOCODB_TABLES.videos}/records`, {
-              method: 'PATCH',
-              body: JSON.stringify(videoPatches.slice(i, i + 50)),
-            });
+          const writeTasks: Array<() => Promise<unknown>> = [];
+          for (let i = 0; i < videoPatches.length; i += 100) {
+            const batch = videoPatches.slice(i, i + 100);
+            writeTasks.push(() =>
+              nocoRequest(
+                `/api/v2/tables/${NOCODB_TABLES.videos}/records`,
+                { method: 'PATCH', body: JSON.stringify(batch) },
+                6000,
+              ),
+            );
           }
-          for (let i = 0; i < videoInserts.length; i += 50) {
-            await nocoRequest(`/api/v2/tables/${NOCODB_TABLES.videos}/records`, {
-              method: 'POST',
-              body: JSON.stringify(videoInserts.slice(i, i + 50)),
-            });
+          for (let i = 0; i < videoInserts.length; i += 100) {
+            const batch = videoInserts.slice(i, i + 100);
+            writeTasks.push(() =>
+              nocoRequest(
+                `/api/v2/tables/${NOCODB_TABLES.videos}/records`,
+                { method: 'POST', body: JSON.stringify(batch) },
+                6000,
+              ),
+            );
           }
 
           const pacingByDate = new Map(nocoPacing.map((p) => [String(p.date), p]));
@@ -787,16 +800,22 @@ export async function buildLiveCreativeDataset(options?: {
             else pacingInserts.push(row);
           }
           if (pacingPatches.length) {
-            await nocoRequest(`/api/v2/tables/${NOCODB_TABLES.pacing}/records`, {
-              method: 'PATCH',
-              body: JSON.stringify(pacingPatches),
-            });
+            writeTasks.push(() =>
+              nocoRequest(
+                `/api/v2/tables/${NOCODB_TABLES.pacing}/records`,
+                { method: 'PATCH', body: JSON.stringify(pacingPatches) },
+                6000,
+              ),
+            );
           }
           if (pacingInserts.length) {
-            await nocoRequest(`/api/v2/tables/${NOCODB_TABLES.pacing}/records`, {
-              method: 'POST',
-              body: JSON.stringify(pacingInserts),
-            });
+            writeTasks.push(() =>
+              nocoRequest(
+                `/api/v2/tables/${NOCODB_TABLES.pacing}/records`,
+                { method: 'POST', body: JSON.stringify(pacingInserts) },
+                6000,
+              ),
+            );
           }
 
           const sumByTf = new Map(nocoSummaries.map((s) => [String(s.timeframe), s]));
@@ -827,16 +846,27 @@ export async function buildLiveCreativeDataset(options?: {
             else summaryInserts.push(row);
           }
           if (summaryPatches.length) {
-            await nocoRequest(`/api/v2/tables/${NOCODB_TABLES.summaries}/records`, {
-              method: 'PATCH',
-              body: JSON.stringify(summaryPatches),
-            });
+            writeTasks.push(() =>
+              nocoRequest(
+                `/api/v2/tables/${NOCODB_TABLES.summaries}/records`,
+                { method: 'PATCH', body: JSON.stringify(summaryPatches) },
+                6000,
+              ),
+            );
           }
           if (summaryInserts.length) {
-            await nocoRequest(`/api/v2/tables/${NOCODB_TABLES.summaries}/records`, {
-              method: 'POST',
-              body: JSON.stringify(summaryInserts),
-            });
+            writeTasks.push(() =>
+              nocoRequest(
+                `/api/v2/tables/${NOCODB_TABLES.summaries}/records`,
+                { method: 'POST', body: JSON.stringify(summaryInserts) },
+                6000,
+              ),
+            );
+          }
+
+          // Run NocoDB sync writes in parallel batches of 4 instead of 18+ sequential round-trips
+          for (let i = 0; i < writeTasks.length; i += 4) {
+            await Promise.all(writeTasks.slice(i, i + 4).map((run) => run()));
           }
 
           lastAutoSyncAt = Date.now();
