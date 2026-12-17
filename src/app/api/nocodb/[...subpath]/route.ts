@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getMe, canViewSub } from '@/lib/access';
+import { getMe, canViewSub, canEditModule } from '@/lib/access';
 import { findSub } from '@/lib/modules';
 
 const ALLOWED_TABLE_METHODS: Record<string, Set<string>> = {
@@ -23,6 +23,10 @@ async function proxyNoco(
   const f = findSub('creative', 'studio');
   if (!f || !canViewSub(me, f.mod, f.sub)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+  // Tulis (POST/PATCH/DELETE) hanya untuk yang boleh mengedit modul Creative; staff cukup melihat (audit #10)
+  if (req.method !== 'GET' && !canEditModule(me, 'creative')) {
+    return NextResponse.json({ error: 'Hanya leader Creative yang boleh mengubah data.' }, { status: 403 });
   }
 
   const nocoUrl = (

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { canViewSub, firstHref, getMe } from '@/lib/access';
+import { canViewSub, firstHref, getMe, seesAdsData } from '@/lib/access';
 import { seesMoney } from '@/lib/visibility';
 import { findSub } from '@/lib/modules';
 import Link from 'next/link';
@@ -58,6 +58,7 @@ export default async function OverviewPage({ searchParams }: PageProps<'/'>) {
   const plans = plansR.status === 'fulfilled' && plansR.value
     ? plansR.value.filter((x) => x.active && x.start_date <= today && x.end_date >= today) : null;
   const c = d.cur ?? {}; const p = d.prev ?? {};
+  const seeAds = !!me && seesAdsData(me);
   const roas = safeDiv(c.ads_revenue, c.ads_spend); const roasPrev = safeDiv(p.ads_revenue, p.ads_spend);
   const share = safeDiv(c.affiliate_gmv, c.gmv); const sharePrev = safeDiv(p.affiliate_gmv, p.gmv);
   const aov = safeDiv(c.gmv, c.orders); const aovPrev = safeDiv(p.gmv, p.orders);
@@ -73,8 +74,8 @@ export default async function OverviewPage({ searchParams }: PageProps<'/'>) {
         <Kpi label="Net revenue" cur={c.net_revenue} prev={p.net_revenue} f="rp" />
         <Kpi label="Order" cur={c.orders} prev={p.orders} f="int" />
         <Kpi label="AOV" cur={aov} prev={aovPrev} f="rp" />
-        <Kpi label="Spend ads" cur={c.ads_spend} prev={p.ads_spend} f="rp" invert />
-        <Kpi label="ROAS" cur={roas} prev={roasPrev} f="ratio" />
+        {seeAds ? <Kpi label="Spend ads" cur={c.ads_spend} prev={p.ads_spend} f="rp" invert /> : null}
+        {seeAds ? <Kpi label="ROAS" cur={roas} prev={roasPrev} f="ratio" /> : null}
         <Kpi label="GMV live" cur={c.live_gmv} prev={p.live_gmv} f="rp" note="host toko saja; halaman Live juga menghitung host affiliate" />
         <Kpi label="GMV affiliate" cur={c.affiliate_gmv} prev={p.affiliate_gmv} f="rp" />
         <Kpi label="Affiliate share" cur={share} prev={sharePrev} f="pct" ratioDelta />
@@ -95,11 +96,11 @@ export default async function OverviewPage({ searchParams }: PageProps<'/'>) {
             <h2>GMV lintas modul per hari</h2>
             <p>GMV toko vs GMV yang datang dari live, affiliate, dan omzet atribusi iklan</p>
           </div>
-          <TrendChart data={d.daily} series={[
+          <TrendChart data={seeAds ? d.daily : d.daily.map(({ ads_spend: _s, ads_revenue: _r, ...r }) => r)} series={[
             { key: 'gmv', label: 'GMV toko', color: 'var(--s1)' },
             { key: 'live_gmv', label: 'GMV live', color: 'var(--s2)' },
             { key: 'affiliate_gmv', label: 'GMV affiliate', color: 'var(--s3)' },
-            { key: 'ads_revenue', label: 'Omzet iklan', color: 'var(--s4)' },
+            ...(seeAds ? [{ key: 'ads_revenue', label: 'Omzet iklan', color: 'var(--s4)' }] : []),
           ]} />
         </section>
         <section className="panel">
@@ -130,13 +131,16 @@ export default async function OverviewPage({ searchParams }: PageProps<'/'>) {
       <div className="grid grid-2">
         <section className="panel">
           <div className="panel-head"><h2>Per platform</h2></div>
-          <DataTable search={false} rows={d.by_platform} cols={[
+          {/* Angka iklan dibuang di server untuk yang tidak boleh melihat data Ads (audit #11) */}
+          <DataTable search={false} rows={seeAds ? d.by_platform : d.by_platform.map(({ ads_spend: _s, ads_revenue: _r, ...r }) => r)} cols={[
             { key: 'platform', label: 'Platform', fmt: 'platform' },
             { key: 'gmv', label: 'GMV', fmt: 'rp' },
             { key: 'net_revenue', label: 'Net revenue', fmt: 'rp' },
             { key: 'orders', label: 'Order', fmt: 'int' },
-            { key: 'ads_spend', label: 'Spend ads', fmt: 'rp' },
-            { key: 'ads_revenue', label: 'Omzet iklan', fmt: 'rp' },
+            ...(seeAds ? [
+              { key: 'ads_spend', label: 'Spend ads', fmt: 'rp' as const },
+              { key: 'ads_revenue', label: 'Omzet iklan', fmt: 'rp' as const },
+            ] : []),
           ]} />
         </section>
         <section className="panel">
