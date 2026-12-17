@@ -4995,6 +4995,14 @@ async function probeConnection(conn: any, body: any, h: Record<string, string>):
   }
   // Probe hanya untuk membaca: endpoint tulis Video tidak pernah dipanggil dari sini
   if (/\/api\/v2\/video\/(post_video|edit_video_info|delete_video)/.test(path)) return json({ error: 'Endpoint tulis tidak boleh dipanggil lewat probe' }, 400, h);
+  // POST hanya untuk endpoint baca (TikTok memakai POST untuk search/query). Tulis ke marketplace wajib lewat
+  // /admin/mp-write (cek leader + mp_write_log), bukan probe (audit 17 Des #7).
+  if (body?.method === 'POST') {
+    const last = path.split('?')[0].replace(/\/+$/, '').split('/').pop() ?? '';
+    if (!/^(get_|search|query|list|detail|report|performance|overview|stat)|(search|_list|_detail|_report|_performance|_stats?)$/i.test(last)) {
+      return json({ error: 'Probe hanya untuk membaca: POST ke endpoint ini ditolak (pakai mp-write untuk aksi tulis)' }, 400, h);
+    }
+  }
   if (!conn.app_secret_vault_name) return json({ error: 'Partner Key / App Secret belum diisi' }, 409, h);
   try {
     const secret = await readSecret(conn.app_secret_vault_name);
