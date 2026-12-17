@@ -923,3 +923,20 @@ a:not(.btn):not(.nav-link) { text-underline-offset: 2px; }
 .sku-comps { border: 1px solid var(--line); border-radius: var(--radius-m); padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; background: var(--surface-2); }
 .sku-comps legend { font-size: 13px; font-weight: 600; padding: 0 4px; color: var(--ink); }
 .sku-hint { margin: 0; padding: 6px 10px; border-radius: var(--radius-s); background: var(--accent-soft); color: var(--ink-2); }
+
+/* Modal Performa Detail (Kelola Promo & Iklan) */
+tr.row-click { cursor: pointer; }
+tr.row-click:hover > td { background: var(--hover, rgba(127,127,127,.06)); }
+dialog.cm { border: 0; padding: 0; border-radius: 14px; width: min(760px, calc(100vw - 24px)); max-height: calc(100dvh - 32px);
+  background: var(--panel, var(--bg, #fff)); color: inherit; box-shadow: 0 24px 60px rgba(0,0,0,.28); cursor: default; }
+dialog.cm::backdrop { background: rgba(10,14,25,.55); }
+.cm-card { padding: 20px; gap: 14px; }
+.cm-verdict { border: 1px solid var(--line, rgba(127,127,127,.25)); border-left-width: 4px; border-radius: 10px; padding: 10px 12px; }
+.cm-verdict.pos { border-left-color: var(--pos, #1a8f4e); } .cm-verdict.neg { border-left-color: var(--neg, #c62828); }
+.cm-verdict.muted { border-left-color: var(--muted, #888); }
+.cm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.cm-kpis > div { display: flex; flex-direction: column; gap: 2px; padding: 10px; border: 1px solid var(--line, rgba(127,127,127,.2)); border-radius: 10px; }
+.cm-bars { width: 100%; height: 90px; display: block; }
+.cm-rev { fill: var(--accent, #1a4be0); opacity: .8; } .cm-spend { fill: var(--neg, #c62828); }
+@media (prefers-reduced-motion: no-preference) { dialog.cm[open] { animation: cm-in .16s ease-out; } }
+@keyframes cm-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }

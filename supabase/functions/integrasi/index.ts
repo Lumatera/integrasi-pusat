@@ -561,7 +561,7 @@ async function adsCampaignSync(conn: any): Promise<void> {
     const camps: any[] = [];
     for (let cp = 1, cTotal = 1; cp <= cTotal && cp <= 10; cp++) {
       const c: any = await adsGet(token, '/campaign/get/', { advertiser_id: id, page: cp, page_size: 100 });
-      for (const x of c.list ?? []) camps.push({ campaign_id: String(x.campaign_id ?? ''), campaign_name: x.campaign_name ?? null, operation_status: x.operation_status ?? null, objective_type: x.objective_type ?? null });
+      for (const x of c.list ?? []) camps.push({ campaign_id: String(x.campaign_id ?? ''), campaign_name: x.campaign_name ?? null, operation_status: x.operation_status ?? null, objective_type: x.objective_type ?? null, budget: waNum(x.budget), budget_mode: x.budget_mode ?? null });
       cTotal = Number(c.page_info?.total_page ?? 1) || 1;
     }
     await affPullSave(conn.id, 'tt_ads.campaigns', id, { list: camps });
@@ -631,7 +631,7 @@ async function gmvMaxCampaigns(conn: any, token: string, adv: string): Promise<v
   const list: any[] = [];
   for (let page = 1; page <= 10; page++) {
     const d: any = await adsGet(token, '/gmv_max/campaign/get/', { advertiser_id: adv, filtering: { gmv_max_promotion_types: ['PRODUCT_GMV_MAX', 'LIVE_GMV_MAX'] }, page, page_size: 100 });
-    for (const x of d.list ?? []) list.push({ campaign_id: String(x.campaign_id ?? ''), campaign_name: x.campaign_name ?? null, operation_status: x.operation_status ?? null, promotion_type: x.gmv_max_promotion_type ?? x.shopping_ads_type ?? null });
+    for (const x of d.list ?? []) list.push({ campaign_id: String(x.campaign_id ?? ''), campaign_name: x.campaign_name ?? null, operation_status: x.operation_status ?? null, promotion_type: x.gmv_max_promotion_type ?? x.shopping_ads_type ?? null, budget: waNum(x.budget), budget_mode: x.budget_mode ?? null });
     if (Number(d.page_info?.total_page ?? 1) <= page) break;
   }
   await affPullSave(conn.id, 'tt_ads.gmv_max_campaigns', adv, { list });
@@ -863,6 +863,14 @@ async function shopeeAdsHourlyAndProductSync(conn: any, partnerKey: string, toke
   const ids = await shopeeAdsManualCampaignIds(conn, partnerKey, token);
   const chunks: string[][] = [];
   for (let i = 0; i < ids.length; i += 20) chunks.push(ids.slice(i, i + 20));
+  // Pengaturan campaign (status, budget). Belum pernah dipakai: kalau endpoint ditolak, simpan pesan error-nya
+  // supaya kelihatan di data, tanpa menggagalkan sync performa.
+  for (let ci = 0; ci < chunks.length; ci++) {
+    await new Promise((r) => setTimeout(r, 800));
+    const setting: any = await shopeeGet(conn, partnerKey, token, '/api/v2/ads/get_product_level_campaign_setting_info',
+      { campaign_id_list: chunks[ci].join(','), info_type_list: '1' }).catch((e) => ({ error: (e as Error).message }));
+    await affPullSave(conn.id, 'shopee.ads_campaign_setting', `c${ci + 1}`, setting);
+  }
   for (const off of offsets) {
     const v = wibYmd(off);
     const iso = `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}`;

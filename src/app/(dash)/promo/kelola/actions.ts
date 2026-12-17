@@ -1,7 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { editGuard } from '@/lib/access';
+import { canEditModule, editGuard, getMe } from '@/lib/access';
+import { db, rpc } from '@/lib/db';
 import { edge } from '@/lib/edge';
 import { buildMpWrite, isOp, OPS } from './ops';
 
@@ -30,4 +31,44 @@ export async function mpWriteAction(_: State, fd: FormData): Promise<State> {
   } catch (e) {
     return { error: (e as Error).message };
   }
+}
+
+// ---------- Modal Performa Detail ----------
+export type CampaignDetail = {
+  series: { date: string; spend: number | null; revenue: number | null; orders: number | null; impressions: number | null; clicks: number | null }[];
+  budget: number | null; budget_mode: string | null; mp_status: string | null;
+  plan: { daily_budget: number | null; note: string | null; updated_by: string | null; updated_at: string } | null;
+};
+const PLATFORMS = new Set(['tiktok_ads', 'shopee_ads']);
+const ID_RE = /^\d{1,25}$/;
+
+// Data dibaca saat modal dibuka (bukan untuk semua baris sekaligus). Akses sama seperti halaman: perlu modul Ads.
+export async function campaignDetailAction(platform: string, campaignId: string, account?: string): Promise<CampaignDetail | { error: string }> {
+  const me = await getMe();
+  if (!me) return { error: 'Sesi habis. Silakan masuk lagi.' };
+  if (!(me.full || me.ceo || me.modules.has('ads'))) return { error: 'Akunmu tidak punya akses data iklan.' };
+  if (!PLATFORMS.has(platform) || !ID_RE.test(campaignId) || (account && !ID_RE.test(account))) return { error: 'Campaign tidak valid.' };
+  try {
+    return await rpc<CampaignDetail>('ads_campaign_detail', { p_platform: platform, p_campaign_id: campaignId, p_account: account || null });
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+// Budget plan harian per campaign (plan Zahara). Boleh diisi leader yang bisa mengubah modul Ads atau Promosi.
+export async function savePlanAction(_: State, fd: FormData): Promise<State> {
+  const me = await getMe();
+  if (!me) return { error: 'Sesi habis. Silakan masuk lagi.' };
+  if (me.ceo || !(canEditModule(me, 'ads') || canEditModule(me, 'promo'))) return { error: 'Plan budget diisi leader tim Ads atau Marketplace.' };
+  const platform = String(fd.get('platform') ?? ''), campaignId = String(fd.get('campaign_id') ?? '');
+  if (!PLATFORMS.has(platform) || !ID_RE.test(campaignId)) return { error: 'Campaign tidak valid.' };
+  const raw = String(fd.get('daily_budget') ?? '').replace(/[^\d]/g, '');
+  const daily = raw ? Number(raw) : null;
+  if (daily !== null && daily > 1_000_000_000) return { error: 'Budget plan terlalu besar.' };
+  const note = String(fd.get('note') ?? '').trim().slice(0, 200) || null;
+  const { error } = await db().from('ads_campaign_plans').upsert(
+    { platform, campaign_id: campaignId, daily_budget: daily, note, updated_by: me.username, updated_at: new Date().toISOString() },
+    { onConflict: 'platform,campaign_id' });
+  if (error) return { error: error.message };
+  return { ok: 'Plan budget tersimpan.' };
 }
