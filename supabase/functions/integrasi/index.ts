@@ -4102,20 +4102,24 @@ async function shopeeWebhook(req: Request, h: Record<string, string>): Promise<R
     'https://integrasi-pusat.vercel.app/webhooks/shopee',
     `${FUNCTION_BASE}/webhooks/shopee`,
   ].filter(Boolean) as string[])];
-  // Kunci: Live Push Partner Key; partner key aplikasi toko dicoba sebagai cadangan.
-  const keys: [string, string][] = [['push_key', pushKey]];
-  const { data: shopConn } = await db.from('marketplace_connections').select('app_secret_vault_name')
-    .eq('marketplace', 'shopee').eq('label', SHOPEE_DATA_LABEL).limit(1).maybeSingle();
-  const appKey = shopConn?.app_secret_vault_name ? await readSecret(shopConn.app_secret_vault_name) : null;
-  if (appKey) keys.push(['partner_key', appKey]);
-  let matched = '';
-  for (const [kn, k] of keys) {
-    for (const u of urls) if (safeEqual(got, await hmacHex(k, `${u}|${raw}`))) { matched = `${kn} @ ${u}`; break; }
-    if (matched) break;
+  // Kunci utama: Live Push Partner Key. Partner key aplikasi toko hanya dicoba bila push key tidak cocok,
+  // supaya jalur normal cepat (Shopee mengukur waktu balas dari area deployment).
+  const tryKey = async (kn: string, k: string) => {
+    for (const u of urls) if (safeEqual(got, await hmacHex(k, `${u}|${raw}`))) return `${kn} @ ${u}`;
+    return '';
+  };
+  let matched = await tryKey('push_key', pushKey);
+  if (!matched) {
+    const { data: shopConn } = await db.from('marketplace_connections').select('app_secret_vault_name')
+      .eq('marketplace', 'shopee').eq('label', SHOPEE_DATA_LABEL).limit(1).maybeSingle();
+    const appKey = shopConn?.app_secret_vault_name ? await readSecret(shopConn.app_secret_vault_name) : null;
+    if (appKey) matched = await tryKey('partner_key', appKey);
   }
-  // Diagnosa tanpa rahasia: dipakai untuk menyetel verifikasi push (aman dihapus setelah stabil)
-  await setState('shopee_push_debug', JSON.stringify({ at: new Date().toISOString(), ok: !!matched, matched, auth_len: got.length, body_len: raw.length, ...(!matched && Date.now() < Date.parse('2026-12-19T00:00:00Z') ? { sig: got, body: raw.slice(0, 1000) } : {}), tried: urls, public_base: PUBLIC_BASE_URL || null })).catch(() => {});
-  if (!matched) return json({ error: 'Signature tidak valid' }, 401, h);
+  if (!matched) {
+    // Diagnosa tanpa rahasia (aman dihapus setelah push stabil)
+    await setState('shopee_push_debug', JSON.stringify({ at: new Date().toISOString(), ok: false, auth_len: got.length, body_len: raw.length, ...(Date.now() < Date.parse('2026-12-19T00:00:00Z') ? { sig: got, body: raw.slice(0, 1000) } : {}), tried: urls })).catch(() => {});
+    return json({ error: 'Signature tidak valid' }, 401, h);
+  }
 
   let body: any;
   try {
@@ -4124,15 +4128,19 @@ async function shopeeWebhook(req: Request, h: Record<string, string>): Promise<R
     return json({ error: 'JSON tidak valid' }, 400, h);
   }
 
-  const { error } = await db.from('webhook_events').insert({
-    provider: 'shopee',
-    event_hash: await sha256Hex(raw),
-    event_code: body?.code != null ? String(body.code) : null,
-    shop_id: body?.shop_id != null ? String(body.shop_id) : null,
-    payload: body,
-  });
-  // Event duplikat dianggap sudah diterima. Shopee meminta balasan 2xx dengan body kosong (juga saat verifikasi URL).
-  if (error && !/duplicate key/i.test(error.message)) return json({ error: 'Gagal menyimpan event' }, 500, h);
+  // Balas 2xx secepatnya (body kosong, juga saat verifikasi URL); penyimpanan event jalan di latar.
+  // Duplikat diabaikan; kalau simpan gagal, Shopee tetap mengirim ulang event berikutnya dan sync rutin menutup celah.
+  const save = (async () => {
+    const { error } = await db.from('webhook_events').insert({
+      provider: 'shopee',
+      event_hash: await sha256Hex(raw),
+      event_code: body?.code != null ? String(body.code) : null,
+      shop_id: body?.shop_id != null ? String(body.shop_id) : null,
+      payload: body,
+    });
+    if (error && !/duplicate key/i.test(error.message)) console.error('shopee webhook simpan gagal', error.message);
+  })();
+  try { (globalThis as any).EdgeRuntime?.waitUntil(save); } catch { await save; }
   return new Response(null, { status: 200, headers: h });
 }
 
