@@ -36,6 +36,28 @@ function rosterGroups<T extends RosterUser>(users: T[], divName: (k: string | nu
   return [...groups.values()].sort((a, b) => rank(a.key) - rank(b.key) || a.label.localeCompare(b.label, 'id'));
 }
 
+// Warna & huruf tanda per platform koneksi (pakai variabel warna brand di globals.css).
+const PLATFORM_MARK: Record<string, { c: string; t: string }> = {
+  shopee: { c: 'var(--shopee)', t: 'S' },
+  tiktok_shop: { c: 'var(--tiktok)', t: 'T' },
+  tiktok_ads: { c: 'var(--tiktok)', t: 'TA' },
+  wacommerce: { c: 'var(--whatsapp)', t: 'WA' },
+  meta_ads: { c: 'var(--lazada)', t: 'M' },
+};
+function markOf(mp: string) {
+  return PLATFORM_MARK[mp] ?? { c: 'var(--accent)', t: mp.slice(0, 2).toUpperCase() };
+}
+
+// Sisa umur token → teks singkat + nada (bad: habis, warn: ≤ 3 hari).
+function tokenHint(iso: string | null): { text: string; tone: '' | 'warn' | 'bad' } | null {
+  if (!iso) return null;
+  const days = (Date.parse(iso) - Date.now()) / 86_400_000;
+  if (Number.isNaN(days)) return null;
+  if (days < 0) return { text: 'token habis', tone: 'bad' };
+  if (days < 1) return { text: `habis ${Math.max(1, Math.round(days * 24))} jam lagi`, tone: 'warn' };
+  return { text: `${Math.floor(days)} hari lagi`, tone: days <= 3 ? 'warn' : '' };
+}
+
 function initials(name: string) {
   const parts = name.trim().split(/[\s._-]+/).filter(Boolean);
   return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? parts[0]?.[1] ?? '')).toUpperCase() || '?';
@@ -132,20 +154,24 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
                 const granted: string[] = Array.isArray(c.granted_scopes) ? c.granted_scopes.map(String) : [];
                 const missing = (required[c.label] ?? []).filter((x) => !granted.includes(x));
                 const oauth = c.marketplace !== 'wacommerce' && c.marketplace !== 'meta_ads';
+                const mark = markOf(c.marketplace);
+                const hint = oauth ? tokenHint(c.token_expires_at) : null;
+                const tone = c.status !== 'aktif' || c.last_error || hint?.tone === 'bad' ? 'is-bad' : missing.length || hint?.tone === 'warn' || !c.app_secret_vault_name ? 'is-warn' : 'is-ok';
                 return (
-                  <article key={c.id} className="set-card">
+                  <article key={c.id} className={`set-card ${tone}`}>
                     <div className="set-card-head">
-                      <div><b className="set-code">{c.label || c.marketplace}</b><div className="small muted">{c.marketplace} · {c.environment}</div></div>
+                      <span className="set-mark" style={{ '--c': mark.c } as CSSProperties} aria-hidden>{mark.t}</span>
+                      <div className="set-head-main"><b className="set-code">{c.label || c.marketplace}</b><div className="small muted">{c.marketplace} · {c.environment}</div></div>
                       <span className={`tag ${c.status === 'aktif' ? 'ok' : 'bad'}`}>{c.status}</span>
                     </div>
                     <dl className="set-dl">
-                      <dt>Token sampai</dt><dd>{dateTime(c.token_expires_at)}</dd>
+                      <dt>Token sampai</dt><dd>{dateTime(c.token_expires_at)}{hint ? <span className={`set-hint ${hint.tone}`}>{hint.text}</span> : null}</dd>
                       <dt>Otorisasi</dt><dd>{dateTime(c.authorized_at)}</dd>
                       <dt>Scope</dt><dd>{c.granted_scopes == null ? <span className="muted">{c.marketplace === 'shopee' ? 'tidak disediakan API Shopee' : 'tercatat saat refresh berikutnya'}</span> : <span title={granted.join(', ')}>{granted.length} scope</span>}</dd>
                       <dt>Kunci</dt><dd>{c.app_secret_vault_name ? 'tersimpan' : <span className="neg">belum ada</span>}</dd>
                     </dl>
-                    {missing.length ? <div className="small neg">Scope wajib belum ada: {missing.join(', ')}</div> : null}
-                    {c.last_error ? <div className="small neg" title={c.last_error}>Error terakhir: {String(c.last_error).slice(0, 140)}</div> : null}
+                    {missing.length ? <div className="set-alert">Scope wajib belum ada: {missing.join(', ')}</div> : null}
+                    {c.last_error ? <div className="set-alert" title={c.last_error}>Error terakhir: {String(c.last_error).slice(0, 140)}</div> : null}
                     <div className="set-card-foot row" style={{ gap: 6, flexWrap: 'wrap' }}>
                       {oauth ? <AuthorizeButton id={c.id} label={c.status === 'aktif' ? 'Otorisasi ulang' : 'Hubungkan'} /> : c.marketplace === 'meta_ads' ? <MetaTestButton id={c.id} /> : <WaTestButton id={c.id} />}
                       <DeleteButton kind="connection" id={c.id} name={c.label || c.marketplace} />
@@ -182,9 +208,10 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
             {pending.length ? (
               <div className="set-grid wide">
                 {pending.map((u) => (
-                  <article key={u.id} className="set-card">
+                  <article key={u.id} className="set-card is-warn" style={{ '--h': u.signup_division ? hueOf(u.signup_division) : 0 } as CSSProperties}>
                     <div className="set-card-head">
-                      <div><b className="set-code">{u.full_name ?? u.username}</b><div className="small muted">{u.username}</div></div>
+                      <span className="acc-avatar" aria-hidden>{initials(u.full_name || u.username)}</span>
+                      <div className="set-head-main"><b className="set-code">{u.full_name ?? u.username}</b><div className="small muted">{u.username}</div></div>
                       <span className="small muted">{dateTime(u.created_at)}</span>
                     </div>
                     <dl className="set-dl">
@@ -275,11 +302,11 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
             <div className="panel-head"><h2>Sumber data luar</h2><p>Sinkron terakhir {dateTime(extRun?.started_at)}</p></div>
             <p className="small muted">Disalin satu arah tiap jam (menit ke-17) ke Integrasi; Integrasi tidak pernah menulis ke sumber.</p>
             <div className="set-grid wide">
-              <article className="set-card">
+              <article className="set-card off">
                 <div className="set-card-head"><b className="set-code">Performance Ads</b><span className="tag">diputus</span></div>
                 <p className="small muted">Diputus 16 Des 2026: target iklan dari Target Ads, realisasi dari API sendiri. Data lama disimpan sebagai arsip.</p>
               </article>
-              <article className="set-card">
+              <article className={`set-card ${extStatus?.ext_kol_service_key ? 'is-ok' : 'is-bad'}`}>
                 <div className="set-card-head"><b className="set-code">wacommerce-kol</b>{extStatus?.ext_kol_service_key ? <span className="tag ok">kunci tersimpan</span> : <span className="tag bad">kunci belum ada</span>}</div>
                 <p className="small muted">CRM KOL: KOL, akun sosial, kampanye, konten, seeding, pembayaran.</p>
                 <ActionForm action={saveExtSecretAction} submit="Simpan kunci & sinkron">
@@ -299,9 +326,9 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
             {(clients ?? []).length ? (
               <div className="set-grid wide">
                 {(clients ?? []).map((c) => (
-                  <article key={c.id} className="set-card">
-                    <div className="set-card-head"><div><b className="set-code">{c.name}</b><div className="small muted"><code>{c.key_prefix}…</code></div></div><span className={`tag ${c.active ? 'ok' : 'bad'}`}>{c.active ? 'aktif' : 'dicabut'}</span></div>
-                    <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>{(c.scopes ?? []).map((x: string) => <span key={x} className="tag">{x}</span>)}</div>
+                  <article key={c.id} className={`set-card ${c.active ? 'is-ok' : 'off'}`}>
+                    <div className="set-card-head"><span className="set-mark" aria-hidden>API</span><div className="set-head-main"><b className="set-code">{c.name}</b><div className="small muted"><code>{c.key_prefix}…</code></div></div><span className={`tag ${c.active ? 'ok' : 'bad'}`}>{c.active ? 'aktif' : 'dicabut'}</span></div>
+                    <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>{(c.scopes ?? []).map((x: string) => <span key={x} className="set-scope">{x}</span>)}</div>
                     <dl className="set-dl"><dt>Dibuat</dt><dd>{dateTime(c.created_at)}</dd><dt>Terakhir dipakai</dt><dd>{dateTime(c.last_used_at)}</dd></dl>
                   </article>
                 ))}
