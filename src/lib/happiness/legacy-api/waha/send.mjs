@@ -142,6 +142,26 @@ export default async function handler(req, res) {
       );
     }
 
+    // Dipasang server (node-adapter) untuk akun yang tidak boleh broadcast: hanya membalas chat yang punya pesan masuk.
+    if (req.method === 'POST' && req.headers?.['x-pi-reply-only'] === '1') {
+      let inbound = false;
+      try {
+        const r = await fetch(`${baseUrl}/api/default/chats/${encodeURIComponent(chatId)}/messages?limit=100&downloadMedia=false`, {
+          headers: { 'X-Api-Key': apiKey, Accept: 'application/json' },
+          signal: AbortSignal.timeout(15000),
+        });
+        const list = r.ok ? await r.json() : [];
+        inbound = Array.isArray(list) && list.some((m) => m && m.fromMe === false);
+      } catch {
+        inbound = false;
+      }
+      if (!inbound) {
+        res.statusCode = 403;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        return res.end(JSON.stringify({ ok: false, error: 'Kamu hanya bisa membalas chat dari pelanggan. Kirim ke nomor baru lewat Broadcast (leader CRM / staff yang ditunjuk).' }));
+      }
+    }
+
     const sendRes = await fetch(`${baseUrl}${endpoint}`, {
       method: 'POST',
       headers: {

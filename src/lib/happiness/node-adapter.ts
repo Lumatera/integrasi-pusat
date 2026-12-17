@@ -47,10 +47,9 @@ export async function runLegacyHandler(
   }
   // Broadcast (kirim/jadwalkan/ubah/hapus) ke banyak pelanggan: akses penuh, leader CRM, dan staff CRM yang
   // ditunjuk (keputusan 17 Des 2026: hanya Tri). Staff CRM lain tetap bisa melihat.
-  // Juga: GET ?runId= (paksa kirim sekarang) dan kiriman massal Broadcast Studio lewat /api/waha/send (bertanda header).
+  // Juga GET ?runId= (paksa kirim sekarang). Kiriman massal Broadcast Studio lewat /api/broadcast/send (subKey broadcast).
   const isWrite = req.method !== 'GET' && req.method !== 'HEAD';
-  const broadcastAct = (_subKey === 'broadcast' && (isWrite || req.nextUrl.searchParams.has('runId')))
-    || req.headers.get('x-pi-broadcast') === '1';
+  const broadcastAct = _subKey === 'broadcast' && (isWrite || req.nextUrl.searchParams.has('runId'));
   if (broadcastAct && !canBroadcast(me)) {
     return NextResponse.json({ ok: false, error: 'Broadcast hanya untuk leader CRM dan staff yang ditunjuk.' }, { status: 403 });
   }
@@ -67,6 +66,11 @@ export async function runLegacyHandler(
   req.headers.forEach((v, k) => {
     headers[k.toLowerCase()] = v;
   });
+  // Tanda internal hanya boleh dipasang server, tidak pernah dari klien.
+  for (const k of Object.keys(headers)) if (k.startsWith('x-pi-')) delete headers[k];
+  // Yang tidak boleh broadcast hanya boleh MEMBALAS chat yang sudah ada pesan masuk dari pelanggan (dicek send.mjs ke WAHA),
+  // supaya /api/waha/send tidak bisa dipakai sebagai jalur broadcast (audit 17 Des #12).
+  if (_subKey === 'live-chat' && req.method === 'POST' && !canBroadcast(me)) headers['x-pi-reply-only'] = '1';
 
   const resHeaders = new Headers();
   let statusCode = 200;
