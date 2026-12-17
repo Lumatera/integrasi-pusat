@@ -144,12 +144,30 @@ const GENERIC_SKU_TOKENS = new Set([
   'by',
 ]);
 
+const DISTINCTIVE_TOKENS = new Set([
+  '925',
+  '505',
+  'fiore',
+  'lantis',
+  'staycation',
+  'dominant',
+  'effect',
+  'duo',
+  'elite',
+  'greatness',
+  'crush',
+  'living',
+  'sight',
+  'mantradhara',
+  'jeremiah',
+]);
+
 function extractSkuTokens(text: string): string[] {
   return (text || '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .split(/\s+/)
-    .filter((t) => t.length >= 2 && !GENERIC_SKU_TOKENS.has(t));
+    .filter((t) => (t.length >= 2 || t === 's') && !GENERIC_SKU_TOKENS.has(t));
 }
 
 async function fetchMasterSkuCatalog(): Promise<MasterSkuEntry[]> {
@@ -160,24 +178,24 @@ async function fetchMasterSkuCatalog(): Promise<MasterSkuEntry[]> {
       supabase
         .from('sku_single')
         .select('sku_code,name,status')
-        .eq('status', 'AKTIF')
         .limit(500)
         .abortSignal(AbortSignal.timeout(6000)),
       supabase
         .from('sku_bundle')
         .select('bundle_code,name,status')
-        .eq('status', 'AKTIF')
         .limit(1000)
         .abortSignal(AbortSignal.timeout(6000)),
     ]);
 
-    for (const r of (singles ?? []) as Array<{ sku_code?: string; name?: string }>) {
+    for (const r of (singles ?? []) as Array<{ sku_code?: string; name?: string; status?: string }>) {
+      if (r.status && String(r.status).toUpperCase() !== 'AKTIF') continue;
       const code = String(r.sku_code ?? '').trim();
       const name = String(r.name ?? '').trim();
       if (!code || !name) continue;
       entries.push({ code, name, kind: 'single', tokens: extractSkuTokens(name) });
     }
-    for (const r of (bundles ?? []) as Array<{ bundle_code?: string; name?: string }>) {
+    for (const r of (bundles ?? []) as Array<{ bundle_code?: string; name?: string; status?: string }>) {
+      if (r.status && String(r.status).toUpperCase() !== 'AKTIF') continue;
       const code = String(r.bundle_code ?? '').trim();
       const name = String(r.name ?? '').trim();
       if (!code || !name) continue;
@@ -203,15 +221,27 @@ function resolveMasterSku(
   for (const sku of catalog) {
     if (sku.tokens.length === 0) continue;
     let matched = 0;
+    let hasDistinctive = false;
     for (const t of sku.tokens) {
-      if (listingTokens.has(t)) matched += 1;
+      if (listingTokens.has(t)) {
+        matched += 1;
+        if (DISTINCTIVE_TOKENS.has(t)) hasDistinctive = true;
+      }
     }
     if (matched === 0) continue;
 
-    // Require strong overlap; prefer single SKUs slightly when score ties
     const coverage = matched / sku.tokens.length;
-    const score = matched * 10 + coverage * 5 + (sku.kind === 'single' ? 1 : 0);
-    if (matched >= 2 || coverage >= 0.65 || (sku.tokens.length === 1 && matched === 1)) {
+    const score =
+      matched * 10 +
+      coverage * 5 +
+      (hasDistinctive ? 4 : 0) +
+      (sku.kind === 'single' ? 2 : 0);
+    if (
+      matched >= 2 ||
+      coverage >= 0.5 ||
+      (hasDistinctive && matched >= 1) ||
+      (sku.tokens.length === 1 && matched === 1)
+    ) {
       if (score > bestScore) {
         bestScore = score;
         best = sku;
@@ -220,6 +250,17 @@ function resolveMasterSku(
   }
 
   return best ? { code: best.code, name: best.name } : null;
+}
+
+function formatCleanProductName(raw: string): string {
+  return raw
+    .split('|')[0]
+    .replace(/^scentplus\s*[-–—:]\s*/i, 'Scentplus ')
+    .replace(/\bspecial\s+promo\s+/i, '')
+    .replace(/\s+extrait\s+de\s+parfum.*$/i, '')
+    .replace(/\s+eau\s+de\s+parfum.*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function inferProductFromTitle(
@@ -673,9 +714,10 @@ export async function buildLiveCreativeDataset(options?: {
         rawName === 'Produk Scentplus' || rawName === 'Produk Scentplus Lainnya';
       const master = !isGeneric ? resolveMasterSku(rawName, masterCatalog) : null;
       const rawVariant = tmpl?.variant || v.productName || 'Varian Scentplus lainnya (belum dipetakan ke SKU)';
+      const cleanFallback = !isGeneric ? formatCleanProductName(rawName) : rawName;
       rec = {
         productId: pid,
-        productName: master?.name || rawName,
+        productName: master?.name || cleanFallback,
         variant: master ? `${master.code} • ${rawVariant}` : rawVariant,
         code: tmpl?.code || 'SP',
         accentBg: tmpl?.accentBg || 'bg-zinc-100',
