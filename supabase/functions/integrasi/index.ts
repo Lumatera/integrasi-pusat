@@ -4097,10 +4097,25 @@ async function shopeeWebhook(req: Request, h: Record<string, string>): Promise<R
   // Signature Shopee = HMAC-SHA256(push key, "<URL callback>|<body>"). URL callback bisa domain Vercel
   // (rewrite /webhooks/*) atau URL function Supabase langsung, jadi keduanya dicoba.
   const got = (req.headers.get('authorization') ?? '').trim().toLowerCase();
-  const urls = [...new Set([PUBLIC_BASE_URL && `${PUBLIC_BASE_URL}/webhooks/shopee`, `${FUNCTION_BASE}/webhooks/shopee`].filter(Boolean) as string[])];
-  let verified = false;
-  for (const u of urls) if (safeEqual(got, await hmacHex(pushKey, `${u}|${raw}`))) { verified = true; break; }
-  if (!verified) return json({ error: 'Signature tidak valid' }, 401, h);
+  const urls = [...new Set([
+    PUBLIC_BASE_URL && `${PUBLIC_BASE_URL}/webhooks/shopee`,
+    'https://integrasi-pusat.vercel.app/webhooks/shopee',
+    `${FUNCTION_BASE}/webhooks/shopee`,
+  ].filter(Boolean) as string[])];
+  // Kunci: Live Push Partner Key; partner key aplikasi toko dicoba sebagai cadangan.
+  const keys: [string, string][] = [['push_key', pushKey]];
+  const { data: shopConn } = await db.from('marketplace_connections').select('app_secret_vault_name')
+    .eq('marketplace', 'shopee').eq('label', SHOPEE_DATA_LABEL).limit(1).maybeSingle();
+  const appKey = shopConn?.app_secret_vault_name ? await readSecret(shopConn.app_secret_vault_name) : null;
+  if (appKey) keys.push(['partner_key', appKey]);
+  let matched = '';
+  for (const [kn, k] of keys) {
+    for (const u of urls) if (safeEqual(got, await hmacHex(k, `${u}|${raw}`))) { matched = `${kn} @ ${u}`; break; }
+    if (matched) break;
+  }
+  // Diagnosa tanpa rahasia: dipakai untuk menyetel verifikasi push (aman dihapus setelah stabil)
+  await setState('shopee_push_debug', JSON.stringify({ at: new Date().toISOString(), ok: !!matched, matched, auth_len: got.length, body_len: raw.length, tried: urls, public_base: PUBLIC_BASE_URL || null })).catch(() => {});
+  if (!matched) return json({ error: 'Signature tidak valid' }, 401, h);
 
   let body: any;
   try {
