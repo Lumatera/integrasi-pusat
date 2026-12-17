@@ -6117,12 +6117,9 @@ async function wildSheetsRoute(req: Request, h: Record<string, string>): Promise
           .filter((r) => r.cells.some((c) => c !== '' && c != null));
       }
       if (!rows.length) throw new Error('Sheet kosong atau tidak terbaca');
-      const del = await db.from('ws_sheet_rows').delete().eq('source', s.key);
-      if (del.error) throw new Error(del.error.message);
-      for (let i = 0; i < rows.length; i += 500) {
-        const ins = await db.from('ws_sheet_rows').insert(rows.slice(i, i + 500).map((r) => ({ source: s.key, row_no: r.row_no, cells: r.cells })));
-        if (ins.error) throw new Error(ins.error.message);
-      }
+      // Hapus + sisip dalam satu transaksi (RPC 0130): gagal di tengah tidak meninggalkan sumber kosong (audit 17 Des)
+      const rep = await db.rpc('ws_sheet_rows_replace', { p_source: s.key, p_rows: rows.map((r) => ({ row_no: r.row_no, cells: r.cells })) });
+      if (rep.error) throw new Error(rep.error.message);
       await db.from('ws_sheet_sources').update({ last_fetch_at: new Date().toISOString() }).eq('key', s.key);
       ok.push(s.key); result[s.key] = rows.length;
     } catch (e) {
