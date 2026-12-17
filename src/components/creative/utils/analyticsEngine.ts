@@ -309,15 +309,24 @@ export function formatProductDisplayName(raw: string): string {
   if (!s || s === 'Produk Scentplus' || s === 'Produk Scentplus Lainnya') {
     return s || 'Produk Scentplus';
   }
-  return s
+  const cleaned = s
     .split('|')[0]
     .replace(/^scentplus\s*[-–—:]\s*/i, 'Scentplus ')
     .replace(/\bspecial\s+promo\s+/i, '')
     .replace(/\s+extrait\s+de\s+parfum.*$/i, '')
     .replace(/\s+eau\s+de\s+parfum.*$/i, '')
     .replace(/\s+parfum\s+premium.*$/i, '')
+    .replace(/\s+scent\s+of\s+spirit.*$/i, '')
     .replace(/\s+/g, ' ')
     .trim();
+
+  if (/black\s+catalog\s+505/i.test(cleaned)) {
+    return 'Scentplus 505 Black Catalog';
+  }
+  if (/dominant\s+wild\s*&\s*pro\s+player\s+dominant/i.test(cleaned)) {
+    return 'Scentplus Dominant Wild & Pro Player';
+  }
+  return cleaned;
 }
 
 export function computeProductMetrics(
