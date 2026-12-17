@@ -118,5 +118,5 @@ export async function requireHost(sp?: Record<string, string | string[] | undefi
   const as = typeof sp?.sebagai === 'string' ? sp.sebagai.toUpperCase() : '';
   const leader = me.full || (me.modules.has('live') && me.divisionRole === 'leader');
   if (leader && /^[A-Z0-9_]{2,20}$/.test(as)) return { me, host: as, preview: true };
-  redirect(leader ? '/live/pengaturan#akun-host' : '/akses?dari=%2Fsaya');
+  redirect(leader ? '/live/pengaturan?tab=akun' : '/akses?dari=%2Fsaya');
 }

@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { requirePage } from '@/lib/access';
+import { canEditModule, requirePage } from '@/lib/access';
+import { loadPayees, payeeKey, payeeLine } from '@/lib/live-payees';
 import { Kpi } from '@/components/kpi';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
@@ -9,11 +10,13 @@ import { loadLiveMonth, monthLabel, monthOf } from '../_lib/data';
 import { parseFilters } from '@/lib/filters';
 
 export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/komisi'>) {
-  await requirePage('live', 'komisi');
+  const me = await requirePage('live', 'komisi');
+  const mask = me.ceo || !canEditModule(me, 'live');
   const f = parseFilters(await searchParams);
   const month = monthOf(f.to);
   let d;
-  try { d = await loadLiveMonth(month); } catch (e) { return <><PageHead title="Komisi Live" /><ErrorPanel error={e} /></>; }
+  let payees: Awaited<ReturnType<typeof loadPayees>>;
+  try { [d, payees] = await Promise.all([loadLiveMonth(month), loadPayees()]); } catch (e) { return <><PageHead title="Komisi Live" /><ErrorPanel error={e} /></>; }
   const { c, tg, wtOf, ads, lead } = liveCommissionMonth(d);
   const s = c.summary;
   const missing: string[] = [];
@@ -23,7 +26,8 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
   if (!d.attendance.length) missing.push('kehadiran host');
   const rows = c.rows.map((r) => {
     const wt = wtOf.get(r.host) as WorkType | null;
-    return { ...r, tipe: wt ? WORK_TYPE_LABEL[wt] ?? wt : 'Belum diatur', hadirTxt: r.hadir == null ? `– / ${r.wajib}` : `${r.hadir} / ${r.wajib}`, ket: r.eligible ? null : 'Part-Time: tanpa komisi' };
+    const name = d.hosts.find((h) => h.code === r.host)?.name ?? null;
+    return { ...r, nama: name, rekening: payeeLine(payees.get(payeeKey('host', r.host)), mask) ?? (r.eligible ? 'belum diisi' : null), tipe: wt ? WORK_TYPE_LABEL[wt] ?? wt : 'Belum diatur', hadirTxt: r.hadir == null ? `– / ${r.wajib}` : `${r.hadir} / ${r.wajib}`, ket: r.eligible ? null : 'Part-Time: tanpa komisi' };
   });
   return (
     <>
@@ -32,6 +36,7 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
         <span className="small muted">Komisi dihitung per bulan kalender: <b>{monthLabel(month)}</b> (bulan dari tanggal akhir filter). Pakai pilihan &quot;Bulan ini&quot; atau &quot;Bulan lalu&quot; di filter atas.</span>
         <span className="row" style={{ gap: 12, alignItems: 'center' }}>
           <Link className="small" href={`/live/pengaturan?bulan=${month}`}>Atur target, kehadiran, biaya iklan, dan parameter</Link>
+          <Link className="small" href={`/live/pengaturan?bulan=${month}&tab=rekening`}>Atur rekening penerima</Link>
           <a className="btn ghost" href={`/live/komisi/export?bulan=${month}`} target="_blank" rel="noopener">Unduh PDF · draf</a>
         </span>
       </div>
@@ -54,6 +59,7 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
         </div>
         <DataTable rows={rows} initialSort={{ key: 'total' }} cols={[
           { key: 'host', label: 'Host' },
+          { key: 'nama', label: 'Nama lengkap' },
           { key: 'tipe', label: 'Tipe' },
           { key: 'ttOmzet', label: 'Omzet TikTok', fmt: 'rp' },
           { key: 'ttBiaya', label: 'Iklan TikTok', fmt: 'rp' },
@@ -69,6 +75,7 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
           { key: 'komisiUtama', label: 'Komisi utama', fmt: 'rp' },
           { key: 'bonus', label: 'Bonus hadir', fmt: 'rp' },
           { key: 'total', label: 'Total', fmt: 'rp' },
+          { key: 'rekening', label: 'Rekening' },
           { key: 'ket', label: 'Keterangan' },
         ]} />
       </section>
@@ -81,13 +88,15 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
             {lead.avgHadir == null ? ' (kehadiran belum ada)' : ` (saat ini ${pct(lead.avgHadir)})`}. Dibayar dari sisa anggaran setelah komisi host; bila tidak cukup, sisa dibagi rata.
           </p>
         </div>
-        <DataTable rows={lead.rows.map((r) => ({ ...r, tarifTxt: pct(r.tarif, 2) }))} cols={[
+        <DataTable rows={lead.rows.map((r) => { const py = payees.get(payeeKey('leader', r.name)); return { ...r, tarifTxt: pct(r.tarif, 2), nama: py?.full_name ?? null, rekening: payeeLine(py, mask) ?? 'belum diisi' }; })} cols={[
           { key: 'name', label: 'Leader' },
+          { key: 'nama', label: 'Nama lengkap' },
           { key: 'tarifTxt', label: 'Tarif' },
           { key: 'utama', label: 'Komisi capaian', fmt: 'rp' },
           { key: 'bonus', label: 'Bonus disiplin', fmt: 'rp' },
           { key: 'hitung', label: 'Hasil hitung', fmt: 'rp' },
           { key: 'dibayar', label: 'Dibayar', fmt: 'rp' },
+          { key: 'rekening', label: 'Rekening' },
           { key: 'ket', label: 'Keterangan' },
         ]} />
       </section>

@@ -276,3 +276,31 @@ export async function purgeHostAction(_: LState | undefined, f: FormData): Promi
   await log('live_host_purge', { code, by: g.me.username });
   return done(`Host ${code} dihapus permanen.`);
 }
+
+// Data penerima komisi: nama lengkap + rekening untuk host (kode) atau leader (nama di parameter komisi).
+// Nama lengkap host disimpan di live_hosts.name supaya satu sumber dengan bagian Host.
+export async function savePayeeAction(_: LState | undefined, f: FormData): Promise<LState> {
+  const g = await editGuard('live'); if ('error' in g) return { error: g.error };
+  if (g.me.ceo) return { error: 'Data rekening diubah oleh leader divisi Live.' };
+  const kind = str(f, 'kind'); const ref = str(f, 'ref');
+  if (kind !== 'host' && kind !== 'leader') return { error: 'Jenis penerima tidak valid.' };
+  if (kind === 'host' ? !CODE.test(ref) : !ref || ref.length > 60) return { error: 'Penerima tidak valid.' };
+  const fullName = str(f, 'full_name').slice(0, 120) || null;
+  const bank = str(f, 'bank_name').slice(0, 40) || null;
+  const accountNo = str(f, 'account_no').replace(/[\s.-]/g, '') || null;
+  const accountName = str(f, 'account_name').slice(0, 120) || null;
+  if (accountNo && !/^\d{5,20}$/.test(accountNo)) return { error: 'Nomor rekening 5–20 digit angka.' };
+  if (accountNo && !bank) return { error: 'Pilih bank atau e-wallet untuk nomor rekening ini.' };
+  if (kind === 'host') {
+    const { error } = await db().from('live_hosts').update({ name: fullName, updated_at: new Date().toISOString() }).eq('code', ref).is('removed_at', null);
+    if (error) return { error: 'Gagal menyimpan nama host.' };
+  }
+  const { error } = await db().from('live_payees').upsert({
+    kind, ref, full_name: kind === 'leader' ? fullName : null, bank_name: bank, account_no: accountNo, account_name: accountName,
+    updated_by: g.me.username, updated_at: new Date().toISOString(),
+  });
+  if (error) return { error: 'Gagal menyimpan rekening.' };
+  // Log tanpa nomor rekening
+  await log('live_payee_save', { kind, ref, bank, has_account: !!accountNo, by: g.me.username });
+  return done(`Data ${kind === 'host' ? 'host' : 'leader'} ${ref} disimpan.`);
+}

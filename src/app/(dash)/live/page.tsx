@@ -56,7 +56,7 @@ export default async function LivePage({ searchParams }: PageProps<'/live'>) {
       <section className="panel stack">
         <div className="panel-head"><h2>Target divisi {monthLabel(tMonth)}</h2><p>Target bulanan penuh dari bulan tanggal akhir filter{lintas}</p></div>
         {tg.total == null ? (
-          <p className="small muted">Target divisi bulan ini belum diisi.{canEditModule(me, 'live') ? <> <Link href={`/live/pengaturan?bulan=${tMonth}#target`}>Isi di Pengaturan Live</Link>.</> : null}</p>
+          <p className="small muted">Target divisi bulan ini belum diisi.{canEditModule(me, 'live') ? <> <Link href={`/live/pengaturan?bulan=${tMonth}&tab=target`}>Isi di Pengaturan Live</Link>.</> : null}</p>
         ) : (
           <div className="kpis">
             <Kpi lead label={f.platform === 'all' ? 'Target divisi' : `Target ${showTT ? 'TikTok' : 'Shopee'}`} cur={tDiv} f="rp" note={capai(Number(c.gmv ?? 0), tDiv)} />
