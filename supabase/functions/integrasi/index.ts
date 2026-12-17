@@ -4114,7 +4114,7 @@ async function shopeeWebhook(req: Request, h: Record<string, string>): Promise<R
     if (matched) break;
   }
   // Diagnosa tanpa rahasia: dipakai untuk menyetel verifikasi push (aman dihapus setelah stabil)
-  await setState('shopee_push_debug', JSON.stringify({ at: new Date().toISOString(), ok: !!matched, matched, auth_len: got.length, body_len: raw.length, sig: matched ? undefined : got, body: matched ? undefined : raw.slice(0, 2000), tried: urls, public_base: PUBLIC_BASE_URL || null })).catch(() => {});
+  await setState('shopee_push_debug', JSON.stringify({ at: new Date().toISOString(), ok: !!matched, matched, auth_len: got.length, body_len: raw.length, ...(!matched && Date.now() < Date.parse('2026-12-19T00:00:00Z') ? { sig: got, body: raw.slice(0, 1000) } : {}), tried: urls, public_base: PUBLIC_BASE_URL || null })).catch(() => {});
   if (!matched) return json({ error: 'Signature tidak valid' }, 401, h);
 
   let body: any;
