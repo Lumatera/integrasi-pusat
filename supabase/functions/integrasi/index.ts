@@ -643,6 +643,21 @@ async function gmvMaxCampaigns(conn: any, token: string, adv: string): Promise<v
     for (const x of d.list ?? []) list.push({ campaign_id: String(x.campaign_id ?? ''), campaign_name: x.campaign_name ?? null, operation_status: x.operation_status ?? null, promotion_type: x.gmv_max_promotion_type ?? x.shopping_ads_type ?? null, budget: waNum(x.budget), budget_mode: x.budget_mode ?? null });
     if (Number(d.page_info?.total_page ?? 1) <= page) break;
   }
+  // Daftar GMV Max tidak membawa budget; ambil dari endpoint detail, hanya untuk kampanye yang menyala (hemat kuota).
+  // Gagal per kampanye tidak menggagalkan daftar; bentuk respons pertama dicatat untuk pengecekan.
+  let probed = false;
+  for (const c of list.filter((x) => x.operation_status === 'ENABLE' && x.campaign_id).slice(0, 40)) {
+    try {
+      const info: any = await adsGet(token, '/campaign/gmv_max/info/', { advertiser_id: adv, campaign_id: c.campaign_id });
+      const src = info?.campaign ?? info ?? {};
+      if (!probed) { probed = true; await setState(`gmvmax_info_keys:${adv}`, JSON.stringify({ keys: Object.keys(src), at: new Date().toISOString() })); }
+      c.budget = waNum(src.budget ?? src.daily_budget) ?? c.budget;
+      c.budget_mode = src.budget_mode ?? (src.budget != null || src.daily_budget != null ? 'BUDGET_MODE_DAY' : c.budget_mode);
+      c.promotion_type = c.promotion_type ?? src.gmv_max_promotion_type ?? src.shopping_ads_type ?? null;
+    } catch (e) {
+      if (!probed) { probed = true; await setState(`gmvmax_info_keys:${adv}`, JSON.stringify({ error: String((e as Error).message).slice(0, 300), at: new Date().toISOString() })); }
+    }
+  }
   await affPullSave(conn.id, 'tt_ads.gmv_max_campaigns', adv, { list });
 }
 
