@@ -585,6 +585,7 @@ async function adsCampaignSafe(conn: any): Promise<void> {
     await setState(`adsc:${conn.id}:next_at`, String(Date.now() + ADS_CAMPAIGN_EVERY_MS));
     await adsCampaignSync(conn);
   } catch (e) {
+    await logSyncFail(conn, 'adsCampaign', e);
     await setState(`adsc:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
   }
 }
@@ -656,6 +657,7 @@ async function gmvMaxSafe(conn: any): Promise<void> {
     await setState(`gmvmax:${conn.id}:last`, JSON.stringify({ records: n, range: `${start}..${end}`, at: new Date().toISOString() }));
     await setState(`gmvmax:${conn.id}:last_error`, '');
   } catch (e) {
+    await logSyncFail(conn, 'gmvMax', e);
     await setState(`gmvmax:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
     await setState(`gmvmax:${conn.id}:next_at`, String(Date.now() + 10 * 60 * 1000)); // coba lagi 10 menit
   }
@@ -689,6 +691,7 @@ async function backfillGmvMaxSafe(conn: any): Promise<void> {
     }
     await setState(`bf:${conn.id}:tt_gmvmax:last_error`, '');
   } catch (e) {
+    await logSyncFail(conn, 'backfillGmvMax', e);
     await setState(`bf:${conn.id}:tt_gmvmax:last_error`, (e as Error).message.slice(0, 400));
   }
 }
@@ -701,6 +704,7 @@ async function runAdsSafe(conn: any, onlyIfDue: boolean): Promise<void> {
     await setState(`ads:${conn.id}:next_at`, String(Date.now() + ADS_SYNC_EVERY_MS));
     await runAdsSync(conn);
   } catch (e) {
+    await logSyncFail(conn, 'runAds', e);
     await db.from('marketplace_connections').update({ last_error: `Ads: ${(e as Error).message}` }).eq('id', conn.id);
   }
 }
@@ -818,6 +822,7 @@ async function runMetaAdsSafe(conn: any, onlyIfDue: boolean): Promise<void> {
     await setState(`meta:${conn.id}:next_at`, String(Date.now() + META_SYNC_EVERY_MS));
     await runMetaAdsSync(conn);
   } catch (e) {
+    await logSyncFail(conn, 'runMetaAds', e);
     await db.from('marketplace_connections').update({ last_error: metaRedact(`Meta Ads: ${(e as Error).message}`).slice(0, 500) }).eq('id', conn.id);
   }
 }
@@ -939,6 +944,7 @@ async function runShopeeAdsSafe(conn: any, onlyIfDue: boolean): Promise<void> {
     await setState(`shopee_ads:${conn.id}:next_at`, String(Date.now() + SHOPEE_ADS_EVERY_MS));
     await shopeeAdsSync(conn);
   } catch (e) {
+    await logSyncFail(conn, 'runShopeeAds', e);
     await db.from('marketplace_connections').update({ last_error: `Ads Shopee: ${(e as Error).message}` }).eq('id', conn.id);
   }
 }
@@ -1004,6 +1010,7 @@ async function liveHourlySafe(conn: any): Promise<void> {
     await setState(`live:${conn.id}:hourly_next_at`, String(Date.now() + LIVE_HOURLY_EVERY_MS));
     await liveHourlySync(conn);
   } catch (e) {
+    await logSyncFail(conn, 'liveHourly', e);
     await setState(`live:${conn.id}:hourly_last`, JSON.stringify({ error: (e as Error).message, finished_at: new Date().toISOString() }));
   }
 }
@@ -1529,6 +1536,7 @@ async function shopeeVideoSafe(conn: any): Promise<void> {
     await setState(`shopee_video:${conn.id}:next_at`, String(Date.now() + SV_EVERY_MS));
     await shopeeVideoPull(conn);
   } catch (e) {
+    await logSyncFail(conn, 'shopeeVideo', e);
     const msg = (e as Error).message;
     const hint = /invalid_acc?e+ss?_token/.test(msg) ? ' Klik Otorisasi pada koneksi Video untuk menghubungkan ulang dengan akun seller.' : '';
     await db.from('marketplace_connections').update({ last_error: `Shopee Video: ${msg}${hint}` }).eq('id', conn.id);
@@ -1638,6 +1646,7 @@ async function shopeeLiveSafe(conn: any): Promise<void> {
   try {
     await shopeeLiveWatchPull(conn);
   } catch (e) {
+    await logSyncFail(conn, 'shopeeLive', e);
     await db.from('marketplace_connections').update({ last_error: `Live Shopee metrik: ${(e as Error).message}` }).eq('id', conn.id);
   }
   try {
@@ -1646,6 +1655,7 @@ async function shopeeLiveSafe(conn: any): Promise<void> {
     await setState(`shopee_live:${conn.id}:next_at`, String(Date.now() + 60 * 60 * 1000));
     await shopeeLiveSync(conn);
   } catch (e) {
+    await logSyncFail(conn, 'shopeeLive', e);
     await db.from('marketplace_connections').update({ last_error: `Live Shopee: ${(e as Error).message}` }).eq('id', conn.id);
   }
 }
@@ -1722,6 +1732,7 @@ async function outreachSafe(conn: any): Promise<void> {
     await setState(`outreach:${conn.id}:next_at`, String(Date.now() + OUTREACH_EVERY_MS));
     await outreachSync(conn);
   } catch (e) {
+    await logSyncFail(conn, 'outreach', e);
     await setState(`outreach:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
   }
 }
@@ -1875,6 +1886,7 @@ async function liveSessionLiveSafe(conn: any): Promise<void> {
     }
     await setState(`livem:${conn.id}:last_error`, notes.slice(0, 3).join(' | '));
   } catch (e) {
+    await logSyncFail(conn, 'liveSessionLive', e);
     await setState(`livem:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
   }
 }
@@ -1921,6 +1933,7 @@ async function liveItemsSafe(conn: any): Promise<void> {
     }
     await setState(`liveitems:${conn.id}:last`, JSON.stringify({ saved, remaining: todo.length - saved, total_sessions: sids.length, at: new Date().toISOString() }));
   } catch (e) {
+    await logSyncFail(conn, 'liveItems', e);
     await setState(`liveitems:${conn.id}:last_error`, (e as Error).message.slice(0, 300));
   }
 }
@@ -2041,6 +2054,7 @@ async function finSafe(conn: any): Promise<void> {
     await setState(`fin:${conn.id}:next_at`, String(Date.now() + FIN_EVERY_MS));
     await finSync(conn);
   } catch (e) {
+    await logSyncFail(conn, 'fin', e);
     await setState(`fin:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
   }
 }
@@ -2120,6 +2134,7 @@ async function shopeeAffConversionSafe(conn: any): Promise<void> {
     await setState(`shopeeconv:${conn.id}:next_at`, String(Date.now() + SHOPEE_CONV_EVERY_MS));
     await shopeeAffConversionSync(conn);
   } catch (e) {
+    await logSyncFail(conn, 'shopeeAffConversion', e);
     await setState(`shopeeconv:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
   }
 }
@@ -2203,6 +2218,7 @@ async function shopeeAffOptimizationSafe(conn: any): Promise<void> {
     await setState(`shopeeopt:${conn.id}:next_at`, String(Date.now() + SHOPEE_OPT_EVERY_MS));
     await shopeeAffOptimizationSync(conn);
   } catch (e) {
+    await logSyncFail(conn, 'shopeeAffOptimization', e);
     await setState(`shopeeopt:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
   }
 }
@@ -2896,6 +2912,7 @@ async function ttSampleSafe(conn: any): Promise<void> {
     await ttSampleSync(conn);
     await setState(`samples:${conn.id}:last_error`, '');
   } catch (e) {
+    await logSyncFail(conn, 'ttSample', e);
     await setState(`samples:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
   }
 }
@@ -3018,6 +3035,7 @@ async function amsDailySafe(conn: any): Promise<void> {
     await amsDailySync(conn);
     await setState(`amsd:${conn.id}:last_error`, '');
   } catch (e) {
+    await logSyncFail(conn, 'amsDaily', e);
     await setState(`amsd:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
     await setState(`amsd:${conn.id}:next_at`, String(Date.now() + 10 * 60 * 1000)); // coba lagi 10 menit
   }
@@ -3232,6 +3250,7 @@ async function backfillAdsSafe(conn: any): Promise<void> {
     await bfSet(conn.id, 'tt_ads', cur);
     await setState(`bf:${conn.id}:tt_ads:last_error`, '');
   } catch (e) {
+    await logSyncFail(conn, 'backfillAds', e);
     await setState(`bf:${conn.id}:tt_ads:last_error`, (e as Error).message.slice(0, 400));
   }
 }
@@ -3274,6 +3293,7 @@ async function backfillSafe(conn: any): Promise<void> {
     await bfSet(conn.id, src, cur);
     await setState(`bf:${conn.id}:${src}:last_error`, '');
   } catch (e) {
+    await logSyncFail(conn, 'backfill', e);
     await setState(`bf:${conn.id}:${src}:last_error`, (e as Error).message.slice(0, 400));
   }
 }
@@ -3335,6 +3355,7 @@ async function backfillVideosSafe(conn: any): Promise<void> {
     await bfSet(conn.id, 'tt_videos', cur);
     await setState(`bf:${conn.id}:tt_videos:last_error`, '');
   } catch (e) {
+    await logSyncFail(conn, 'backfillVideos', e);
     await setState(`bf:${conn.id}:tt_videos:last_error`, (e as Error).message.slice(0, 400));
   }
 }
@@ -3359,6 +3380,7 @@ async function refreshVideosRecentSafe(conn: any): Promise<void> {
     }
     await setState(`vidd:${conn.id}:last_error`, '');
   } catch (e) {
+    await logSyncFail(conn, 'refreshVideosRecent', e);
     await setState(`vidd:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
   }
 }
@@ -3437,6 +3459,7 @@ async function backfillPackagesSafe(conn: any): Promise<void> {
     await bfSet(conn.id, 'tt_pkg7', cur);
     await setState(`bf:${conn.id}:tt_pkg7:last_error`, '');
   } catch (e) {
+    await logSyncFail(conn, 'backfillPackages', e);
     await setState(`bf:${conn.id}:tt_pkg7:last_error`, (e as Error).message.slice(0, 400));
   }
 }
@@ -3454,6 +3477,7 @@ async function warehousesDailySafe(conn: any): Promise<void> {
     await affPullSave(conn.id, 'tt.warehouses', `d${todayDash()}`, { warehouses: d?.warehouses ?? d?.warehouse_list ?? [], raw_keys: Object.keys(d ?? {}) });
     await setState(`wh:${conn.id}:last_error`, '');
   } catch (e) {
+    await logSyncFail(conn, 'warehousesDaily', e);
     await setState(`wh:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
   }
 }
@@ -3500,6 +3524,7 @@ async function affOrdersSafe(conn: any): Promise<void> {
     await setState(`affo:${conn.id}:next_at`, String(Date.now() + AFF_ORDERS_EVERY_MS));
     await affOrdersSync(conn);
   } catch (e) {
+    await logSyncFail(conn, 'affOrders', e);
     await setState(`affo:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
   }
 }
@@ -3644,6 +3669,7 @@ async function videoProductsSafe(conn: any): Promise<void> {
     await setState(`vidprod:${conn.id}:next_at`, String(Date.now() + VIDEO_PRODUCTS_EVERY_MS));
     await videoProductsSync(conn);
   } catch (e) {
+    await logSyncFail(conn, 'videoProducts', e);
     await setState(`vidprod:${conn.id}:last_error`, (e as Error).message.slice(0, 400));
   }
 }
@@ -4148,6 +4174,7 @@ async function shopeeTokenKeeperSafe(conn: any): Promise<void> {
     if (!partnerKey) return;
     await shopeeAccessToken(conn, partnerKey, SHOPEE_TOKEN_MARGIN_MS);
   } catch (e) {
+    await logSyncFail(conn, 'shopeeTokenKeeper', e);
     await db.from('marketplace_connections').update({ last_error: `Refresh token: ${(e as Error).message}`.slice(0, 500) }).eq('id', conn.id);
   }
 }
@@ -4508,6 +4535,25 @@ async function setState(key: string, value: string): Promise<void> {
   if (error) throw new Error('Gagal menyimpan progres sync: ' + error.message);
 }
 
+// Catat kegagalan job sync ke ops_sync_runs agar terlihat di Sync & Data Health (audit 17 Des #1).
+// Dibatasi 1 baris per job+koneksi tiap 15 menit; token/signature di pesan disensor; pencatatan tidak boleh menggagalkan sync.
+const SYNC_FAIL_EVERY_MS = 15 * 60 * 1000;
+async function logSyncFail(conn: any, job: string, e: unknown): Promise<void> {
+  try {
+    const key = `syncfail:${job}:${conn?.id ?? '-'}`;
+    const last = Number(await getState(key));
+    if (last && Date.now() - last < SYNC_FAIL_EVERY_MS) return;
+    await setState(key, String(Date.now()));
+    const msg = String((e as Error)?.message ?? e)
+      .replace(/(access_token|refresh_token|token|sign|signature|secret|key)=([^&\s"']+)/gi, '$1=***').slice(0, 500);
+    const now = new Date().toISOString();
+    await db.from('ops_sync_runs').insert({
+      connection_id: conn?.id ?? null, source: 'integrasi', module: conn?.marketplace ?? 'integrasi', job, mode: 'cron',
+      started_at: now, finished_at: now, status: 'failed', error: msg, details: { label: conn?.label ?? null },
+    });
+  } catch { /* abaikan */ }
+}
+
 // Data pembeli/penerima disimpan di tabel terpisah order_buyer_details (hanya service role), bukan di tabel order.
 function shopeeBuyerRow(connId: string, o: any) {
   const a = o.recipient_address ?? {};
@@ -4787,6 +4833,7 @@ async function runJobSafe(conn: any, budgetMs: number): Promise<Record<string, u
   try {
     return await runOrderJob(conn, budgetMs);
   } catch (e) {
+    await logSyncFail(conn, 'runJob', e);
     const msg = (e as Error).message ?? 'Sinkronisasi gagal';
     await db.from('marketplace_connections').update({ last_error: msg }).eq('id', conn.id);
     return { error: msg };
@@ -5207,6 +5254,7 @@ async function runWaSyncSafe(conn: any, onlyIfDue: boolean): Promise<void> {
     await setState(`wa:${conn.id}:next_at`, String(Date.now() + WA_SYNC_EVERY_MS));
     await runWaSync(conn);
   } catch (e) {
+    await logSyncFail(conn, 'runWaSync', e);
     await db.from('marketplace_connections').update({ last_error: (e as Error).message }).eq('id', conn.id);
   }
 }
@@ -5339,6 +5387,7 @@ async function runProductsSyncSafe(conn: any, onlyIfDue: boolean): Promise<void>
     const n = conn.marketplace === 'shopee' ? await shopeeProductsSync(conn) : await tiktokProductsSync(conn);
     await setState(`products:${conn.id}:last_sync`, JSON.stringify({ products: n, finished_at: new Date().toISOString() }));
   } catch (e) {
+    await logSyncFail(conn, 'runProductsSync', e);
     await db.from('marketplace_connections').update({ last_error: `Produk: ${(e as Error).message}` }).eq('id', conn.id);
   }
 }
@@ -5520,6 +5569,7 @@ async function runReturnsSafe(conn: any, onlyIfDue: boolean): Promise<void> {
     await setState(`returns:${conn.id}:next_at`, String(Date.now() + RETURNS_EVERY_MS));
     await runReturnsJob(conn, 40000);
   } catch (e) {
+    await logSyncFail(conn, 'runReturns', e);
     await setState(`returns:${conn.id}:last_run`, JSON.stringify({ error: (e as Error).message, finished_at: new Date().toISOString() }));
   }
 }
@@ -6011,6 +6061,7 @@ async function runShopeeAffiliateSafe(conn: any, onlyIfDue: boolean): Promise<vo
     await setState(`affiliate:${conn.id}:next_at`, String(Date.now() + (pending ? 10 * 60 * 1000 : SHOPEE_AFF_EVERY_MS)));
     await db.from('marketplace_connections').update({ last_error: null }).eq('id', conn.id);
   } catch (e) {
+    await logSyncFail(conn, 'runShopeeAffiliate', e);
     const msg = (e as Error).message;
     // Kena batas laju Shopee: coba lagi 15 menit kemudian
     if (/rate_limit/i.test(msg)) await setState(`affiliate:${conn.id}:next_at`, String(Date.now() + 15 * 60 * 1000));
@@ -6068,6 +6119,7 @@ async function runFinanceSafe(conn: any, onlyIfDue: boolean): Promise<void> {
     const n = await tiktokFinanceSync(conn);
     await setState(`finance:${conn.id}:last_sync`, JSON.stringify({ statements: n, finished_at: new Date().toISOString() }));
   } catch (e) {
+    await logSyncFail(conn, 'runFinance', e);
     await setState(`finance:${conn.id}:last_sync`, JSON.stringify({ error: (e as Error).message, finished_at: new Date().toISOString() }));
   }
 }
@@ -7610,6 +7662,7 @@ async function runLiveIncrementalSafe(conn: any, budgetMs: number): Promise<void
     await setState(`live:${conn.id}:inc_next_at`, String(Date.now() + 5 * 60 * 1000));
     await runLiveIncremental(conn, budgetMs);
   } catch (e) {
+    await logSyncFail(conn, 'runLiveIncremental', e);
     await setState(`live:${conn.id}:last_incremental`, JSON.stringify({ error: (e as Error).message, finished_at: new Date().toISOString() }));
   }
 }
