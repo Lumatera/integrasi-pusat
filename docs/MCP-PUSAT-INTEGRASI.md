@@ -91,3 +91,5 @@ Settings › Developer › Edit Config (`claude_desktop_config.json`):
 | Voucher & promo | `voucher/discount/flash_sale/bundle/add_on` (tiap 3 jam) | `activities` + `coupons` (tiap 3 jam) |
 
 Sinkronisasi: `/internal/traffic-sync` di Edge Function, tiap jam lewat pg_cron (`traffic-sync`). Performa produk TikTok diambil sekali sehari setelah 09.00 WIB untuk H-1 dan H-2.
+
+Catatan Shopee: counter `views` dari API tidak real-time (16–17 Des 2026 tidak bergerak sama sekali selama 18 jam). Sejak migrasi 0122, jam tanpa pergerakan views tampil `page_views = null` (belum tersedia), bukan 0.

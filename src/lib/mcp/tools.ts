@@ -195,6 +195,7 @@ export function registerTools(server: McpServer) {
       'Traffic & konversi toko Shopee dan TikTok Shop per jam WIB, dua tanggal dibanding sampai jam yang sama (default hari ini vs kemarin). ' +
       'TikTok: pengunjung, impresi produk, klik produk, CTR, order, CVR (order/pengunjung). ' +
       'Shopee: API tidak menyediakan pengunjung toko; yang ada page views produk (selisih views per jam), order, dan CVR proxy (order/page views). ' +
+      'Counter views Shopee TIDAK real-time (bisa tidak bergerak berjam-jam): page views null = belum tersedia, BUKAN traffic nol; jangan simpulkan traffic turun dari angka ini. ' +
       'Data Shopee per jam tersedia mulai 16 Des 2026.',
     inputSchema: z.object({
       tanggal: DATE.optional().describe('Tanggal utama (default hari ini, WIB)'),
@@ -238,7 +239,8 @@ export function registerTools(server: McpServer) {
     title: 'Traffic per produk',
     description:
       'Traffic per produk. TikTok (harian, data H-1): impresi, page views, CTR, CVR, order, unit, GMV per sumber LIVE/VIDEO/PRODUCT_CARD (impresi hanya untuk 40 produk ber-GMV tertinggi). ' +
-      'Shopee (per jam, mulai 16 Des 2026): page views produk dan unit terjual (selisih penjualan kumulatif).',
+      'Shopee (per jam, mulai 16 Des 2026): page views produk dan unit terjual (selisih penjualan kumulatif). ' +
+      'Counter views Shopee tidak real-time: bila tidak bergerak sepanjang periode, page_views = null (belum tersedia, bukan nol) dan urutan memakai unit terjual.',
     inputSchema: z.object({ ...RANGE, platform: z.enum(['shopee', 'tiktok_shop']).describe('shopee atau tiktok_shop'), jumlah: z.number().int().min(1).max(100).default(30) }),
     annotations: ro,
   }, wrap('traffic_produk', async (a: { dari?: string; sampai?: string; platform: 'shopee' | 'tiktok_shop'; jumlah: number }) => {
@@ -265,9 +267,18 @@ export function registerTools(server: McpServer) {
       g.page_views += Number(r.page_views) || 0; g.terjual += Number(r.sold_delta) || 0;
       agg.set(k, g);
     }
-    const rows = [...agg.entries()].map(([id, g]) => ({ item_id: id, produk: titles.get(id) ?? null, ...g, cvr_proxy_persen: g.page_views ? +(g.terjual / g.page_views * 100).toFixed(2) : null }))
-      .sort((x, y) => y.page_views - x.page_views).slice(0, a.jumlah);
-    return out(rows, `Shopee ${from} s.d. ${to}. page_views = selisih views kumulatif produk; terjual = selisih penjualan kumulatif Shopee (bisa beda dari order dashboard).`);
+    // Counter views Shopee tidak real-time; total 0 di semua produk = counter belum bergerak, bukan traffic nol.
+    const viewsMoved = [...agg.values()].some((g) => g.page_views > 0);
+    const rows = [...agg.entries()].map(([id, g]) => ({
+      item_id: id, produk: titles.get(id) ?? null,
+      page_views: viewsMoved ? g.page_views : null, terjual: g.terjual,
+      cvr_proxy_persen: viewsMoved && g.page_views ? +(g.terjual / g.page_views * 100).toFixed(2) : null,
+    }))
+      .sort((x, y) => (viewsMoved ? (y.page_views ?? 0) - (x.page_views ?? 0) : y.terjual - x.terjual)).slice(0, a.jumlah);
+    const note = viewsMoved
+      ? 'page_views = selisih views kumulatif produk (counter Shopee tidak real-time, bisa tertunda).'
+      : 'page_views = null: counter views Shopee belum bergerak di periode ini (belum tersedia, BUKAN traffic nol); urutan memakai unit terjual.';
+    return out(rows, `Shopee ${from} s.d. ${to}. ${note} terjual = selisih penjualan kumulatif Shopee (bisa beda dari order dashboard).`);
   }));
 
   reg('listing_promo', {
