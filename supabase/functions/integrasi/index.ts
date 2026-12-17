@@ -7592,20 +7592,58 @@ async function minutesForSession(conn: any, secret: string, token: string, liveI
   return rows;
 }
 
-async function liveMinutes(conn: any, secret: string, token: string, budgetAt: number, errors: string[]) {
+// Backfill per sesi live dengan cursor live_id (stabil walau sesi baru masuk) dan daftar ulang untuk sesi
+// yang gagal (maks 5 percobaan), supaya error tidak membuat sesi terlewat selamanya (audit 17 Des #9).
+// `${kind}_pos` tetap ditulis sebagai jumlah sesi yang sudah dilewati, untuk tampilan status.
+async function liveSessionBackfill(
+  conn: any, kind: 'minutes' | 'products', budgetAt: number, errors: string[],
+  fn: (liveId: string, errs: string[]) => Promise<number>,
+) {
   const list = await allSessionIds(conn.id);
-  const posKey = `live:${conn.id}:minutes_pos`;
-  let pos = Number(await getState(posKey)) || 0;
-  let rows = 0;
-  while (pos < list.length) {
-    if (Date.now() > budgetAt) return { rows, pos, total: list.length, done: false };
-    const batch = list.slice(pos, pos + LIVE_CONC);
-    const counts = await Promise.all(batch.map((s: any) => minutesForSession(conn, secret, token, String(s.live_id), errors)));
-    rows += counts.reduce((a, b) => a + b, 0);
-    pos += batch.length;
-    await setState(posKey, String(pos));
+  const ids = list.map((s) => String(s.live_id));
+  const posKey = `live:${conn.id}:${kind}_pos`;
+  const curKey = `live:${conn.id}:${kind}_cursor`;
+  const retryKey = `live:${conn.id}:${kind}_retry`;
+  let cursor = (await getState(curKey)) ?? '';
+  if (!cursor) {
+    // Peralihan dari indeks lama: ambil live_id di posisi terakhir sebagai cursor awal
+    const oldPos = Number(await getState(posKey)) || 0;
+    cursor = oldPos > 0 ? ids[Math.min(oldPos, ids.length) - 1] ?? '' : '';
   }
-  return { rows, pos, total: list.length, done: true };
+  let retry: Record<string, number> = {};
+  try { retry = JSON.parse((await getState(retryKey)) || '{}'); } catch { retry = {}; }
+  let rows = 0;
+  const runOne = async (id: string) => {
+    const errs: string[] = [];
+    rows += await fn(id, errs);
+    if (errs.length) {
+      errors.push(...errs);
+      const n = (retry[id] ?? 0) + 1;
+      if (n < 5) retry[id] = n; else delete retry[id];
+    } else delete retry[id];
+  };
+  // Ulangi dulu sesi yang pernah gagal
+  for (const id of Object.keys(retry).slice(0, LIVE_CONC * 2)) {
+    if (Date.now() > budgetAt) break;
+    await runOne(id);
+  }
+  let pending = ids.filter((id) => id > cursor);
+  while (pending.length) {
+    if (Date.now() > budgetAt) break;
+    const batch = pending.slice(0, LIVE_CONC);
+    await Promise.all(batch.map(runOne));
+    cursor = batch[batch.length - 1];
+    pending = pending.slice(batch.length);
+    await setState(curKey, cursor);
+    await setState(posKey, String(ids.length - pending.length));
+  }
+  await setState(retryKey, JSON.stringify(retry));
+  const pos = ids.length - pending.length;
+  return { rows, pos, total: ids.length, done: pending.length === 0, retry: Object.keys(retry).length };
+}
+
+async function liveMinutes(conn: any, secret: string, token: string, budgetAt: number, errors: string[]) {
+  return liveSessionBackfill(conn, 'minutes', budgetAt, errors, (id, errs) => minutesForSession(conn, secret, token, id, errs));
 }
 
 function productRows(connId: string, liveId: string, data: any): any[] {
@@ -7639,19 +7677,7 @@ async function productsForSession(conn: any, secret: string, token: string, live
 }
 
 async function liveProducts(conn: any, secret: string, token: string, budgetAt: number, errors: string[]) {
-  const list = await allSessionIds(conn.id);
-  const posKey = `live:${conn.id}:products_pos`;
-  let pos = Number(await getState(posKey)) || 0;
-  let rows = 0;
-  while (pos < list.length) {
-    if (Date.now() > budgetAt) return { rows, pos, total: list.length, done: false };
-    const batch = list.slice(pos, pos + LIVE_CONC);
-    const counts = await Promise.all(batch.map((s: any) => productsForSession(conn, secret, token, String(s.live_id), errors)));
-    rows += counts.reduce((a, b) => a + b, 0);
-    pos += batch.length;
-    await setState(posKey, String(pos));
-  }
-  return { rows, pos, total: list.length, done: true };
+  return liveSessionBackfill(conn, 'products', budgetAt, errors, (id, errs) => productsForSession(conn, secret, token, id, errs));
 }
 
 // Tarik semua data LIVE satu koneksi TikTok. Idempoten: bisa dijalankan ulang untuk melanjutkan.
