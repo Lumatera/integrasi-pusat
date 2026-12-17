@@ -83,6 +83,11 @@ Deno.serve(async (req) => {
   }
   const { data: norm, error } = await db.rpc('ext_normalize_all');
   out.normalize = error ? `gagal: ${error.message}` : norm;
-  await db.from('ops_sync_runs').insert({ source: 'ext', module: 'ext', job: 'ext-sync', mode: 'mirror', status: 'success', finished_at: new Date().toISOString(), details: out });
+  // Status jujur: hitung tabel/sumber yang gagal, supaya terlihat di Sync & Data Health (audit 17 Des, Tahap 3)
+  const leaves: unknown[] = [];
+  for (const v of Object.values(out)) { if (v && typeof v === 'object' && !Array.isArray(v) && v !== norm) leaves.push(...Object.values(v)); else leaves.push(v); }
+  const bad = leaves.filter((v) => typeof v === 'string' && (v.startsWith('gagal:') || v.startsWith('kunci belum'))).length;
+  const status = bad === 0 ? 'success' : bad >= leaves.length ? 'failed' : 'partial';
+  await db.from('ops_sync_runs').insert({ source: 'ext', module: 'ext', job: 'ext-sync', mode: 'mirror', status, finished_at: new Date().toISOString(), details: out, error: bad ? `${bad} bagian gagal` : null });
   return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } });
 });

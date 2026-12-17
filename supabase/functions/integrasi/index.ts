@@ -5965,7 +5965,11 @@ async function promoSyncRoute(req: Request, h: Record<string, string>): Promise<
   for (const c of conns ?? []) {
     try { out[c.label] = c.marketplace === 'tiktok' ? await promoSyncTiktok(c) : await promoSyncShopee(c); } catch (e) { out[c.label] = `gagal: ${(e as Error).message}`; }
   }
-  await db.from('ops_sync_runs').insert({ source: 'promo', module: 'live', job: 'promo-sync', mode: 'mirror', status: 'success', finished_at: new Date().toISOString(), details: out });
+  // Status jujur: gagal semua = failed, sebagian = partial (dibaca dash_health) (audit 17 Des, Tahap 3)
+  const vals = Object.values(out);
+  const nFail = vals.filter((v) => typeof v === 'string' && v.startsWith('gagal:')).length;
+  const status = vals.length && nFail === vals.length ? 'failed' : nFail ? 'partial' : 'success';
+  await db.from('ops_sync_runs').insert({ source: 'promo', module: 'live', job: 'promo-sync', mode: 'mirror', status, finished_at: new Date().toISOString(), details: out, error: nFail ? `${nFail}/${vals.length} toko gagal` : null });
   return json(out, 200, h);
 }
 
@@ -5999,6 +6003,7 @@ async function pushDispatchRoute(req: Request, h: Record<string, string>): Promi
   const ownerHost = new Map((owners ?? []).map((o) => [o.id, o.host_code]));
   const subs = (rawSubs ?? []).filter((x) => ownerHost.get(x.admin_id) === x.host_code);
   let sent = 0; let failed = 0; const dead: number[] = []; const ok: number[] = [];
+  const retryNotes = new Set<number>(); // gagal sementara: jangan tandai pushed, dicoba lagi menit berikutnya (≤30 mnt)
   for (const n of notes) {
     for (const s of subs.filter((x) => x.host_code === n.host_code)) {
       if (dead.includes(s.id)) continue;
@@ -6009,11 +6014,12 @@ async function pushDispatchRoute(req: Request, h: Record<string, string>): Promi
         sent++; ok.push(s.id);
       } catch (e) {
         const code = (e as { statusCode?: number }).statusCode;
-        if (code === 404 || code === 410) dead.push(s.id); else failed++;
+        if (code === 404 || code === 410) dead.push(s.id); else { failed++; retryNotes.add(n.id); }
       }
     }
   }
-  await db.from('app_notifications').update({ pushed_at: new Date().toISOString() }).in('id', notes.map((n) => n.id));
+  const done = notes.map((n) => n.id).filter((id) => !retryNotes.has(id));
+  if (done.length) await db.from('app_notifications').update({ pushed_at: new Date().toISOString() }).in('id', done);
   if (dead.length) await db.from('push_subscriptions').delete().in('id', dead);
   if (ok.length) await db.from('push_subscriptions').update({ last_ok_at: new Date().toISOString(), fail_count: 0 }).in('id', [...new Set(ok)]);
   return json({ notes: notes.length, sent, failed, removed: dead.length }, 200, h);
