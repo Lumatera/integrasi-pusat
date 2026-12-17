@@ -113,7 +113,7 @@ export function CampaignRow({ platform, id, account, name, status, ops, canEdit,
 
               <div className="cm-kpis">
                 <div><span className="small muted">Budget di marketplace</span>
-                  <strong>{d!.budget != null ? `${rp(d!.budget)}${daily ? '/hari' : ' total'}` : 'N/A'}</strong>
+                  <strong>{d!.budget != null ? `${rp(d!.budget)}${daily ? '/hari' : ' total'}${d!.budget_mode?.includes('AUTO') ? ' · otomatis' : ''}` : 'N/A'}</strong>
                   <span className="small muted">{d!.budget != null && daily && spendToday != null ? `terpakai hari ini ${Math.round((spendToday / d!.budget) * 100)}%` : platform === 'shopee_ads' && d!.budget == null ? 'API Shopee belum memberi budget' : 'muncul setelah sinkron berikutnya'}</span></div>
                 <div><span className="small muted">Plan budget harian</span>
                   <strong>{plan != null ? `${rp(plan)}/hari` : 'belum diisi'}</strong>

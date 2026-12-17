@@ -666,13 +666,17 @@ async function gmvMaxCampaigns(conn: any, token: string, adv: string): Promise<v
       const src = info?.campaign ?? info ?? {};
       if (!probed) { probed = true; await setState(`gmvmax_info_keys:${adv}`, JSON.stringify({ keys: Object.keys(src), at: new Date().toISOString() })); }
       c.budget = waNum(src.budget ?? src.daily_budget) ?? c.budget;
-      c.budget_mode = src.budget_mode ?? (src.budget != null || src.daily_budget != null ? 'BUDGET_MODE_DAY' : c.budget_mode);
+      // GMV Max tidak punya budget_mode; budget-nya harian. Budget otomatis ditandai AUTO_DAY (TikTok boleh melewati angka budget).
+      const auto = src.auto_budget_enabled === true || src.auto_budget_enabled === 'true';
+      c.auto_budget = auto ? waNum(src.auto_budget) : null;
+      c.budget_mode = src.budget_mode ?? (auto ? 'BUDGET_MODE_AUTO_DAY' : src.budget != null || src.daily_budget != null ? 'BUDGET_MODE_DAY' : c.budget_mode);
       c.promotion_type = c.promotion_type ?? src.gmv_max_promotion_type ?? src.shopping_ads_type ?? null;
     } catch (e) {
       if (!probed) { probed = true; await setState(`gmvmax_info_keys:${adv}`, JSON.stringify({ error: String((e as Error).message).slice(0, 300), at: new Date().toISOString() })); }
     }
   }
   await affPullSave(conn.id, 'tt_ads.gmv_max_campaigns', adv, { list });
+  await setState(`gmvmax:${conn.id}:campaigns_error`, '');
 }
 
 async function gmvMaxSafe(conn: any): Promise<void> {
