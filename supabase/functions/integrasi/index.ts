@@ -371,8 +371,16 @@ async function tiktokCallback(url: URL): Promise<Response> {
     const shopRes = await fetch(`${TIKTOK_API_BASE}${shopPath}?${new URLSearchParams({ ...params, sign })}`, {
       headers: { 'x-tts-access-token': data.access_token, 'content-type': 'application/json' },
     });
-    const shopBody = await shopRes.json();
-    const shop = shopBody?.data?.shops?.[0];
+    const shopBody = await shopRes.json().catch(() => null);
+    const shops: any[] = Array.isArray(shopBody?.data?.shops) ? shopBody.data.shops : [];
+    // Pilih toko yang sama dengan koneksi lama bila ada (otorisasi ulang), selain itu toko pertama.
+    const shop = shops.find((s) => conn.shop_id && String(s.id) === String(conn.shop_id)) ?? shops[0];
+    // Tanpa shop_id + cipher semua panggilan API toko gagal; jangan tandai aktif (audit 17 Des #13).
+    if (!shop?.id || !shop?.cipher) {
+      if (!(conn.shop_id && conn.shop_cipher)) {
+        throw new Error(`Token didapat, tapi daftar toko TikTok gagal dibaca (${shopBody?.code ?? shopRes.status}: ${shopBody?.message ?? 'tanpa pesan'}). Ulangi otorisasi.`);
+      }
+    }
 
     const now = Math.floor(Date.now() / 1000);
     const expIn = Number(data.access_token_expire_in ?? 0);
@@ -381,8 +389,8 @@ async function tiktokCallback(url: URL): Promise<Response> {
     await db.from('marketplace_connections').update({
       status: 'aktif',
       last_error: null,
-      shop_id: shop ? String(shop.id) : String(data.open_id ?? ''),
-      shop_cipher: shop?.cipher ?? null,
+      shop_id: shop?.id && shop?.cipher ? String(shop.id) : conn.shop_id,
+      shop_cipher: shop?.id && shop?.cipher ? shop.cipher : conn.shop_cipher,
       refresh_token_vault_id: refreshId,
       token_expires_at: new Date(expAt * 1000).toISOString(),
       granted_scopes: Array.isArray(data.granted_scopes) ? data.granted_scopes : null,
