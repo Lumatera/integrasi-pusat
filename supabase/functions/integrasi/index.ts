@@ -4888,6 +4888,7 @@ async function tiktokWindow(conn: any, appSecret: string, token: string, from: n
 
 // Memproses pesanan dari titik terakhir yang berhasil, per hari, sampai batas waktu habis.
 // Titik terakhir disimpan setelah tiap hari selesai, jadi jalan berikutnya melanjutkan dari situ.
+const ORDER_OVERLAP_S = 600;
 async function runOrderJob(conn: any, budgetMs: number): Promise<Record<string, unknown>> {
   const started = Date.now();
   const nowSec = Math.floor(Date.now() / 1000);
@@ -4910,7 +4911,9 @@ async function runOrderJob(conn: any, budgetMs: number): Promise<Record<string, 
     } else {
       orders += await shopeeWindow(conn, secret, token, wm, to, nowIso);
     }
-    await setState(key, String(to));
+    // Simpan watermark mundur ORDER_OVERLAP_S dari sekarang: indeks update_time marketplace bisa telat,
+    // jadi 10 menit terakhir selalu ditarik ulang (upsert idempoten) (audit 17 Des #5).
+    await setState(key, String(Math.min(to, nowSec - ORDER_OVERLAP_S)));
     wm = to;
     windows++;
   }
