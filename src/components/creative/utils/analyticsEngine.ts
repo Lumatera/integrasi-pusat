@@ -304,6 +304,22 @@ export function computePillarMetrics(videos: EnrichedVideo[]): PillarMetrics[] {
   }).sort((a, b) => b.gmv - a.gmv);
 }
 
+export function formatProductDisplayName(raw: string): string {
+  const s = (raw || '').trim();
+  if (!s || s === 'Produk Scentplus' || s === 'Produk Scentplus Lainnya') {
+    return s || 'Produk Scentplus';
+  }
+  return s
+    .split('|')[0]
+    .replace(/^scentplus\s*[-–—:]\s*/i, 'Scentplus ')
+    .replace(/\bspecial\s+promo\s+/i, '')
+    .replace(/\s+extrait\s+de\s+parfum.*$/i, '')
+    .replace(/\s+eau\s+de\s+parfum.*$/i, '')
+    .replace(/\s+parfum\s+premium.*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function computeProductMetrics(
   videos: EnrichedVideo[],
   realProducts?: RealProductRecord[],
@@ -336,7 +352,7 @@ export function computeProductMetrics(
 
       return {
         productId: prod.productId,
-        productName: prod.productName,
+        productName: formatProductDisplayName(prod.productName),
         variant: prod.variant,
         code: prod.code,
         accentBg: prod.accentBg,
