@@ -20,7 +20,7 @@ const pc = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ?
 const todayWib = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 const TONE: Record<Verdict, string> = { naikkan: 'pos', pertahankan: 'pos', pantau: '', turunkan: 'neg', kurang_data: 'muted' };
 
-function OpForm({ op, id, account, name }: { op: Op; id: string; account?: string; name: string }) {
+export function OpForm({ op, id, account, name }: { op: Op; id: string; account?: string; name: string }) {
   const d = OPS[op];
   const budget = op === 'ttads_budget' || op === 'sp_budget';
   return (

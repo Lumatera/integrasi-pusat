@@ -73,3 +73,23 @@ export async function savePlanAction(_: State, fd: FormData): Promise<State> {
   if (error) return { error: error.message };
   return { ok: 'Plan budget tersimpan.' };
 }
+
+export type PromoDetail = {
+  start_at: string | null; end_at: string | null; raw: Record<string, unknown> | null; hours: number | null;
+  during: { gmv: number; orders: number } | null; before: { gmv: number; orders: number } | null;
+  series: { date: string; gmv: number; orders: number; in_promo: boolean }[];
+};
+const PROMO_ID_RE = /^[\w-]{1,40}$/;
+
+// Detail promo dibaca saat modal dibuka. Akses sama dengan halaman Kelola.
+export async function promoDetailAction(platform: string, kind: string, promoId: string): Promise<PromoDetail | { error: string }> {
+  const me = await getMe();
+  if (!me) return { error: 'Sesi habis. Silakan masuk lagi.' };
+  if (!canViewPage(me, 'promo', 'kelola')) return { error: 'Akunmu tidak punya akses halaman ini.' };
+  if (!['shopee', 'tiktok'].includes(platform) || !/^[a-z_]{1,20}$/.test(kind) || !PROMO_ID_RE.test(promoId)) return { error: 'Promo tidak valid.' };
+  try {
+    return await rpc<PromoDetail>('promo_detail', { p_platform: platform, p_kind: kind, p_promo_id: promoId });
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}

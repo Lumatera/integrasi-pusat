@@ -1,12 +1,11 @@
-import { ActionForm } from '@/components/action-form';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { canEditModule, requirePage, seesAdsData } from '@/lib/access';
 import { rpc } from '@/lib/db';
 import { dateOnly, dateTime, rp } from '@/lib/format';
 import { KIND, divisiLabel } from '../_lib';
-import { mpWriteAction } from './actions';
 import { CampaignRow } from './campaign-row';
-import { OPS, promoOps, type Op } from './ops';
+import { PromoRow } from './promo-row';
+import { promoOps } from './ops';
 
 type MpPromo = { platform: string; kind: string; promo_id: string; name: string | null; start_at: string; end_at: string; state: string; division: string };
 type Promo = { marketplace: MpPromo[]; synced_at: string | null };
@@ -18,21 +17,6 @@ const LIMIT = 60;
 const roas = (spend: number, rev: number) => (spend > 0 ? `${(rev / spend).toFixed(1).replace('.', ',')}×` : '–');
 const wib = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 const plus = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
-
-// Satu tombol aksi = satu form kecil dengan konfirmasi. Input budget hanya untuk aksi ubah budget.
-function OpButton({ op, target, account, name }: { op: Op; target: string; account?: string; name: string }) {
-  const d = OPS[op];
-  const budget = op === 'ttads_budget' || op === 'sp_budget';
-  return (
-    <ActionForm action={mpWriteAction} submit={d.label} inline danger={d.danger} label={`${d.label}: ${name}`}
-      pendingLabel="Mengirim…" confirmText={`${d.confirm}\n\n${name}`}>
-      <input type="hidden" name="op" value={op} />
-      <input type="hidden" name="target" value={target} />
-      {account ? <input type="hidden" name="account" value={account} /> : null}
-      {budget ? <input name="budget" inputMode="numeric" placeholder="Budget harian (Rp)" aria-label={`Budget baru ${name}`} required style={{ width: 150 }} /> : null}
-    </ActionForm>
-  );
-}
 
 export default async function KelolaPage({ searchParams }: PageProps<'/promo/kelola'>) {
   const me = await requirePage('promo', 'kelola');
@@ -79,20 +63,18 @@ export default async function KelolaPage({ searchParams }: PageProps<'/promo/kel
         <div className="panel-head"><h2>Promo berjalan &amp; akan datang</h2>
           <p>{canPromo ? 'Promo yang sudah selesai tidak bisa diubah lagi. Setelah aksi berhasil, daftar promo disegarkan dari marketplace.' : 'Akunmu hanya bisa melihat. Aksi promo untuk leader divisi yang punya modul Promosi.'}</p></div>
         <div className="table-wrap"><table className="t">
-          <thead><tr><th>Platform</th><th>Jenis</th><th>Nama promo</th><th>Divisi</th><th>Status</th><th>Periode</th><th>Aksi</th></tr></thead>
+          <thead><tr><th>Platform</th><th>Jenis</th><th>Nama promo</th><th>Divisi</th><th>Status</th><th>Periode</th><th>Performa</th></tr></thead>
           <tbody>
             {promos.length ? promos.map((p) => (
-              <tr key={`${p.platform}-${p.kind}-${p.promo_id}`}>
+              <PromoRow key={`${p.platform}-${p.kind}-${p.promo_id}`} platform={p.platform} kind={p.kind} kindLabel={KIND[p.kind] ?? p.kind}
+                id={p.promo_id} name={p.name ?? p.promo_id} state={p.state} ops={p.ops} canEdit={canPromo}>
                 <td>{p.platform === 'tiktok' ? 'TikTok Shop' : 'Shopee'}</td>
                 <td>{KIND[p.kind] ?? p.kind}</td>
                 <td>{p.name ?? '(tanpa nama)'}<div className="small muted">ID {p.promo_id}</div></td>
                 <td>{divisiLabel(p.division)}</td>
                 <td><span className="chip">{p.state}</span></td>
                 <td className="small">{dateTime(p.start_at)} – {dateTime(p.end_at)}</td>
-                <td>{canPromo && p.ops.length
-                  ? <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{p.ops.map((op) => <OpButton key={op} op={op} target={p.promo_id} name={p.name ?? p.promo_id} />)}</div>
-                  : <span className="small muted">–</span>}</td>
-              </tr>
+              </PromoRow>
             )) : <tr><td colSpan={7} className="muted">Tidak ada promo berjalan atau akan datang{q ? ' yang cocok' : ''}.</td></tr>}
           </tbody>
         </table></div>
