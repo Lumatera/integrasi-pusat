@@ -233,7 +233,7 @@ export default async function LiveSettingsPage({ searchParams }: PageProps<'/liv
                         <label className="lf">Nama lengkap<input name="full_name" defaultValue={r.name ?? ''} placeholder="sesuai KTP" /></label>
                         <div className="set-fields">
                           <label className="lf">Bank / e-wallet<input name="bank_name" list="bank-list" defaultValue={py?.bank_name ?? ''} placeholder="mis. BCA" /></label>
-                          <label className="lf">No. rekening<input name="account_no" inputMode="numeric" autoComplete="off" defaultValue={py?.account_no ?? ''} placeholder="angka saja" /></label>
+                          <label className="lf">No. rekening<input name="account_no" inputMode="numeric" data-format="plain" autoComplete="off" defaultValue={py?.account_no ?? ''} placeholder="angka saja" /></label>
                         </div>
                         <label className="lf">Atas nama<input name="account_name" defaultValue={py?.account_name ?? ''} placeholder="nama pemilik rekening" /></label>
                       </ActionForm>

@@ -5,7 +5,8 @@ import { useEffect } from 'react';
 // Format angka Indonesia saat mengetik: titik = ribuan, koma = desimal (1.250.000 / 12.500,5).
 // Berlaku untuk <input inputMode="numeric"> (bilangan bulat) dan <input data-format="decimal-id"> (boleh desimal).
 // Server action sudah membaca format ini (titik dibuang, koma jadi desimal).
-const SELECTOR = 'input[inputmode="numeric"], input[data-format="decimal-id"]';
+// Nomor identitas (rekening, HP) pakai data-format="plain": tetap keypad angka di ponsel, tanpa pemisah ribuan.
+const SELECTOR = 'input[inputmode="numeric"]:not([data-format="plain"]), input[data-format="decimal-id"]';
 
 export function formatIdNumber(raw: string, allowDecimal: boolean): string {
   const neg = raw.trim().startsWith('-');
