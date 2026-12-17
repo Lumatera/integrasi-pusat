@@ -5751,14 +5751,62 @@ async function runReturnsSafe(conn: any, onlyIfDue: boolean): Promise<void> {
 }
 
 // Webhook TikTok: event diproses (ditandai processed). Pesanan sendiri diperbarui oleh job pesanan tiap menit.
+// Proses webhook TikTok (audit 17 Des): event terkait pesanan (1 status, 2 reverse, 3 alamat, 11 pembatalan,
+// 12 retur) memicu tarik detail pesanan lalu upsert ke tiktok_orders, jadi status terbaru masuk dalam ~1 menit
+// tanpa menunggu jendela sync. Event lain (chat 14, produk 5/15) cukup ditandai: produk disinkron berkala.
+// Gagal tarik detail: tetap pending dan dicoba lagi; lebih dari 1 jam ditandai failed.
+const WEBHOOK_ORDER_TYPES = new Set(['1', '2', '3', '11', '12']);
 async function processWebhookEvents(): Promise<number> {
-  const { data, error } = await db.from('webhook_events').select('id').eq('provider', 'tiktok').eq('status', 'pending').limit(500);
+  const { data, error } = await db.from('webhook_events').select('id, event_code, shop_id, payload, received_at')
+    .eq('provider', 'tiktok').eq('status', 'pending').order('received_at').limit(500);
   if (error) throw new Error('Webhook: ' + error.message);
-  const ids = (data ?? []).map((r: any) => r.id);
-  if (!ids.length) return 0;
-  const { error: upErr } = await db.from('webhook_events').update({ status: 'processed', processed_at: new Date().toISOString() }).in('id', ids);
-  if (upErr) throw new Error('Webhook: ' + upErr.message);
-  return ids.length;
+  const evs = data ?? [];
+  if (!evs.length) return 0;
+  const nowIso = new Date().toISOString();
+  const done: string[] = [];
+  const failed: string[] = [];
+  const byShop = new Map<string, Map<string, string[]>>(); // shop_id -> order_id -> event ids
+  for (const e of evs as any[]) {
+    const oid = e.payload?.data?.order_id ? String(e.payload.data.order_id) : '';
+    if (!WEBHOOK_ORDER_TYPES.has(String(e.event_code)) || !oid || !e.shop_id) { done.push(e.id); continue; }
+    const m = byShop.get(e.shop_id) ?? new Map<string, string[]>();
+    m.set(oid, [...(m.get(oid) ?? []), e.id]);
+    byShop.set(e.shop_id, m);
+  }
+  for (const [shopId, orders] of byShop) {
+    const { data: conn } = await db.from('marketplace_connections').select('*')
+      .eq('marketplace', 'tiktok').eq('shop_id', shopId).eq('status', 'aktif').maybeSingle();
+    const ids = [...orders.keys()];
+    if (!conn) { for (const id of ids) done.push(...orders.get(id)!); continue; } // toko tidak dikenal/aktif
+    try {
+      const secret = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+      if (!secret) throw new Error('App Secret belum diisi');
+      const token = await tiktokAccessToken(conn, secret);
+      for (let i = 0; i < ids.length; i += 50) {
+        const chunk = ids.slice(i, i + 50);
+        const d: any = await tiktokApi(conn, secret, token, '/order/202309/orders', { ids: chunk.join(',') }, null, 'GET');
+        const list: any[] = d?.orders ?? [];
+        const rows = list.map((o: any) => tiktokOrderRow(conn.id, o, nowIso));
+        if (rows.length) {
+          const { error: e2 } = await db.from('tiktok_orders').upsert(rows, { onConflict: 'connection_id,order_id' });
+          if (e2) throw new Error('Gagal menyimpan pesanan TikTok: ' + e2.message);
+          await saveBuyers(list.map((o: any) => tiktokBuyerRow(conn.id, o)));
+        }
+        for (const id of chunk) done.push(...orders.get(id)!);
+      }
+    } catch (e) {
+      // Biarkan pending untuk dicoba lagi; yang sudah >1 jam ditandai failed
+      const old = Date.now() - 3600 * 1000;
+      for (const ev of evs as any[]) if (ev.shop_id === shopId && orders.has(String(ev.payload?.data?.order_id)) && !done.includes(ev.id) && Date.parse(ev.received_at) < old) failed.push(ev.id);
+      if (!/36009002/.test((e as Error).message)) await logSyncFail(conn, 'webhookOrders', e);
+    }
+  }
+  for (let i = 0; i < done.length; i += 200) {
+    const { error: upErr } = await db.from('webhook_events').update({ status: 'processed', processed_at: nowIso }).in('id', done.slice(i, i + 200));
+    if (upErr) throw new Error('Webhook: ' + upErr.message);
+  }
+  if (failed.length) await db.from('webhook_events').update({ status: 'failed', processed_at: nowIso }).in('id', failed);
+  return done.length;
 }
 
 // Probe internal (dilindungi cron secret): menguji satu endpoint marketplace untuk satu koneksi.
