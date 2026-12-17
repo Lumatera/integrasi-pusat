@@ -4115,12 +4115,66 @@ const chunks = <T>(arr: T[], n: number): T[][] => {
 const isoFromUnix = (s: unknown) => (s ? new Date(Number(s) * 1000).toISOString() : null);
 
 // Access token dipakai dari Vault. Bila sisa masa berlakunya di bawah marginMs, diperbarui lewat refresh token.
+// ---- Kunci refresh token (audit 17 Des #3/#4) ----
+// Satu refresh per koneksi dalam satu waktu: refresh token marketplace hanya berlaku sekali, jadi refresh paralel
+// bisa saling membatalkan. Worker lain menunggu sebentar lalu memakai token baru. Kegagalan yang jelas karena
+// refresh token ditolak (bukan jaringan/batas laju) menandai koneksi token_kedaluwarsa agar terlihat & diotorisasi ulang.
+const TOKEN_LOCK_TTL_S = 60;
+const TOKEN_REFRESH_TIMEOUT_MS = 15000;
+const tokenLockKey = (connId: string) => `tokenlock:${connId}`;
+async function tokenLock(connId: string): Promise<boolean> {
+  const { data, error } = await db.rpc('sync_try_lock', { p_key: tokenLockKey(connId), p_ttl_s: TOKEN_LOCK_TTL_S });
+  return !error && data === true;
+}
+async function tokenUnlock(connId: string): Promise<void> {
+  await db.from('sync_state').delete().eq('key', tokenLockKey(connId));
+}
+// Tunggu worker lain selesai refresh (maks ~10 dtk); kembalikan access token yang masih berlaku, atau null.
+async function waitFreshToken(conn: any, marginMs: number): Promise<string | null> {
+  for (let i = 0; i < 10; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    const { data: c } = await db.from('marketplace_connections').select('token_expires_at').eq('id', conn.id).maybeSingle();
+    if (c?.token_expires_at && new Date(c.token_expires_at).getTime() - Date.now() > marginMs) {
+      const cur = await readSecret(secretName(conn.id, 'access_token'));
+      if (cur) return cur;
+    }
+  }
+  return null;
+}
+// Penolakan yang pasti (refresh token tidak sah/kedaluwarsa), bukan gangguan sementara
+const isDeadRefresh = (msg: string) =>
+  /auth|refresh|invalid|expired|kedaluwarsa/i.test(msg) && !/too.?many|rate|limit|busy|timeout|server|network|abort/i.test(msg);
+async function markTokenDead(conn: any, msg: string): Promise<void> {
+  await db.from('marketplace_connections').update({ status: 'token_kedaluwarsa', last_error: msg.slice(0, 500) }).eq('id', conn.id);
+}
+
 async function shopeeAccessToken(conn: any, partnerKey: string, marginMs = 5 * 60 * 1000): Promise<string> {
   const expires = conn.token_expires_at ? new Date(conn.token_expires_at).getTime() : 0;
   if (expires - Date.now() > marginMs) {
     const current = await readSecret(secretName(conn.id, 'access_token'));
     if (current) return current;
   }
+  if (!(await tokenLock(conn.id))) {
+    const fresh = await waitFreshToken(conn, marginMs);
+    if (fresh) return fresh;
+    const cur = await readSecret(secretName(conn.id, 'access_token'));
+    if (cur && expires > Date.now()) return cur;
+    throw new Error('Refresh token sedang diproses job lain, coba lagi.');
+  }
+  try {
+    // Job lain mungkin baru saja selesai refresh sebelum kunci didapat
+    const { data: c } = await db.from('marketplace_connections').select('token_expires_at').eq('id', conn.id).maybeSingle();
+    if (c?.token_expires_at && new Date(c.token_expires_at).getTime() - Date.now() > marginMs) {
+      const cur = await readSecret(secretName(conn.id, 'access_token'));
+      if (cur) return cur;
+    }
+    return await shopeeRefreshLocked(conn, partnerKey);
+  } finally {
+    await tokenUnlock(conn.id);
+  }
+}
+
+async function shopeeRefreshLocked(conn: any, partnerKey: string): Promise<string> {
   const refresh = await readSecret(secretName(conn.id, 'refresh_token'));
   if (!refresh) throw new Error('Refresh token tidak ditemukan. Hubungkan toko ulang.');
 
@@ -4133,6 +4187,7 @@ async function shopeeAccessToken(conn: any, partnerKey: string, marginMs = 5 * 6
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ refresh_token: rt, shop_id: Number(conn.shop_id), partner_id: Number(conn.partner_id) }),
+      signal: AbortSignal.timeout(TOKEN_REFRESH_TIMEOUT_MS),
     });
     const b = await res.json();
     return { ok: res.ok && !b.error && !!b.access_token, status: res.status, b };
@@ -4147,10 +4202,13 @@ async function shopeeAccessToken(conn: any, partnerKey: string, marginMs = 5 * 6
   }
   const body = r.b;
   if (!r.ok) {
-    throw new Error('Refresh token gagal: ' + (body.message ?? body.error ?? r.status));
+    const msg = 'Refresh token gagal: ' + (body.message ?? body.error ?? r.status);
+    if (isDeadRefresh(`${body.error ?? ''} ${body.message ?? ''}`)) await markTokenDead(conn, `${msg} — otorisasi ulang toko`);
+    throw new Error(msg);
   }
-  await storeSecret(secretName(conn.id, 'access_token'), body.access_token, 'Access token Shopee');
+  // Refresh token disimpan lebih dulu: yang lama sudah mati, jadi inilah yang tidak tergantikan
   await storeSecret(secretName(conn.id, 'refresh_token'), body.refresh_token, 'Refresh token Shopee');
+  await storeSecret(secretName(conn.id, 'access_token'), body.access_token, 'Access token Shopee');
   await db.from('marketplace_connections').update({
     token_expires_at: new Date(Date.now() + Number(body.expire_in ?? 14400) * 1000).toISOString(),
     status: 'aktif',
@@ -4309,19 +4367,42 @@ async function tiktokAccessToken(conn: any, appSecret: string): Promise<string> 
     const current = await readSecret(secretName(conn.id, 'access_token'));
     if (current) return current;
   }
+  const margin = 5 * 60 * 1000;
+  if (!(await tokenLock(conn.id))) {
+    const fresh = await waitFreshToken(conn, margin);
+    if (fresh) return fresh;
+    const cur = await readSecret(secretName(conn.id, 'access_token'));
+    if (cur && expires > Date.now()) return cur;
+    throw new Error('Refresh token TikTok sedang diproses job lain, coba lagi.');
+  }
+  try {
+    const { data: c } = await db.from('marketplace_connections').select('token_expires_at').eq('id', conn.id).maybeSingle();
+    if (c?.token_expires_at && new Date(c.token_expires_at).getTime() - Date.now() > margin) {
+      const cur = await readSecret(secretName(conn.id, 'access_token'));
+      if (cur) return cur;
+    }
+    return await tiktokRefreshLocked(conn, appSecret);
+  } finally {
+    await tokenUnlock(conn.id);
+  }
+}
+
+async function tiktokRefreshLocked(conn: any, appSecret: string): Promise<string> {
   const refresh = await readSecret(secretName(conn.id, 'refresh_token'));
   if (!refresh) throw new Error('Refresh token TikTok tidak ditemukan. Hubungkan ulang.');
   const qs = new URLSearchParams({ app_key: conn.app_key, app_secret: appSecret, refresh_token: refresh, grant_type: 'refresh_token' });
-  const res = await fetch(`${TIKTOK_AUTH_BASE}/api/v2/token/refresh?${qs}`);
+  const res = await fetch(`${TIKTOK_AUTH_BASE}/api/v2/token/refresh?${qs}`, { signal: AbortSignal.timeout(TOKEN_REFRESH_TIMEOUT_MS) });
   const body = await res.json();
   if (!res.ok || body.code !== 0 || !body.data?.access_token) {
-    throw new Error('Refresh token TikTok gagal: ' + (body.message ?? res.status));
+    const msg = 'Refresh token TikTok gagal: ' + (body.message ?? res.status);
+    if (res.status < 500 && isDeadRefresh(String(body.message ?? ''))) await markTokenDead(conn, `${msg} — otorisasi ulang toko`);
+    throw new Error(msg);
   }
   const d = body.data;
   const now = Math.floor(Date.now() / 1000);
   const expIn = Number(d.access_token_expire_in ?? 0);
-  await storeSecret(secretName(conn.id, 'access_token'), d.access_token, 'Access token TikTok');
   if (d.refresh_token) await storeSecret(secretName(conn.id, 'refresh_token'), d.refresh_token, 'Refresh token TikTok');
+  await storeSecret(secretName(conn.id, 'access_token'), d.access_token, 'Access token TikTok');
   await db.from('marketplace_connections').update({
     token_expires_at: new Date((expIn > 1e9 ? expIn : now + expIn) * 1000).toISOString(),
     last_error: null,
