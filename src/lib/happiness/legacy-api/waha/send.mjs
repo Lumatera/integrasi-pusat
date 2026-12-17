@@ -144,6 +144,14 @@ export default async function handler(req, res) {
 
     // Dipasang server (node-adapter) untuk akun yang tidak boleh broadcast: hanya membalas chat yang punya pesan masuk.
     if (req.method === 'POST' && req.headers?.['x-pi-reply-only'] === '1') {
+      // Hanya chat pribadi (bukan grup @g.us, broadcast list, newsletter, status)
+      const jid = /^(\d{6,20})@(c\.us|s\.whatsapp\.net)$/.exec(String(chatId));
+      if (!jid) {
+        res.statusCode = 403;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        return res.end(JSON.stringify({ ok: false, error: 'Hanya bisa membalas chat pribadi pelanggan.' }));
+      }
+      const fromSame = (m) => String(m?.from ?? m?.author ?? '').split('@')[0] === jid[1];
       let inbound = false;
       try {
         const r = await fetch(`${baseUrl}/api/default/chats/${encodeURIComponent(chatId)}/messages?limit=100&downloadMedia=false`, {
@@ -151,7 +159,7 @@ export default async function handler(req, res) {
           signal: AbortSignal.timeout(15000),
         });
         const list = r.ok ? await r.json() : [];
-        inbound = Array.isArray(list) && list.some((m) => m && m.fromMe === false);
+        inbound = Array.isArray(list) && list.some((m) => m && m.fromMe === false && fromSame(m));
       } catch {
         inbound = false;
       }
