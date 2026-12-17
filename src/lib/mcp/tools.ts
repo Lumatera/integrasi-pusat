@@ -104,6 +104,40 @@ const RANGE = {
 const MAX_TEXT = 60000;
 
 const has = (ctx: Ctx, s: Scope) => !!ctx.http?.authInfo?.scopes.includes(s);
+
+// Modul dashboard per alat/tabel: pemanggil harus punya salah satunya (mod:<modul>, atau mod:* untuk akses penuh/CEO/kunci sistem).
+// null = data operasional tanpa angka sensitif, boleh untuk semua pemegang mcp:read.
+const SALES = ['ringkasan', 'marketplace'];
+const VIDEO = ['marketplace', 'kol', 'live'];
+const TOOL_MODS: Record<string, string[] | null> = {
+  ringkasan_bisnis: SALES, penjualan_toko: SALES, produk_teratas: SALES, laporan_channel: SALES,
+  traffic_toko: ['marketplace', 'promo'], traffic_produk: ['marketplace', 'promo'], listing_promo: ['marketplace', 'promo'],
+  performa_live: ['live'], performa_video: VIDEO, shopee_video_insight: VIDEO, laporan_konten: VIDEO,
+  performa_iklan: ['ads'], laporan_iklan_campaign: ['ads'],
+  kol_affiliate: ['kol'], laporan_kreator: ['kol'],
+  keuangan: ['marketplace'], komisi_crm: ['crm'],
+  kesehatan_data: null, daftar_tabel: null, ambil_data: null,
+};
+function tableMods(name: string): string[] | null {
+  if (/^(shop_order|mart_shop|mart_overview)/.test(name)) return SALES;
+  if (/^(mp_listings|shopee_item_|tiktok_product_daily|promo_)/.test(name)) return ['marketplace', 'promo'];
+  if (name === 'tiktok_live_hourly') return ['live', 'marketplace'];
+  if (/^(live_|tiktok_live_|shopee_live_)/.test(name)) return ['live'];
+  if (name === 'video_metrics_daily') return VIDEO;
+  if (/^(ads_|ext_ads_|shopee_ads_|tiktok_ads_)/.test(name)) return ['ads'];
+  if (/^(kol_|shopee_affiliate_)/.test(name)) return ['kol'];
+  if (/^sku_/.test(name)) return ['gudang'];
+  if (/^(crm_|order_buyer_details|wa_)/.test(name)) return ['crm'];
+  if (/^(fin_|tiktok_finance)/.test(name)) return ['marketplace'];
+  if (name === 'tiktok_returns') return SALES;
+  return null;   // ops_*, mart_health_*, ws_* (ws_* sudah dibatasi wild:read)
+}
+const hasMod = (ctx: Ctx, mods: string[] | null | undefined) => {
+  if (!mods) return true;
+  const s = ctx.http?.authInfo?.scopes ?? [];
+  return s.includes('mod:*') || mods.some((m) => s.includes(`mod:${m}`));
+};
+const canTable = (ctx: Ctx, name: string) => !!TABLES[name] && has(ctx, TABLES[name].scope) && hasMod(ctx, tableMods(name));
 const range = (a: { dari?: string; sampai?: string }) => {
   const to = a.sampai ?? todayWib();
   return { from: a.dari ?? addDays(to, -29), to };
@@ -140,6 +174,8 @@ function wrap<A>(tool: string, fn: (a: A, ctx: Ctx) => Promise<ReturnType<typeof
   return async (a: A, ctx: Ctx) => {
     try {
       await log(ctx, tool, a);
+      // Alat baru yang belum dipetakan ditolak (aman secara default)
+      if (!(tool in TOOL_MODS) || !hasMod(ctx, TOOL_MODS[tool])) return fail(`Akun ini tidak punya akses modul ${TOOL_MODS[tool]?.join('/')} untuk alat ${tool}.`);
       return await fn(a, ctx);
     } catch (e) {
       return fail(`Gagal: ${(e as Error).message}`);
@@ -490,7 +526,7 @@ export function registerTools(server: McpServer) {
     description: 'Daftar tabel yang boleh dibaca dengan ambil_data sesuai izin kunci ini, beserta keterangan. Isi "tabel" untuk melihat kolomnya.',
     inputSchema: z.object({ tabel: z.array(z.string()).max(10).optional() }), annotations: ro,
   }, wrap('daftar_tabel', async (a: { tabel?: string[] }, ctx) => {
-    const allowed = Object.entries(TABLES).filter(([, t]) => has(ctx, t.scope));
+    const allowed = Object.entries(TABLES).filter(([name]) => canTable(ctx, name));
     if (!a.tabel?.length) return out(allowed.map(([name, t]) => ({ tabel: name, keterangan: t.desc, izin: t.scope })));
     const names = a.tabel.filter((n) => allowed.some(([k]) => k === n));
     if (!names.length) return fail('Tabel tidak ada di daftar izin kunci ini. Panggil daftar_tabel tanpa argumen untuk melihat daftarnya.');
@@ -518,7 +554,7 @@ export function registerTools(server: McpServer) {
   }, ctx) => {
     const t = TABLES[a.tabel];
     if (!t) return fail(`Tabel "${a.tabel}" tidak ada di daftar izin. Panggil daftar_tabel untuk melihat daftarnya.`);
-    if (!has(ctx, t.scope)) return fail(`Kunci ini tidak punya izin ${t.scope} untuk tabel ${a.tabel}.`);
+    if (!canTable(ctx, a.tabel)) return fail(`Akun/kunci ini tidak punya izin untuk tabel ${a.tabel} (${t.scope}, modul ${tableMods(a.tabel)?.join('/') ?? '-'}).`);
     const colsMap = await rpc<Record<string, { kolom: string }[]>>('mcp_table_columns', { p_tables: [a.tabel] });
     const valid = new Set((colsMap[a.tabel] ?? []).map((c) => c.kolom));
     const bad = [...(a.kolom ?? []), ...(a.filter ?? []).map((f) => f.kolom), ...(a.urut ? [a.urut.kolom] : [])].filter((c) => !valid.has(c));

@@ -62,6 +62,17 @@ export function scopesFor(u: OAuthUser): string[] | null {
   return scopes;
 }
 
+// Scope efektif saat ini: scope dasar + modul yang boleh dilihat (mod:<modul>, sama dengan akses dashboard).
+// Leader hanya dapat modul divisinya; finance:read hanya bila divisinya punya modul marketplace (halaman Keuangan).
+export async function scopesNow(u: OAuthUser): Promise<string[] | null> {
+  const base = scopesFor(u);
+  if (!base) return null;
+  if (u.role === 'developer' || u.role === 'superadmin' || u.role === 'ceo') return [...base, 'mod:*'];
+  const { data } = await db().from('division_modules').select('module').eq('division', u.division ?? '');
+  const mods = (data ?? []).map((r) => String(r.module));
+  return [...base.filter((s) => s !== 'finance:read' || mods.includes('marketplace')), ...mods.map((m) => `mod:${m}`)];
+}
+
 export const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
     status,

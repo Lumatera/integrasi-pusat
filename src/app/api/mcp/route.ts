@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { createMcpHandler, withMcpAuth } from 'mcp-handler';
 import { db } from '@/lib/db';
 import { registerTools } from '@/lib/mcp/tools';
-import { ACCESS_PREFIX, loadUser, scopesFor, sha256 } from '@/lib/mcp/oauth';
+import { ACCESS_PREFIX, loadUser, scopesNow, sha256 } from '@/lib/mcp/oauth';
 
 // Server MCP Pusat Integrasi (Streamable HTTP, stateless). Klien: Hermes, Claude (Code/Desktop), ChatGPT, dll.
 // Autentikasi: header "Authorization: Bearer <kunci pi_…>" dari Settings › Sistem konsumer (tabel api_clients),
@@ -27,8 +27,12 @@ async function verify(_req: Request, token?: string) {
       .eq('token_hash', sha256(token)).eq('kind', 'access').maybeSingle();
     if (!data || data.revoked_at || new Date(data.expires_at).getTime() < Date.now()) return undefined;
     const user = await loadUser(data.admin_id);
-    if (!user || !scopesFor(user)) return undefined;
-    const scopes = (data.scopes as string[]) ?? [];
+    const now = user ? await scopesNow(user) : null;
+    if (!user || !now) return undefined;
+    // Scope token dipotong dengan hak akun SAAT INI (pindah divisi/turun peran langsung berlaku), plus modul yang boleh dilihat
+    const stored = (data.scopes as string[]) ?? [];
+    const scopes = [...stored.filter((s) => now.includes(s)), ...now.filter((s) => s.startsWith('mod:'))];
+    if (!scopes.includes('mcp:read')) return undefined;
     await db().from('oauth_tokens').update({ last_used_at: new Date().toISOString() }).eq('token_hash', data.token_hash);
     const app = (data.oauth_clients as unknown as { client_name?: string } | null)?.client_name ?? data.client_id;
     return { token, clientId: `${app} · ${user.username} (oauth)`, scopes, expiresAt: Math.floor(new Date(data.expires_at).getTime() / 1000) };
@@ -40,7 +44,8 @@ async function verify(_req: Request, token?: string) {
   const scopes = (data.scopes as string[]) ?? [];
   if (!scopes.includes('mcp:read')) return undefined;
   await db().from('api_clients').update({ last_used_at: new Date().toISOString() }).eq('id', data.id);
-  return { token, clientId: `${data.name} (${data.id})`, scopes };
+  // Kunci sistem (Hermes dll.) dibuat oleh akun penuh: semua modul, dibatasi scope kuncinya saja
+  return { token, clientId: `${data.name} (${data.id})`, scopes: [...scopes, 'mod:*'] };
 }
 
 const authed = withMcpAuth(handler, verify, { required: true, requiredScopes: ['mcp:read'] });
