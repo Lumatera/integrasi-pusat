@@ -4091,13 +4091,16 @@ function safeEqual(a: string, b: string): boolean {
 async function shopeeWebhook(req: Request, h: Record<string, string>): Promise<Response> {
   // Body dibaca mentah karena signature dihitung dari byte yang sama persis
   const raw = await req.text();
-  if (!PUBLIC_BASE_URL) return json({ error: 'PUBLIC_BASE_URL belum diatur' }, 503, h);
   const pushKey = await readSecret('shopee:push_key');
   if (!pushKey) return json({ error: 'Push key Shopee belum diatur' }, 503, h);
 
-  const expected = await hmacHex(pushKey, `${PUBLIC_BASE_URL}/webhooks/shopee|${raw}`);
+  // Signature Shopee = HMAC-SHA256(push key, "<URL callback>|<body>"). URL callback bisa domain Vercel
+  // (rewrite /webhooks/*) atau URL function Supabase langsung, jadi keduanya dicoba.
   const got = (req.headers.get('authorization') ?? '').trim().toLowerCase();
-  if (!safeEqual(got, expected)) return json({ error: 'Signature tidak valid' }, 401, h);
+  const urls = [...new Set([PUBLIC_BASE_URL && `${PUBLIC_BASE_URL}/webhooks/shopee`, `${FUNCTION_BASE}/webhooks/shopee`].filter(Boolean) as string[])];
+  let verified = false;
+  for (const u of urls) if (safeEqual(got, await hmacHex(pushKey, `${u}|${raw}`))) { verified = true; break; }
+  if (!verified) return json({ error: 'Signature tidak valid' }, 401, h);
 
   let body: any;
   try {
@@ -4113,9 +4116,9 @@ async function shopeeWebhook(req: Request, h: Record<string, string>): Promise<R
     shop_id: body?.shop_id != null ? String(body.shop_id) : null,
     payload: body,
   });
-  // Event duplikat dianggap sudah diterima; balas 200 agar Shopee tidak mengirim ulang
+  // Event duplikat dianggap sudah diterima. Shopee meminta balasan 2xx dengan body kosong (juga saat verifikasi URL).
   if (error && !/duplicate key/i.test(error.message)) return json({ error: 'Gagal menyimpan event' }, 500, h);
-  return json({ ok: true }, 200, h);
+  return new Response(null, { status: 200, headers: h });
 }
 
 // Webhook TikTok Shop. Signature: HMAC-SHA256(App Secret, body mentah), dikirim di header Authorization.
@@ -5015,7 +5018,7 @@ async function syncAll(req: Request, h: Record<string, string>): Promise<Respons
   if (!expected || !safeEqual(got, expected)) return json({ error: 'Tidak diizinkan' }, 401, h);
   const { data: conns } = await db.from('marketplace_connections').select('*')
     .in('marketplace', ['shopee', 'tiktok', 'tiktok_ads', 'wacommerce', 'meta_ads']).eq('status', 'aktif');
-  const whJob = processWebhookEvents().catch(() => 0);
+  const whJob = Promise.all([processWebhookEvents().catch(() => 0), processShopeeWebhooks().catch(() => 0)]);
   if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(whJob);
   // Pesanan & produk Shopee hanya diambil dari toko utama (satu toko bisa diotorisasi ke beberapa aplikasi,
   // jadi tanpa filter ini data yang sama akan tersimpan berkali-kali).
@@ -5804,6 +5807,63 @@ async function processWebhookEvents(): Promise<number> {
   for (let i = 0; i < done.length; i += 200) {
     const { error: upErr } = await db.from('webhook_events').update({ status: 'processed', processed_at: nowIso }).in('id', done.slice(i, i + 200));
     if (upErr) throw new Error('Webhook: ' + upErr.message);
+  }
+  if (failed.length) await db.from('webhook_events').update({ status: 'failed', processed_at: nowIso }).in('id', failed);
+  return done.length;
+}
+
+// Push Shopee: kode 3 (order_status_push) dan 4 (order_trackingno_push) membawa data.ordersn. Pesanan ditarik
+// ulang lewat get_order_detail lalu di-upsert ke shopee_orders; escrow ikut ditarik untuk yang COMPLETED.
+// Kode lain dicatat saja. Gagal: tetap pending, >1 jam ditandai failed.
+const SHOPEE_PUSH_ORDER_CODES = new Set(['3', '4']);
+async function processShopeeWebhooks(): Promise<number> {
+  const { data, error } = await db.from('webhook_events').select('id, event_code, shop_id, payload, received_at')
+    .eq('provider', 'shopee').eq('status', 'pending').order('received_at').limit(500);
+  if (error) throw new Error('Webhook Shopee: ' + error.message);
+  const evs = (data ?? []) as any[];
+  if (!evs.length) return 0;
+  const nowIso = new Date().toISOString();
+  const done: string[] = []; const failed: string[] = [];
+  const byShop = new Map<string, Map<string, string[]>>();
+  for (const e of evs) {
+    const sn = e.payload?.data?.ordersn ?? e.payload?.data?.order_sn;
+    if (!SHOPEE_PUSH_ORDER_CODES.has(String(e.event_code)) || !sn || !e.shop_id) { done.push(e.id); continue; }
+    const m = byShop.get(e.shop_id) ?? new Map<string, string[]>();
+    m.set(String(sn), [...(m.get(String(sn)) ?? []), e.id]);
+    byShop.set(e.shop_id, m);
+  }
+  for (const [shopId, orders] of byShop) {
+    const { data: conn } = await db.from('marketplace_connections').select('*')
+      .eq('marketplace', 'shopee').eq('label', SHOPEE_DATA_LABEL).eq('shop_id', shopId).eq('status', 'aktif').maybeSingle();
+    const sns = [...orders.keys()];
+    if (!conn) { for (const sn of sns) done.push(...orders.get(sn)!); continue; }
+    try {
+      const key = conn.app_secret_vault_name ? await readSecret(conn.app_secret_vault_name) : null;
+      if (!key) throw new Error('Partner Key belum diisi');
+      const token = await shopeeAccessToken(conn, key);
+      const completed: string[] = [];
+      for (const c of chunks(sns, 50)) {
+        const r = await shopeeGet(conn, key, token, '/api/v2/order/get_order_detail', { order_sn_list: c.join(','), response_optional_fields: SHOPEE_ORDER_FIELDS });
+        const list: any[] = r.order_list ?? [];
+        const rows = list.map((o: any) => shopeeOrderRow(conn.id, o, nowIso));
+        if (rows.length) {
+          const { error: e2 } = await db.from('shopee_orders').upsert(rows, { onConflict: 'connection_id,order_sn' });
+          if (e2) throw new Error('Gagal menyimpan pesanan Shopee: ' + e2.message);
+          await saveBuyers(list.map((o: any) => shopeeBuyerRow(conn.id, o)));
+        }
+        completed.push(...list.filter((o: any) => o.order_status === 'COMPLETED').map((o: any) => String(o.order_sn)));
+        for (const sn of c) done.push(...orders.get(sn)!);
+      }
+      if (completed.length) await shopeeEscrow(conn, key, token, completed, nowIso, 50);
+    } catch (e) {
+      const old = Date.now() - 3600 * 1000;
+      for (const ev of evs) if (ev.shop_id === shopId && !done.includes(ev.id) && Date.parse(ev.received_at) < old) failed.push(ev.id);
+      await logSyncFail(conn, 'webhookShopee', e);
+    }
+  }
+  for (let i = 0; i < done.length; i += 200) {
+    const { error: upErr } = await db.from('webhook_events').update({ status: 'processed', processed_at: nowIso }).in('id', done.slice(i, i + 200));
+    if (upErr) throw new Error('Webhook Shopee: ' + upErr.message);
   }
   if (failed.length) await db.from('webhook_events').update({ status: 'failed', processed_at: nowIso }).in('id', failed);
   return done.length;
