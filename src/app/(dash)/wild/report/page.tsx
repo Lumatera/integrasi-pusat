@@ -170,7 +170,7 @@ export default async function WildReport({ searchParams }: PageProps<'/wild/repo
         const nameMismatch = !!inv.evidence_name && !inv.evidence_name.match(new RegExp(`\\b${Number(to.slice(8, 10))}\\b`));
         return {
           inv: inv.inv_no, from, to, method: formula === 'sales_minus_return_plus_comp' ? '(Sales − retur + comp) × 65%' : 'Sales × 65%',
-          qty: inv.qty, amount: inv.amount, dashQty, dashVal, dQty: inv.qty == null ? null : dashQty - Number(inv.qty), dVal: dashVal == null ? null : dashVal - inv.amount,
+          qty: inv.qty, amount: inv.amount, dashQty, dashVal,
           evidence: inv.evidence_name, flag: nameMismatch ? 'Nama bukti tidak sesuai periode' : '',
           href: `/wild/report?tab=weekly&dari=${from}&sampai=${to}`,
         };
@@ -184,7 +184,7 @@ export default async function WildReport({ searchParams }: PageProps<'/wild/repo
             <DataTable rows={hist} csv="wild-report-historis" empty="Belum ada invoice Hak NAI dari spreadsheet." cols={[
               { key: 'inv', label: 'Invoice' }, { key: 'from', label: 'Dari', fmt: 'date', link: 'href' }, { key: 'to', label: 'Sampai', fmt: 'date' }, { key: 'method', label: 'Metode' },
               { key: 'qty', label: 'Qty report', fmt: 'int' }, { key: 'amount', label: 'Nominal report', fmt: 'rp' }, { key: 'dashQty', label: 'Qty dashboard', fmt: 'int' },
-              { key: 'dashVal', label: 'Nominal dashboard', fmt: 'rp' }, { key: 'dQty', label: 'Selisih qty', fmt: 'int' }, { key: 'dVal', label: 'Selisih nominal', fmt: 'rp' },
+              { key: 'dashVal', label: 'Nominal dashboard', fmt: 'rp' },
               { key: 'evidence', label: 'Bukti', fmt: 'clip' }, { key: 'flag', label: 'Catatan', fmt: 'clip' },
             ]} />
           </section>
