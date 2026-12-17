@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { requirePage } from '@/lib/access';
 import { ACCESS_MODULES } from '@/lib/modules';
@@ -11,6 +12,42 @@ import { AddConnectionForm, AddUserForm, ApiClientForm, ChangePasswordForm, Dele
 import { dateTime } from '@/lib/format';
 import { ApproveForm, ContactForm, InviteForm, RejectForm, ResetLinkButton, RevokeInviteButton } from './account-forms';
 import { PENDING_DAYS } from '@/lib/account';
+
+type RosterUser = { id: string; username: string; full_name: string | null; email: string | null; phone: string | null; role: string; division: string | null; division_role: string | null; host_code: string | null; created_at: string };
+
+const FULL_ROLES = ['developer', 'superadmin', 'ceo'];
+
+// Hue stabil per divisi supaya avatar satu divisi selalu sewarna.
+function hueOf(key: string) {
+  let h = 0;
+  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return h;
+}
+
+function rosterGroups<T extends RosterUser>(users: T[], divName: (k: string | null) => string) {
+  const groups = new Map<string, { key: string; label: string; hue: number; users: T[] }>();
+  for (const u of users) {
+    const full = FULL_ROLES.includes(u.role);
+    const key = full ? '__full' : u.division ?? '__none';
+    if (!groups.has(key)) groups.set(key, { key, label: full ? 'Akses penuh' : u.division ? divName(u.division) : 'Tanpa divisi', hue: full ? 228 : u.division ? hueOf(u.division) : 0, users: [] });
+    groups.get(key)!.users.push(u);
+  }
+  const rank = (k: string) => (k === '__full' ? 0 : k === '__none' ? 2 : 1);
+  return [...groups.values()].sort((a, b) => rank(a.key) - rank(b.key) || a.label.localeCompare(b.label, 'id'));
+}
+
+function initials(name: string) {
+  const parts = name.trim().split(/[\s._-]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? parts[0]?.[1] ?? '')).toUpperCase() || '?';
+}
+
+function roleLabel(u: RosterUser) {
+  if (u.host_code) return `Host ${u.host_code}`;
+  if (u.role === 'developer') return 'Developer';
+  if (u.role === 'superadmin') return 'Superadmin';
+  if (u.role === 'ceo') return 'CEO';
+  return u.division_role === 'leader' ? 'Leader' : u.division_role === 'staff' ? 'Staff' : 'Anggota';
+}
 
 
 export default async function SettingsPage({ searchParams }: PageProps<'/settings'>) {
@@ -166,21 +203,35 @@ export default async function SettingsPage({ searchParams }: PageProps<'/setting
           <section className="panel stack">
             <div className="panel-head"><h2>Akun &amp; akses</h2><p>{users.length} akun aktif</p></div>
             <p className="small muted">Developer dan Superadmin membuka semua modul. Anggota divisi hanya membuka modul divisinya: Leader melihat dan mengubah, Staff hanya melihat. Modul Sistem hanya untuk Developer dan Superadmin.</p>
-            <div className="set-grid wide">
-              {users.map((u) => (
-                <article key={u.id} className="set-card">
-                  <div className="set-card-head">
-                    <div><b className="set-code">{u.username}</b>{u.id === session.adminId ? <span className="small muted"> (kamu)</span> : null}<div className="small muted">{u.full_name ?? ''}{u.host_code ? ` · host ${u.host_code}` : ''}</div></div>
-                    <span className="small muted">{dateTime(u.created_at)}</span>
-                  </div>
-                  <UserAccessForm id={u.id} role={u.role} division={u.division} divisionRole={u.division_role} divisions={divisions ?? []} canDev={canDev} />
-                  <ContactForm id={u.id} phone={u.phone} email={u.email} compact />
-                  <div className="set-card-foot">
-                    {u.id === session.adminId ? <span className="small muted">akun aktif</span> : <div className="row" style={{ gap: 6, alignItems: 'flex-start', flexWrap: 'wrap' }}><ResetLinkButton id={u.id} /><DeleteButton kind="user" id={u.id} name={u.username} /></div>}
-                  </div>
-                </article>
-              ))}
-            </div>
+            {rosterGroups(users, divName).map((g) => (
+              <div key={g.key} className="acc-group" style={{ '--h': g.hue } as CSSProperties}>
+                <div className="acc-group-head"><span className="acc-swatch" aria-hidden />{g.label}<span className="set-count">{g.users.length}</span></div>
+                <div className="acc-list">
+                  {g.users.map((u) => (
+                    <details key={u.id} className="acc-row">
+                      <summary>
+                        <span className="acc-avatar" aria-hidden>{initials(u.full_name || u.username)}</span>
+                        <span className="acc-name"><b>{u.username}</b>{u.id === session.adminId ? <span className="acc-you">kamu</span> : null}<span className="small muted">{u.full_name ?? ''}</span></span>
+                        <span className="acc-role">{roleLabel(u)}</span>
+                        <span className="acc-contact" aria-label={`WhatsApp ${u.phone ? 'ada' : 'kosong'}, email ${u.email ? 'ada' : 'kosong'}`}>
+                          <span className={u.phone ? 'on' : ''} title={u.phone ? 'WhatsApp terisi' : 'WhatsApp belum diisi'}>WA</span>
+                          <span className={u.email ? 'on' : ''} title={u.email ? 'Email terisi' : 'Email belum diisi'}>@</span>
+                        </span>
+                        <span className="acc-date small muted">{dateTime(u.created_at)}</span>
+                        <span className="acc-toggle">Ubah</span>
+                      </summary>
+                      <div className="acc-edit">
+                        <div className="acc-sec"><span className="acc-sec-label">Akses</span><UserAccessForm id={u.id} role={u.role} division={u.division} divisionRole={u.division_role} divisions={divisions ?? []} canDev={canDev} /></div>
+                        <div className="acc-sec"><span className="acc-sec-label">Kontak</span><ContactForm id={u.id} phone={u.phone} email={u.email} compact /></div>
+                        <div className="acc-foot">
+                          {u.id === session.adminId ? <span className="small muted">Ini akun yang sedang kamu pakai.</span> : <><ResetLinkButton id={u.id} /><DeleteButton kind="user" id={u.id} name={u.username} /></>}
+                        </div>
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              </div>
+            ))}
           </section>
 
           <div className="grid grid-2">
