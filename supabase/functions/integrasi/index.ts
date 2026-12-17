@@ -4784,14 +4784,17 @@ function tiktokOrderRow(connId: string, o: any, now: string) {
 
 // Rincian escrow per pesanan (komisi, biaya layanan, voucher, ongkir aktual). Dibatasi per jalan.
 async function shopeeEscrow(conn: any, partnerKey: string, token: string, sns: string[], now: string, limit = 300): Promise<number> {
+  // Lebih dari `limit` pesanan: sisanya diambil job susulan shopeeEscrowCatchup (audit 17 Des #8)
   const targets = sns.slice(0, limit);
   let n = 0;
+  let failed = 0;
+  let lastErr = '';
   for (let i = 0; i < targets.length; i += 5) {
     const group = targets.slice(i, i + 5);
     const results = await Promise.all(group.map((sn) =>
       shopeeGet(conn, partnerKey, token, '/api/v2/payment/get_escrow_detail', { order_sn: sn })
         .then((r) => ({ sn, r }))
-        .catch(() => null)));
+        .catch((e) => { failed++; lastErr = (e as Error).message; return null; })));
     const rows = results.filter((x): x is { sn: string; r: any } => x !== null).map(({ sn, r }) => {
       const oi = r.order_income ?? {};
       const bp = r.buyer_payment_info ?? {};
@@ -4818,7 +4821,21 @@ async function shopeeEscrow(conn: any, partnerKey: string, token: string, sns: s
       n += rows.length;
     }
   }
+  if (failed) await logSyncFail(conn, 'shopeeEscrow', new Error(`${failed}/${targets.length} escrow gagal: ${lastErr}`));
   return n;
+}
+
+// Susulan escrow: pesanan 30 hari terakhir (selain UNPAID) yang belum punya escrow, maks 20 per 30 menit.
+async function shopeeEscrowCatchup(conn: any, partnerKey: string, token: string, now: string): Promise<void> {
+  const key = `escrow_catchup:${conn.id}:next_at`;
+  if (Date.now() < (Number(await getState(key)) || 0)) return;
+  await setState(key, String(Date.now() + 30 * 60 * 1000));
+  const { data } = await db.from('shopee_orders').select('order_sn')
+    .eq('connection_id', conn.id).is('escrow_fetched_at', null).neq('status', 'UNPAID')
+    .gte('create_time', new Date(Date.now() - 30 * 86400 * 1000).toISOString())
+    .order('create_time', { ascending: false }).limit(20);
+  const sns = (data ?? []).map((r: any) => String(r.order_sn));
+  if (sns.length) await shopeeEscrow(conn, partnerKey, token, sns, now, 20);
 }
 
 async function shopeeWindow(conn: any, partnerKey: string, token: string, from: number, to: number, now: string): Promise<number> {
@@ -4932,6 +4949,7 @@ async function runOrderJob(conn: any, budgetMs: number): Promise<Record<string, 
     wm = to;
     windows++;
   }
+  if (conn.marketplace !== 'tiktok') await shopeeEscrowCatchup(conn, secret, token, nowIso).catch((e) => logSyncFail(conn, 'shopeeEscrowCatchup', e));
   await db.from('marketplace_connections').update({ last_error: null }).eq('id', conn.id);
   return { windows, orders, returns, caught_up: wm >= nowSec, watermark: new Date(wm * 1000).toISOString() };
 }
