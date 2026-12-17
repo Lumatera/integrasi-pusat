@@ -5,7 +5,7 @@ import { editGuard } from '@/lib/access';
 import { db } from '@/lib/db';
 
 export interface TargetState { ok?: string; error?: string }
-const CH = ['shopee', 'tiktok', 'meta'];
+const CH = ['shopee', 'tiktok', 'meta_cpas', 'meta_wa'];
 const num = (v: FormDataEntryValue | null) => {
   const s = String(v ?? '').trim().replace(/\./g, '').replace(',', '.');
   if (!s) return null;

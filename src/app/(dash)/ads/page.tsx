@@ -14,11 +14,13 @@ type Agg = Record<string, number> | null;
 interface Target { channel: string; budget: number | null; gmv: number | null; orders: number | null; roas_manual: number | null; manual_days: number; imported_days: number }
 interface Extra {
   meta_cur: Record<string, number> | null; meta_prev: Record<string, number> | null; meta_daily: Record<string, unknown>[]; meta_campaigns: Record<string, unknown>[];
+  meta_by_type?: Record<string, Record<string, number>>;
   targets: Target[]; daily_by_platform: { date: string; platform: string; spend: number; revenue: number; conversions: number }[];
   platform_orders: Record<string, number>; ext_synced_at: string | null; meta_synced_at: string | null;
 }
-const CH_LABEL: Record<string, string> = { shopee_ads: 'Shopee', tiktok_ads: 'TikTok', meta: 'Meta' };
-const CH_TARGET: Record<string, string> = { shopee_ads: 'shopee', tiktok_ads: 'tiktok', meta: 'meta' };
+const CH_LABEL: Record<string, string> = { shopee_ads: 'Shopee', tiktok_ads: 'TikTok', meta_cpas: 'Meta CPAS', meta_wa: 'Meta WhatsApp' };
+// Meta dipisah per jenis iklan (0127): CPAS = katalog → marketplace, WhatsApp = CTWA (Sales/Leads).
+const CH_TARGET: Record<string, string> = { shopee_ads: 'shopee', tiktok_ads: 'tiktok', meta_cpas: 'meta_cpas', meta_wa: 'meta_wa' };
 interface Ads { cur: Agg; prev: Agg; daily: Record<string, unknown>[]; by_platform: Record<string, unknown>[]; campaigns: Record<string, unknown>[]; computed_at: string | null }
 
 export default async function AdsPage({ searchParams }: PageProps<'/ads'>) {
@@ -41,10 +43,10 @@ export default async function AdsPage({ searchParams }: PageProps<'/ads'>) {
   const nDays = rangeDays(f);
 
   // Per kanal (Shopee & TikTok dari API Integrasi, Meta dari API Meta langsung)
-  const mc = x.meta_cur;
+  const mt = x.meta_by_type ?? {};
   const chRows = [
     ...d.by_platform.map((r) => ({ key: String(r.platform), spend: num(r.spend), revenue: num(r.revenue), orders: num(x.platform_orders[String(r.platform)]) })),
-    ...(mc ? [{ key: 'meta', spend: num(mc.spend), revenue: num(mc.gmv), orders: num(mc.orders) }] : []),
+    ...(['cpas', 'wa'] as const).filter((t) => mt[t]).map((t) => ({ key: `meta_${t}`, spend: num(mt[t].spend), revenue: num(mt[t].gmv), orders: num(mt[t].orders) })),
   ];
   const totSpend = chRows.reduce((t, r) => t + r.spend, 0);
   const channels = chRows.map((r) => {

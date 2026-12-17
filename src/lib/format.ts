@@ -59,7 +59,7 @@ export const dateTime = (v: unknown) => (v ? dtf.format(new Date(String(v))) : '
 export const dateOnly = (v: unknown) => (v ? df.format(new Date(String(v).length === 10 ? `${v}T00:00:00+07:00` : String(v))) : '–');
 
 export const PLATFORM_LABEL: Record<string, string> = {
-  shopee: 'Shopee', tiktok_shop: 'TikTok Shop', whatsapp: 'WhatsApp', lazada: 'Lazada', shopee_ads: 'Shopee Ads', tiktok_ads: 'TikTok Ads', meta: 'Meta Ads', meta_ads: 'Meta Ads', all: 'Semua platform',
+  shopee: 'Shopee', tiktok_shop: 'TikTok Shop', whatsapp: 'WhatsApp', lazada: 'Lazada', shopee_ads: 'Shopee Ads', tiktok_ads: 'TikTok Ads', meta: 'Meta Ads', meta_ads: 'Meta Ads', meta_cpas: 'Meta CPAS', meta_wa: 'Meta WhatsApp', all: 'Semua platform',
 };
 export const platformLabel = (p: unknown) => PLATFORM_LABEL[String(p)] ?? String(p ?? '–');
 

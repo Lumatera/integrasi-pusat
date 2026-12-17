@@ -5,7 +5,7 @@ import { db } from '@/lib/db';
 import { todayWib } from '@/lib/filters';
 import { TargetForm } from './form';
 
-const CH: Record<string, string> = { shopee: 'Shopee', tiktok: 'TikTok', meta: 'Meta' };
+const CH: Record<string, string> = { shopee: 'Shopee', tiktok: 'TikTok', meta_cpas: 'Meta CPAS', meta_wa: 'Meta WhatsApp', meta: 'Meta (lama)' };
 
 export default async function AdsTargetPage() {
   const me = await requirePage('ads', 'target');

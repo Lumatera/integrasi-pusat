@@ -172,7 +172,7 @@ export function formatPareto(d: ParetoData): string {
   // 5. Ads
   L.push('', '*5. Ads (H-1, GMV atribusi platform, tidak dijumlah dengan GMV toko)*');
   const ch = d.ads.channels ?? {}; let spend = 0;
-  const rows: [string, string][] = [['tiktok_gmv_max', 'TikTok GMV Max'], ['tiktok_auction', 'TikTok Auction'], ['shopee_ads', 'Shopee Ads'], ['meta', 'Meta (CTWA/katalog)']];
+  const rows: [string, string][] = [['tiktok_gmv_max', 'TikTok GMV Max'], ['tiktok_auction', 'TikTok Auction'], ['shopee_ads', 'Shopee Ads'], ['meta_cpas', 'Meta CPAS'], ['meta_wa', 'Meta WhatsApp']];
   for (const [k, label] of rows) {
     const c = ch[k]; if (!c || !ok(c.spend)) { L.push(`• ${label}: ${NA}`); continue; }
     spend += Number(c.spend);

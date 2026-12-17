@@ -10,7 +10,7 @@ export function TargetForm({ defaultMonth }: { defaultMonth: string }) {
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         <input type="month" name="month" defaultValue={defaultMonth} aria-label="Bulan" required />
         <select name="channel" defaultValue="shopee" aria-label="Kanal">
-          <option value="shopee">Shopee</option><option value="tiktok">TikTok</option><option value="meta">Meta</option>
+          <option value="shopee">Shopee</option><option value="tiktok">TikTok</option><option value="meta_cpas">Meta CPAS</option><option value="meta_wa">Meta WhatsApp</option>
         </select>
         <input aria-label="Budget bulanan (Rp)" name="budget" inputMode="numeric" placeholder="Budget bulanan (Rp)" />
         <input aria-label="Target GMV iklan (Rp)" name="target_gmv" inputMode="numeric" placeholder="Target GMV iklan (Rp)" />
