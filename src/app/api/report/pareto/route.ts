@@ -25,6 +25,8 @@ async function secretOk(req: NextRequest): Promise<boolean> {
 
 async function build(date: string | null, cut: string | null) {
   const data = await rpc<ParetoData>('report_pareto_daily', { p_date: date, p_cut: cut });
+  // Basis Final Sale = 31 SKU program (0123); gagal → null, laporan tetap terkirim dengan N/A.
+  data.final_sale = await rpc<ParetoData['final_sale']>('report_final_sale', { p_h1: data.h1 }).catch(() => null);
   return { data, text: formatPareto(data) };
 }
 

@@ -23,6 +23,8 @@ export type ParetoData = {
   skus: Sku[] | null;
   ads: { channels: Record<string, AdsChannel> | null; top_campaigns: { channel: string; campaign: string; spend: number; revenue: N; roas: N }[] | null };
   freshness: Record<string, unknown>;
+  // Final Sale: paid net 31 SKU program (SKU single, bundle belum dipecah) sejak start s/d H-1
+  final_sale?: { start: string; days: number; sku_count: number; h1_net: number; h1_pcs: number; cum_net: number; cum_pcs: number } | null;
 };
 
 export type Finding = { key: string; impact: number; finding: string; action: string; pic: string };
@@ -115,7 +117,8 @@ export function formatPareto(d: ParetoData): string {
   L.push('', '*1. Executive snapshot*');
   if (h1) {
     L.push(`• H-1 ${dShort(d.h1)}: Gross *${rpj(h1.gross)}* · ${ok(t.daily_gmv) ? `${p1(h1.gross / t.daily_gmv)} dari target ${rpj(t.daily_gmv)} (gap ${rpj(h1.gross - t.daily_gmv)})` : 'target N/A'}`);
-    L.push(`   Paid ${rpj(h1.paid)}${ok(t.final_sale_gmv) ? ` vs Final Sale ${rpj(t.final_sale_gmv)} (${p1(h1.paid / t.final_sale_gmv)})` : ''} · ${n0(h1.orders)} order · ${n0(h1.pcs_net)} pcs non-batal${ok(t.final_sale_pcs) ? ` vs ${n0(t.final_sale_pcs)} (${p1(h1.pcs_net / t.final_sale_pcs)})` : ''} · AOV ${rpj(h1.aov)}`);
+    L.push(`   Paid ${rpj(h1.paid)} · ${n0(h1.orders)} order · ${n0(h1.pcs_net)} pcs non-batal · AOV ${rpj(h1.aov)}`);
+    L.push(finalSaleLine(d));
     L.push(`   vs ${day(addDays(d.h1, -7))}: ${delta(h1.gross, S.h8?.total?.gross)} · rata-rata 7 hari ${rpj(ok(S.w7?.total?.gross) ? S.w7!.total!.gross / 7 : null)}/hari`);
   } else L.push(`• H-1 ${dShort(d.h1)}: ${NA}`);
   const td = S.today?.total;
@@ -191,4 +194,14 @@ export function formatPareto(d: ParetoData): string {
 
 function addDays(iso: string, n: number): string {
   const x = new Date(`${iso}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10);
+}
+
+// Final Sale dibanding target hanya untuk 31 SKU program (bukan seluruh toko).
+export function finalSaleLine(d: ParetoData): string {
+  const t = d.targets; const fs = d.final_sale;
+  if (!fs || !fs.sku_count) return `   Final Sale (${fs?.sku_count ?? 0} SKU program): ${NA}`;
+  const g = ok(t.final_sale_gmv) ? t.final_sale_gmv : null; const p = ok(t.final_sale_pcs) ? t.final_sale_pcs : null;
+  const h = `   Final Sale ${fs.sku_count} SKU program, H-1: paid net ${rpj(fs.h1_net)}${g ? ` vs ${rpj(g)} (${p1(fs.h1_net / g)})` : ''} · ${n0(fs.h1_pcs)} pcs${p ? ` vs ${n0(p)} (${p1(fs.h1_pcs / p)})` : ''}`;
+  const c = `   Kumulatif ${dShort(fs.start)}–${dShort(d.h1)} (${fs.days} hari): ${rpj(fs.cum_net)}${g ? ` vs ${rpj(g * fs.days)} (${p1(fs.cum_net / (g * fs.days))})` : ''} · ${n0(fs.cum_pcs)} pcs${p ? ` vs ${n0(p * fs.days)}` : ''} _(est. Pusat Integrasi, SKU single; angka resmi di Final Sale Master Control)_`;
+  return `${h}\n${c}`;
 }

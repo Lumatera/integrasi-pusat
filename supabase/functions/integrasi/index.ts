@@ -5111,12 +5111,27 @@ function waChatRow(connId: string, c: any) {
   };
 }
 
+// Kunci → updatedAt yang sudah tersimpan, supaya sync hanya menulis baris yang berubah.
+// Menulis ulang seluruh tabel tiap 15 menit (5 rb order + 86 rb chat, kolom raw jsonb) memicu statement timeout.
+async function waStoredStamps(table: string, connId: string, key: string, stamp: string): Promise<Map<string, string>> {
+  const m = new Map<string, string>();
+  for (let f = 0; ; f += 1000) {
+    const { data, error } = await db.from(table).select(`${key}, stamp:${stamp}`).eq('connection_id', connId).range(f, f + 999);
+    if (error) throw new Error(`${table}: ${error.message}`);
+    for (const r of (data ?? []) as any[]) m.set(String(r[key]), String(r.stamp ?? ''));
+    if (!data || data.length < 1000) break;
+  }
+  return m;
+}
+
 async function runWaSync(conn: any): Promise<Record<string, unknown>> {
   const orders = await waFetch(conn, '/orders');
-  const oRows = orders.filter((o) => o?.id).map((o) => waOrderRow(conn.id, o));
+  const oStored = await waStoredStamps('wa_orders', conn.id, 'order_id', 'raw->>updatedAt');
+  const oRows = orders.filter((o) => o?.id && (!o.updatedAt || oStored.get(String(o.id)) !== String(o.updatedAt))).map((o) => waOrderRow(conn.id, o));
   await upsertLive('wa_orders', oRows, 'connection_id,order_id');
   const chats = await waFetch(conn, '/chats');
-  const cRows = chats.filter((c) => c?.waId).map((c) => waChatRow(conn.id, c));
+  const cStored = await waStoredStamps('wa_chats', conn.id, 'wa_id', 'raw->>updatedAt');
+  const cRows = chats.filter((c) => c?.waId && (!c.updatedAt || cStored.get(String(c.waId)) !== String(c.updatedAt))).map((c) => waChatRow(conn.id, c));
   await upsertLive('wa_chats', cRows, 'connection_id,wa_id');
   const metrics = await runWaMetricsSync(conn).catch((e) => ({ error: (e as Error).message }));
   const result = { orders: oRows.length, chats: cRows.length, metrics, finished_at: new Date().toISOString() };
