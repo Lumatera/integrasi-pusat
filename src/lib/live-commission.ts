@@ -132,26 +132,38 @@ export function liveCommissionMonth(d: LiveMonthInput) {
   return { c, tg, wtOf, ads: d.history[0].ads, lead: leaderCommission(c, leaders) };
 }
 
-// Komisi leader Live (Karin & Tommy), dari kinerja satu divisi. Tiap leader menerima jumlah penuh:
-//   tarif    = capaian divisi < 65% → 0; < 85% → 0,07%; < 100% → 0,12%; ≥ 100% → 0,17% (× total dasar organik)
-//   anggaran = dibayar dari sisa anggaran setelah komisi host; bila tidak cukup, sisa dibagi rata ke semua leader
-// Sejak komisi November 2026 (diputuskan 17 Des 2026): bonus disiplin 0,02% (dulu bersyarat kehadiran host ≥ 90%)
-// dihapus dan dilebur tanpa syarat ke setiap tarif di atas 0.
+// Komisi leader Live (Karin & Tommy), dari kinerja satu divisi (skema sejak komisi November 2026, diputuskan 17 Des 2026):
+//   pool     = total dasar organik × tarif; tarif dari capaian divisi < 65% → 0; < 85% → 0,15%; < 100% → 0,25%; ≥ 100% → 0,30%
+//   porsi    = pool dibagi per leader menurut LEADER_SHARE (Tommy 60%, Karin 40%: Tommy pegang teknis & operasional)
+//   anggaran = dibayar dari sisa anggaran setelah komisi host; bila tidak cukup, sisa itu yang dibagi dengan porsi yang sama
+// Leader yang tidak ada di LEADER_SHARE mendapat porsi 0; bila tidak satu pun terdaftar, pool dibagi rata.
 export const LEADERS_DEFAULT = ['KARIN', 'TOMMY'];
-export const leaderRate = (cap: number) => (cap < 0.65 ? 0 : cap < 0.85 ? 0.0007 : cap < 1 ? 0.0012 : 0.0017);
+export const LEADER_SHARE: Record<string, number> = { TOMMY: 60, KARIN: 40 };
+export const leaderRate = (cap: number) => (cap < 0.65 ? 0 : cap < 0.85 ? 0.0015 : cap < 1 ? 0.0025 : 0.003);
+
+export function leaderShares(leaders: string[]): number[] {
+  const w = leaders.map((l) => LEADER_SHARE[l.trim().toUpperCase()] ?? 0);
+  const sum = w.reduce((a, b) => a + b, 0);
+  return sum > 0 ? w.map((x) => x / sum) : leaders.map(() => 1 / leaders.length);
+}
 
 export function leaderCommission(c: ReturnType<typeof commission>, leaders: string[]) {
   const { totalDasar, capDiv, sisa } = c.summary;
   const tarif = capDiv == null ? null : leaderRate(capDiv);
-  // tarif dibulatkan ke per-sejuta dulu supaya 0,0012 × dasar tidak jadi 3.599.999,99… (galat floating point)
-  const utama = tarif == null ? null : Math.floor((Math.round(tarif * 1e6) * totalDasar) / 1e6);
-  const perLeader = utama;
+  // tarif dibulatkan ke per-sejuta dulu supaya 0,0025 × dasar tidak meleset Rp1 karena galat floating point
+  const pool = tarif == null ? null : Math.floor((Math.round(tarif * 1e6) * totalDasar) / 1e6);
   const tersedia = Math.max(0, sisa);
-  const dipotong = perLeader != null && leaders.length > 0 && perLeader * leaders.length > tersedia;
-  const dibayar = perLeader == null ? null : dipotong ? Math.floor(tersedia / leaders.length) : perLeader;
-  const total = n(dibayar) * leaders.length;
-  return {
-    tarif, utama, perLeader, dibayar, dipotong, total, sisaAkhir: sisa - total,
-    rows: leaders.map((name) => ({ name, tarif, utama, hitung: perLeader, dibayar, ket: dipotong ? 'Dibatasi sisa anggaran' : null })),
-  };
+  const dipotong = pool != null && leaders.length > 0 && pool > tersedia;
+  const bayarPool = pool == null ? null : Math.min(pool, tersedia);
+  const shares = leaderShares(leaders);
+  // porsi dibulatkan ke per-sejuta juga, lalu tiap leader dibulatkan ke bawah per rupiah
+  const part = (amt: number | null, sh: number) => (amt == null ? null : Math.floor((amt * Math.round(sh * 1e6)) / 1e6));
+  const rows = leaders.map((name, i) => ({
+    name, porsi: shares[i], tarif,
+    hitung: part(pool, shares[i]),
+    dibayar: part(bayarPool, shares[i]),
+    ket: dipotong ? 'Dibatasi sisa anggaran' : null,
+  }));
+  const total = rows.reduce((a, r) => a + n(r.dibayar), 0);
+  return { tarif, pool, dipotong, total, sisaAkhir: sisa - total, rows };
 }

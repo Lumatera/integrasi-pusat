@@ -48,7 +48,7 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
         <Kpi label="Capaian divisi" cur={s.capDiv} f="pct" note={s.faktor == null ? undefined : `faktor divisi ${s.faktor}`} />
         <Kpi label="Anggaran maksimal" cur={s.anggaran} f="rp" note={`${pct(d.params.plafon_total)} dari dasar`} />
         <Kpi label="Komisi host" cur={s.totalDibayar} f="rp" note={`utama ${rp(s.totalUtama, true)} · bonus ${rp(s.totalBonus, true)}`} />
-        <Kpi label="Komisi leader" cur={lead.dibayar == null ? null : lead.total} f="rp" note={`${lead.rows.length} leader${lead.dipotong ? ' · dibatasi sisa anggaran' : ''}`} />
+        <Kpi label="Komisi leader" cur={lead.pool == null ? null : lead.total} f="rp" note={`${lead.rows.length} leader${lead.dipotong ? ' · dibatasi sisa anggaran' : ''}`} />
         <Kpi label="Total dibayar" cur={s.totalDibayar + lead.total} f="rp" note="host + leader" />
         <Kpi label="Sisa anggaran" cur={lead.sisaAkhir} f="rp" note="setelah host dan leader" />
       </section>
@@ -83,15 +83,15 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
         <div className="panel-head">
           <h2>Komisi leader</h2>
           <p>
-            Tiap leader menerima jumlah penuh dari kinerja divisi. Tarif dari capaian divisi: di bawah 65% = 0; 65% sampai di bawah 85% = 0,07%; 85% sampai di bawah 100% = 0,12%; mulai 100% = 0,17% dari total dasar organik.
-            Dibayar dari sisa anggaran setelah komisi host; bila tidak cukup, sisa dibagi rata.
+            Komisi leader dihitung sebagai satu pool dari kinerja divisi: total dasar organik × tarif. Tarif dari capaian divisi: di bawah 65% = 0; 65% sampai di bawah 85% = 0,15%; 85% sampai di bawah 100% = 0,25%; mulai 100% = 0,30%
+            {lead.pool == null ? '' : ` (pool bulan ini ${rp(lead.pool)})`}. Pool dibagi Tommy 60% dan Karin 40%. Dibayar dari sisa anggaran setelah komisi host; bila tidak cukup, sisa itu dibagi dengan porsi yang sama.
           </p>
         </div>
-        <DataTable rows={lead.rows.map((r) => { const py = payees.get(payeeKey('leader', r.name)); return { ...r, tarifTxt: pct(r.tarif, 2), nama: py?.full_name ?? null, rekening: payeeLine(py, mask) ?? 'belum diisi' }; })} cols={[
+        <DataTable rows={lead.rows.map((r) => { const py = payees.get(payeeKey('leader', r.name)); return { ...r, tarifTxt: pct(r.tarif, 2), porsiTxt: pct(r.porsi, 0), nama: py?.full_name ?? null, rekening: payeeLine(py, mask) ?? 'belum diisi' }; })} cols={[
           { key: 'name', label: 'Leader' },
           { key: 'nama', label: 'Nama lengkap' },
-          { key: 'tarifTxt', label: 'Tarif' },
-          { key: 'utama', label: 'Komisi capaian', fmt: 'rp' },
+          { key: 'tarifTxt', label: 'Tarif pool' },
+          { key: 'porsiTxt', label: 'Porsi' },
           { key: 'hitung', label: 'Hasil hitung', fmt: 'rp' },
           { key: 'dibayar', label: 'Dibayar', fmt: 'rp' },
           { key: 'rekening', label: 'Rekening' },
