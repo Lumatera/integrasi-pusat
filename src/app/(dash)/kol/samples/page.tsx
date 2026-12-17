@@ -22,7 +22,7 @@ const STATUS: Record<string, string> = {
 
 export default async function SamplesPage({ searchParams }: PageProps<'/kol/samples'>) {
   const me = await requirePage('kol', 'samples');
-  const canEdit = canEditModule(me, 'kol');
+  const canEdit = !me.ceo && canEditModule(me, 'kol');
   const sp = await searchParams;
   const status = typeof sp.status === 'string' ? sp.status : 'PENDING';
   let d: Samples;

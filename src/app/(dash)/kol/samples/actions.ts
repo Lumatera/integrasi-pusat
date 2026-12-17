@@ -11,7 +11,11 @@ const REASONS = ['NOT_MATCH', 'OFFLINE', 'OUT_OF_STOCK', 'OTHER'];
 
 // Tinjauan permintaan sampel dikirim ke TikTok (aksi nyata). Konfirmasi dilakukan di tampilan sebelum submit.
 export async function reviewSampleAction(_: ReviewState | undefined, form: FormData): Promise<ReviewState> {
-  { const g = await editGuard('kol'); if ('error' in g) return { error: g.error }; }
+  {
+    const g = await editGuard('kol'); if ('error' in g) return { error: g.error };
+    // Approve/reject sample = tulis ke TikTok; seperti promo/kelola, CEO hanya melihat (audit 17 Des)
+    if (g.me.ceo) return { error: 'Akun CEO hanya melihat. Review sample dilakukan leader divisi.' };
+  }
   const id = String(form.get('id') ?? '');
   const result = String(form.get('result') ?? '');
   const reason = String(form.get('reason') ?? '');
