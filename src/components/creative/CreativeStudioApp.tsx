@@ -620,8 +620,9 @@ export function App() {
     () =>
       computeProductMetrics(
         enrichedAll,
-        dateRange.preset === 'all' ? payload?.products : undefined,
-        summary.gmvActual
+        payload?.products,
+        summary.gmvActual,
+        dateRange.preset !== 'all'
       ),
     [enrichedAll, payload?.products, dateRange.preset, summary.gmvActual]
   );

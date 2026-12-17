@@ -307,21 +307,32 @@ export function computePillarMetrics(videos: EnrichedVideo[]): PillarMetrics[] {
 export function computeProductMetrics(
   videos: EnrichedVideo[],
   realProducts?: RealProductRecord[],
-  totalGmvOverride?: number
+  totalGmvOverride?: number,
+  usePeriodVideosOnly = false
 ): ProductMetrics[] {
   const totalGmv = totalGmvOverride ?? videos.reduce((acc, v) => acc + v.gmv, 0);
 
   if (realProducts && realProducts.length > 0) {
-    const videoById = new Map(videos.map((v) => [v.id, v]));
     return realProducts.map((prod) => {
-      const linkedVideos = prod.videoIds
-        .map((id) => videoById.get(id))
-        .filter((v): v is EnrichedVideo => Boolean(v))
+      const idSet = new Set(prod.videoIds);
+      const linkedVideos = videos
+        .filter((v) => v.productId === prod.productId || idSet.has(v.id))
         .sort((a, b) => b.gmv - a.gmv);
 
       const views = linkedVideos.reduce((a, v) => a + v.views, 0);
       const clicks = linkedVideos.reduce((a, v) => a + v.productClicks, 0);
-      const paidOrders = linkedVideos.reduce((a, v) => a + v.paidOrders, 0) || prod.unitsSold;
+      const aggUnits = linkedVideos.reduce((a, v) => a + v.unitsSold, 0);
+      const aggOrders = linkedVideos.reduce((a, v) => a + v.paidOrders, 0);
+      const aggGmv = linkedVideos.reduce((a, v) => a + v.gmv, 0);
+      const aggSalesVideos = linkedVideos.filter((v) => v.gmv > 0 || v.paidOrders > 0).length;
+
+      const unitsSold = usePeriodVideosOnly ? aggUnits : aggUnits || prod.unitsSold;
+      const paidOrders = usePeriodVideosOnly ? aggOrders : aggOrders || prod.unitsSold;
+      const gmv = usePeriodVideosOnly ? aggGmv : aggGmv || prod.gmv;
+      const salesGeneratingVideos = usePeriodVideosOnly
+        ? aggSalesVideos
+        : aggSalesVideos || prod.salesGeneratingVideos;
+      const totalVideos = usePeriodVideosOnly ? linkedVideos.length : linkedVideos.length || prod.totalVideos;
 
       return {
         productId: prod.productId,
@@ -330,12 +341,12 @@ export function computeProductMetrics(
         code: prod.code,
         accentBg: prod.accentBg,
         accentText: prod.accentText,
-        unitsSold: prod.unitsSold,
+        unitsSold,
         paidOrders,
-        gmv: prod.gmv,
-        gmvContributionPct: totalGmv > 0 ? (prod.gmv / totalGmv) * 100 : 0,
-        salesGeneratingVideos: prod.salesGeneratingVideos,
-        totalVideos: prod.totalVideos,
+        gmv,
+        gmvContributionPct: totalGmv > 0 ? (gmv / totalGmv) * 100 : 0,
+        salesGeneratingVideos,
+        totalVideos,
         avgCtr: views > 0 ? (clicks / views) * 100 : 0,
         avgCvr: clicks > 0 ? (paidOrders / clicks) * 100 : 0,
         videos: linkedVideos,

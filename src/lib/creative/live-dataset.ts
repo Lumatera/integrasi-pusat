@@ -156,6 +156,62 @@ async function fetchAllVideoMetricsDaily(): Promise<RawVideoMetricsRow[]> {
   return rows;
 }
 
+interface RawVideoProductAttr {
+  productId: string;
+  productName: string;
+}
+
+async function fetchVideoProductMap(): Promise<Map<string, RawVideoProductAttr>> {
+  const map = new Map<string, RawVideoProductAttr>();
+  try {
+    const supabase = db();
+    const { data, error } = await supabase
+      .from('affiliate_api_data')
+      .select('item_key,payload')
+      .eq('api', 'tt.video_products')
+      .order('fetched_at', { ascending: false })
+      .limit(1000)
+      .abortSignal(AbortSignal.timeout(8000));
+    if (error || !data) return map;
+
+    for (const row of data as Array<{ item_key?: string; payload?: Record<string, unknown> }>) {
+      const vid = String(row.item_key ?? '').trim();
+      if (!vid || map.has(vid)) continue;
+      const list = Array.isArray(row.payload?.products) ? row.payload.products : [];
+      if (list.length === 0) continue;
+
+      let best: Record<string, unknown> | null = null;
+      let bestScore = -1;
+      for (const p of list as Array<Record<string, unknown>>) {
+        const gmvObj = (p.gmv ?? {}) as Record<string, unknown>;
+        const gmvAmt = gmvObj.currency === 'IDR' ? Number(gmvObj.amount ?? 0) : 0;
+        const units = Number(p.units_sold ?? 0);
+        const score = gmvAmt > 0 ? gmvAmt : units;
+        if (score >= bestScore) {
+          bestScore = score;
+          best = p;
+        }
+      }
+      if (!best) continue;
+      const pName = String(best.name ?? '').trim();
+      if (!pName) continue;
+      const rawId = String(best.id ?? best.product_id ?? '').trim();
+      const slug = pName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 48);
+      map.set(vid, {
+        productId: rawId || `tt-${slug}`,
+        productName: pName,
+      });
+    }
+  } catch {
+    // Non-fatal fallback: keep NocoDB / title inference
+  }
+  return map;
+}
+
 export interface LiveCreativeDatasetResult {
   payload: RealDatasetPayload;
   videoDailyMap: VideoDailyMap;
@@ -170,8 +226,9 @@ export async function buildLiveCreativeDataset(options?: {
   syncIfStale?: boolean;
   forceSync?: boolean;
 }): Promise<LiveCreativeDatasetResult> {
-  const [rows, nocoResult] = await Promise.all([
+  const [rows, videoProdMap, nocoResult] = await Promise.all([
     fetchAllVideoMetricsDaily(),
+    fetchVideoProductMap(),
     Promise.all([
       fetchNocoList<Record<string, unknown>>(NOCODB_TABLES.videos, 1000),
       fetchNocoList<Record<string, unknown>>(NOCODB_TABLES.products, 100),
@@ -398,12 +455,13 @@ export async function buildLiveCreativeDataset(options?: {
     const format = (existingNoco?.format as ContentFormat) || (UNTAGGED as ContentFormat);
     const cta = (existingNoco?.cta as CtaType) || (UNTAGGED as CtaType);
     const replicatedCount = Number(existingNoco?.replicated_count ?? 0);
-    const inferred = !existingNoco?.product_id ? inferProductFromTitle(agg.title, baseProducts) : null;
-    const productId = String(existingNoco?.product_id || inferred?.productId || '');
+    const ttProd = videoProdMap.get(vid);
+    const inferred = !existingNoco?.product_id && !ttProd ? inferProductFromTitle(agg.title, baseProducts) : null;
+    const productId = String(existingNoco?.product_id || ttProd?.productId || inferred?.productId || '');
     const productName =
       existingNoco?.product_name && existingNoco.product_name !== 'Produk Scentplus'
         ? String(existingNoco.product_name)
-        : inferred?.productName || 'Produk Scentplus';
+        : ttProd?.productName || inferred?.productName || 'Produk Scentplus';
     const hookOpening = String(existingNoco?.hook_opening || agg.title.slice(0, 120));
     const creativeAngle = String(existingNoco?.creative_angle || 'Official @scentplus video');
     const funnelTag = existingNoco?.funnel_tag ? String(existingNoco.funnel_tag) : undefined;
