@@ -28,21 +28,21 @@ describe('leaderCommission', () => {
 
   it('tarif berjenjang menurut capaian divisi', () => {
     expect(leaderRate(0.649)).toBe(0);
-    expect(leaderRate(0.65)).toBe(0.0005);
-    expect(leaderRate(0.9)).toBe(0.001);
-    expect(leaderRate(1)).toBe(0.0015);
+    expect(leaderRate(0.65)).toBe(0.0007);
+    expect(leaderRate(0.849)).toBe(0.0007);
+    expect(leaderRate(0.85)).toBe(0.0012);
+    expect(leaderRate(0.9)).toBe(0.0012);
+    expect(leaderRate(1)).toBe(0.0017);
   });
-  it('tiap leader dapat penuh + bonus disiplin bila kehadiran rata-rata >= 90%', () => {
-    const l = leaderCommission(base(0.9, 50_000_000, [0.95, 0.9]), ['KARIN', 'TOMMY']);
-    expect(l.utama).toBe(3_000_000);
-    expect(l.bonus).toBe(600_000);
+  it('tiap leader dapat penuh; 0,02% sudah termasuk tarif tanpa syarat kehadiran', () => {
+    const l = leaderCommission(base(0.9, 50_000_000, [0.5, 0.6]), ['KARIN', 'TOMMY']);
+    expect(l.utama).toBe(3_600_000);
     expect(l.dibayar).toBe(3_600_000);
     expect(l.total).toBe(7_200_000);
     expect(l.dipotong).toBe(false);
   });
   it('dibatasi sisa anggaran, dibagi rata', () => {
     const l = leaderCommission(base(1.05, 5_000_001, [0.8]), ['KARIN', 'TOMMY']);
-    expect(l.bonus).toBe(0);
     expect(l.dipotong).toBe(true);
     expect(l.dibayar).toBe(2_500_000);
     expect(l.sisaAkhir).toBe(1);

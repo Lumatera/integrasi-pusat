@@ -5,7 +5,7 @@ import { Kpi } from '@/components/kpi';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { pct, rp } from '@/lib/format';
-import { LEADER_RULES, SHIFT_WAJIB_DEFAULT, WORK_TYPE_LABEL, liveCommissionMonth, type WorkType } from '@/lib/live-commission';
+import { SHIFT_WAJIB_DEFAULT, WORK_TYPE_LABEL, liveCommissionMonth, type WorkType } from '@/lib/live-commission';
 import { loadLiveMonth, monthLabel, monthOf } from '../_lib/data';
 import { parseFilters } from '@/lib/filters';
 
@@ -83,9 +83,8 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
         <div className="panel-head">
           <h2>Komisi leader</h2>
           <p>
-            Tiap leader menerima jumlah penuh dari kinerja divisi. Tarif dari capaian divisi: di bawah 65% = 0; di bawah 85% = 0,05%; di bawah 100% = 0,1%; mulai 100% = 0,15% dari total dasar organik.
-            Bonus disiplin {pct(LEADER_RULES.bonusRate, 2)} dari dasar bila rata-rata kehadiran host Full-Time &amp; Freelance minimal {pct(LEADER_RULES.minKehadiran, 0)}
-            {lead.avgHadir == null ? ' (kehadiran belum ada)' : ` (saat ini ${pct(lead.avgHadir)})`}. Dibayar dari sisa anggaran setelah komisi host; bila tidak cukup, sisa dibagi rata.
+            Tiap leader menerima jumlah penuh dari kinerja divisi. Tarif dari capaian divisi: di bawah 65% = 0; 65% sampai di bawah 85% = 0,07%; 85% sampai di bawah 100% = 0,12%; mulai 100% = 0,17% dari total dasar organik.
+            Dibayar dari sisa anggaran setelah komisi host; bila tidak cukup, sisa dibagi rata.
           </p>
         </div>
         <DataTable rows={lead.rows.map((r) => { const py = payees.get(payeeKey('leader', r.name)); return { ...r, tarifTxt: pct(r.tarif, 2), nama: py?.full_name ?? null, rekening: payeeLine(py, mask) ?? 'belum diisi' }; })} cols={[
@@ -93,7 +92,6 @@ export default async function LiveKomisiPage({ searchParams }: PageProps<'/live/
           { key: 'nama', label: 'Nama lengkap' },
           { key: 'tarifTxt', label: 'Tarif' },
           { key: 'utama', label: 'Komisi capaian', fmt: 'rp' },
-          { key: 'bonus', label: 'Bonus disiplin', fmt: 'rp' },
           { key: 'hitung', label: 'Hasil hitung', fmt: 'rp' },
           { key: 'dibayar', label: 'Dibayar', fmt: 'rp' },
           { key: 'rekening', label: 'Rekening' },

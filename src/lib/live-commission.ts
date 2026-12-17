@@ -133,27 +133,25 @@ export function liveCommissionMonth(d: LiveMonthInput) {
 }
 
 // Komisi leader Live (Karin & Tommy), dari kinerja satu divisi. Tiap leader menerima jumlah penuh:
-//   tarif         = capaian divisi < 65% → 0; < 85% → 0,05%; < 100% → 0,1%; ≥ 100% → 0,15% (× total dasar organik)
-//   bonus disiplin= 0,02% × total dasar bila rata-rata kehadiran host Full-Time & Freelance ≥ 90%
-//   anggaran      = dibayar dari sisa anggaran setelah komisi host; bila tidak cukup, sisa dibagi rata ke semua leader
-export const LEADER_RULES = { bonusRate: 0.0002, minKehadiran: 0.9 };
+//   tarif    = capaian divisi < 65% → 0; < 85% → 0,07%; < 100% → 0,12%; ≥ 100% → 0,17% (× total dasar organik)
+//   anggaran = dibayar dari sisa anggaran setelah komisi host; bila tidak cukup, sisa dibagi rata ke semua leader
+// Sejak komisi November 2026 (diputuskan 17 Des 2026): bonus disiplin 0,02% (dulu bersyarat kehadiran host ≥ 90%)
+// dihapus dan dilebur tanpa syarat ke setiap tarif di atas 0.
 export const LEADERS_DEFAULT = ['KARIN', 'TOMMY'];
-export const leaderRate = (cap: number) => (cap < 0.65 ? 0 : cap < 0.85 ? 0.0005 : cap < 1 ? 0.001 : 0.0015);
+export const leaderRate = (cap: number) => (cap < 0.65 ? 0 : cap < 0.85 ? 0.0007 : cap < 1 ? 0.0012 : 0.0017);
 
 export function leaderCommission(c: ReturnType<typeof commission>, leaders: string[]) {
   const { totalDasar, capDiv, sisa } = c.summary;
   const tarif = capDiv == null ? null : leaderRate(capDiv);
-  const hadir = c.rows.filter((r) => r.eligible && r.kehadiran != null).map((r) => r.kehadiran as number);
-  const avgHadir = hadir.length ? hadir.reduce((a, b) => a + b, 0) / hadir.length : null;
-  const utama = tarif == null ? null : Math.floor(totalDasar * tarif);
-  const bonus = avgHadir == null ? null : avgHadir >= LEADER_RULES.minKehadiran ? Math.floor(totalDasar * LEADER_RULES.bonusRate) : 0;
-  const perLeader = utama == null && bonus == null ? null : n(utama) + n(bonus);
+  // tarif dibulatkan ke per-sejuta dulu supaya 0,0012 × dasar tidak jadi 3.599.999,99… (galat floating point)
+  const utama = tarif == null ? null : Math.floor((Math.round(tarif * 1e6) * totalDasar) / 1e6);
+  const perLeader = utama;
   const tersedia = Math.max(0, sisa);
   const dipotong = perLeader != null && leaders.length > 0 && perLeader * leaders.length > tersedia;
   const dibayar = perLeader == null ? null : dipotong ? Math.floor(tersedia / leaders.length) : perLeader;
   const total = n(dibayar) * leaders.length;
   return {
-    tarif, avgHadir, utama, bonus, perLeader, dibayar, dipotong, total, sisaAkhir: sisa - total,
-    rows: leaders.map((name) => ({ name, tarif, utama, bonus, hitung: perLeader, dibayar, ket: dipotong ? 'Dibatasi sisa anggaran' : null })),
+    tarif, utama, perLeader, dibayar, dipotong, total, sisaAkhir: sisa - total,
+    rows: leaders.map((name) => ({ name, tarif, utama, hitung: perLeader, dibayar, ket: dipotong ? 'Dibatasi sisa anggaran' : null })),
   };
 }

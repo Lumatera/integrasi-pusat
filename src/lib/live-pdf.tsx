@@ -1,5 +1,5 @@
 import { Document, Page, Text, View, renderToBuffer } from '@react-pdf/renderer';
-import { LEADER_RULES, SHIFT_WAJIB_DEFAULT, WORK_TYPE_LABEL, liveCommissionMonth, shiftWajib, type LiveMonthInput, type WorkType } from '@/lib/live-commission';
+import { SHIFT_WAJIB_DEFAULT, WORK_TYPE_LABEL, liveCommissionMonth, shiftWajib, type LiveMonthInput, type WorkType } from '@/lib/live-commission';
 import { intTxt, makeKit, money, moneyOrDash, pctTxt, wib, type Cell } from '@/lib/pdf-kit';
 
 // PDF "Hasil Perhitungan Komisi Live · Review Tim" untuk satu bulan. Angka dihitung dengan
@@ -82,15 +82,14 @@ function LivePdf({ month, d }: LivePdfInput) {
 
       <Section title="Komisi leader">
         <Table rows={[
-          ...lead.rows.map((r): Cell[] => [{ main: r.name.toUpperCase(), sub: 'Leader Live' }, pctTxt(r.tarif), moneyOrDash(r.utama), moneyOrDash(r.bonus), moneyOrDash(r.hitung), moneyOrDash(r.dibayar)]),
-          [{ main: 'TOTAL' }, '', '', '', moneyOrDash(lead.perLeader == null ? null : lead.perLeader * lead.rows.length), money(lead.total)],
+          ...lead.rows.map((r): Cell[] => [{ main: r.name.toUpperCase(), sub: 'Leader Live' }, pctTxt(r.tarif), moneyOrDash(r.utama), moneyOrDash(r.hitung), moneyOrDash(r.dibayar)]),
+          [{ main: 'TOTAL' }, '', '', moneyOrDash(lead.perLeader == null ? null : lead.perLeader * lead.rows.length), money(lead.total)],
         ]} cols={[
-          { label: 'Leader', w: 24 }, { label: 'Tarif', w: 10, right: true }, { label: 'Komisi capaian (Rp)', w: 17, right: true },
-          { label: 'Bonus disiplin (Rp)', w: 16, right: true }, { label: 'Hasil hitung (Rp)', w: 16, right: true }, { label: 'Dibayar (Rp)', w: 17, right: true, bold: true, shade: true },
+          { label: 'Leader', w: 32 }, { label: 'Tarif', w: 10, right: true }, { label: 'Komisi capaian (Rp)', w: 21, right: true },
+          { label: 'Hasil hitung (Rp)', w: 20, right: true }, { label: 'Dibayar (Rp)', w: 17, right: true, bold: true, shade: true },
         ]} />
         <Text style={s.foot}>
-          Tiap leader menerima jumlah penuh dari kinerja divisi. Tarif dari capaian divisi: di bawah 65% = 0; di bawah 85% = 0,05%; di bawah 100% = 0,1%; mulai 100% = 0,15% dari total dasar organik.
-          Bonus disiplin {pctTxt(LEADER_RULES.bonusRate)} dari dasar bila rata-rata kehadiran host Full-Time dan Freelance minimal {pctTxt(LEADER_RULES.minKehadiran, 0)} (saat ini {pctTxt(lead.avgHadir)}).
+          Tiap leader menerima jumlah penuh dari kinerja divisi. Tarif dari capaian divisi: di bawah 65% = 0; 65% sampai di bawah 85% = 0,07%; 85% sampai di bawah 100% = 0,12%; mulai 100% = 0,17% dari total dasar organik.
           Dibayar dari sisa anggaran setelah komisi host ({money(sm.sisa)}); bila tidak cukup, sisa dibagi rata.{lead.dipotong ? ' Bulan ini hasil hitung melebihi sisa anggaran, jadi dibayar sebatas sisa.' : ''}
         </Text>
       </Section>
@@ -106,7 +105,7 @@ function LivePdf({ month, d }: LivePdfInput) {
           ['Anggaran maksimal / plafon bonus (Rp)', `${money(sm.anggaran)} / ${money(sm.plafonBonus)}`],
           ['Biaya iklan live TikTok (Rp)', ads?.tt_total == null ? 'Belum ada' : `${money(ads.tt_total)} (${ads.tt_source ?? '-'})`],
           ['Biaya iklan Shopee (Rp)', ads?.sp_total == null ? 'Belum ada' : `${money(ads.sp_total)} (${ads.sp_source === 'manual' ? 'manual' : 'Shopee Ads, otomatis'})`],
-          ['Komisi leader (per leader)', `tarif ${pctTxt(lead.tarif)} dari dasar + bonus disiplin; dari sisa anggaran setelah host`],
+          ['Komisi leader (per leader)', `tarif ${pctTxt(lead.tarif)} dari dasar; dari sisa anggaran setelah host`],
           ['Shift wajib per bulan', `Full-Time ${p.shift_wajib_tipe?.full_time ?? SHIFT_WAJIB_DEFAULT.full_time} · Freelance ${p.shift_wajib_tipe?.freelance ?? SHIFT_WAJIB_DEFAULT.freelance} · Part-Time minimal ${shiftWajib(p, 'part_time')}`],
         ]} />
       </Section>
