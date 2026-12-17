@@ -3,11 +3,11 @@ import { canEditModule, requirePage } from '@/lib/access';
 import { ActionForm } from '@/components/action-form';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
-import { todayWib } from '@/lib/filters';
+import { todayWib, validIso } from '@/lib/filters';
 import { ABSEN_MULAI, isLate, jamWib, liveSessionsBetween, sessionFor, STATUS_LABEL, windowOf, type TimeEntry } from '@/lib/live-time';
 import { addEntryAction, approveEntriesAction, editEntryAction, rejectEntryAction } from './actions';
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE = { test: (v: string) => validIso(v) };
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const addDays = (d: string, k: number) => new Date(Date.parse(`${d}T00:00:00Z`) + k * 86400e3).toISOString().slice(0, 10);
 const label = (d: string) => `${HARI[new Date(`${d}T00:00:00Z`).getUTCDay()]}, ${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;

@@ -1,3 +1,4 @@
+import { validIso } from '@/lib/filters';
 import Link from 'next/link';
 import { requirePage } from '@/lib/access';
 import { Kpi } from '@/components/kpi';
@@ -13,7 +14,7 @@ interface Data { date: string | null; dates: string[]; hours: Row[]; ads: Row[] 
 export default async function ShopeeAdsHourlyPage({ searchParams }: PageProps<'/ads/jam'>) {
   await requirePage('ads', 'jam');
   const sp = await searchParams;
-  const tgl = typeof sp.tanggal === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sp.tanggal) ? sp.tanggal : null;
+  const tgl = typeof sp.tanggal === 'string' && validIso(sp.tanggal) ? sp.tanggal : null;
   let d: Data;
   try { d = await rpc<Data>('dash_shopee_ads_hourly', { p_date: tgl }); }
   catch (e) { return <><PageHead title="Iklan Shopee per Jam" /><ErrorPanel error={e} /></>; }

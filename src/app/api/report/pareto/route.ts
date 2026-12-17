@@ -1,3 +1,4 @@
+import { validIso } from '@/lib/filters';
 import { timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { db, rpc } from '@/lib/db';
@@ -11,7 +12,7 @@ import { formatPareto, type ParetoData } from '@/lib/report/pareto';
 // (Tanpa `export const dynamic`: cacheComponents aktif, route yang membaca header otomatis dinamis.)
 
 const REPORT = 'pareto_daily';
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_RE = { test: (v: string) => validIso(v) };
 const CUT_RE = /^\d{2}:\d{2}$/;
 
 async function secretOk(req: NextRequest): Promise<boolean> {

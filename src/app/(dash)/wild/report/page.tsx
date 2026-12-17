@@ -4,7 +4,7 @@ import { ActionForm } from '@/components/action-form';
 import { DataTable } from '@/components/data-table';
 import { ErrorPanel, PageHead } from '@/components/page-head';
 import { db } from '@/lib/db';
-import { addDays, todayWib } from '@/lib/filters';
+import { addDays, todayWib, validIso } from '@/lib/filters';
 import { dateOnly, dateTime, int, pct, rp } from '@/lib/format';
 import { computeReport, loadAdj, loadAgg, loadFinance, loadParams, num, paramAt, tariffAt } from '@/lib/wild/data';
 import { CHANNEL_LABEL, FORMULA_LABEL, PRODUCT_CODES, calendarWeeks, invoiceBasis, monthRange, rekapValue, sumByProduct, total, type InvoiceFormula, type ReportPayload } from '@/lib/wild/rules';
@@ -17,7 +17,7 @@ const KINDS = [{ id: 'daily', label: 'Daily' }, { id: 'weekly', label: 'Weekly' 
 const KIND_LABEL: Record<string, string> = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
 // Periode arsip historis (laporan yang dulu dikirim ke NAI).
 const ARCHIVE = [['2026-06-15', '2026-06-24'], ['2026-06-25', '2026-07-07'], ['2026-07-08', '2026-07-19'], ['2026-07-20', '2026-07-31']];
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const ISO = { test: (v: string) => validIso(v) };
 const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 // "15–24 Jun" bila satu bulan, "25 Jun–7 Jul" bila lintas bulan.
 const shortRange = (a: string, b: string) => {

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { getMe, requirePage } from '@/lib/access';
 import { ErrorPanel } from '@/components/page-head';
 import { db } from '@/lib/db';
-import { addDays, todayWib } from '@/lib/filters';
+import { addDays, todayWib, validIso } from '@/lib/filters';
 import { dateTime, int, rp } from '@/lib/format';
 import { computeReport } from '@/lib/wild/data';
 import { PRODUCTS, calendarWeeks, monthRange, productName, type ReportPayload } from '@/lib/wild/rules';
@@ -12,7 +12,7 @@ import '../print.css';
 
 // Dokumen Report NAI untuk CV NAI (A4). Unduh = dialog cetak browser → Simpan sebagai PDF; nama file dari judul halaman.
 type SP = Record<string, string | string[] | undefined>;
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const ISO = { test: (v: string) => validIso(v) };
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const d = (iso: string) => `${Number(iso.slice(8, 10))} ${SHORT[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;

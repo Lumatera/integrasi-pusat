@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { todayWib } from '@/lib/filters';
+import { todayWib, validIso } from '@/lib/filters';
 import { dateTime } from '@/lib/format';
 import { addDays, weekStartOf } from '@/lib/live-week';
 import { WeekEditor, type WHost } from './week-editor';
@@ -9,7 +9,7 @@ const COLORS = ['#e07a5f', '#3d9a8b', '#7b6cd9', '#d4a017', '#c75b9b', '#4f8fd6'
 // Editor jadwal mingguan gaya ZoomShift: baris per host, kolom per hari, pilihan jam di dalam kotak
 export async function WeekSection({ sp, canEdit, hrefWith }: { sp: Record<string, string | string[] | undefined>; canEdit: boolean; hrefWith: (extra: Record<string, string>) => string }) {
   const today = todayWib();
-  const ws = weekStartOf(typeof sp.minggu === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sp.minggu) ? sp.minggu : today);
+  const ws = weekStartOf(typeof sp.minggu === 'string' && validIso(sp.minggu) ? sp.minggu : today);
   const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
   const month = ws.slice(0, 7);
   const sb = db();

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireHost } from '@/lib/access';
 import { ErrorPanel } from '@/components/page-head';
 import { rpc } from '@/lib/db';
-import { todayWib } from '@/lib/filters';
+import { todayWib, validIso } from '@/lib/filters';
 import type { Assign, Leave, SHost, Slot } from '@/lib/live-schedule';
 import { addDays, publishedWeeks, weekStartOf } from '@/lib/live-week';
 import { hariTanggal, platformName } from '../_lib';
@@ -14,7 +14,7 @@ import { PreviewBanner } from '../preview';
 
 type Sched = { slots: Slot[]; hosts: SHost[]; schedule: Assign[]; leaves: Leave[] };
 const PLACEHOLDER = 'PART_TIME';
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const ISO = { test: (v: string) => validIso(v) };
 const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 const shortDay = (d: string) => `${HARI[new Date(`${d}T00:00:00Z`).getUTCDay()]} ${Number(d.slice(8))}`;
 const hours = (s: Slot) => { const a = Number(s.start_time.slice(0, 2)); const b = Number(s.end_time.slice(0, 2)); return ((b - a + 24) % 24) || 24; };
