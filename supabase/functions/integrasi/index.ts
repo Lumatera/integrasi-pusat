@@ -34,6 +34,20 @@ const MP_RELAY_ROUTES: [string, string][] = [
   // TikTok Ads (business-api) memakai IP allowlist sejak 3 Des 2026; tanpa relay ditolak kode 40118
   ['https://business-api.tiktok.com/', 'tiktok-ads/'],
 ];
+// Timeout bawaan untuk panggilan keluar (marketplace, WA, Google) yang belum memasang signal sendiri,
+// supaya satu API yang macet tidak menahan seluruh run sampai Edge Function dimatikan (audit 17 Des, Tahap 3).
+// Panggilan ke Supabase sendiri tidak diberi batas (RPC berat boleh lama). Unggahan berkas diberi 180 dtk.
+{
+  const rawFetch = globalThis.fetch.bind(globalThis);
+  const ownBase = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/$/, '');
+  globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
+    if (init?.signal || (input instanceof Request && input.signal) || (ownBase && url.startsWith(ownBase))) return rawFetch(input, init);
+    const b = init?.body;
+    const upload = b instanceof Blob || b instanceof ArrayBuffer || b instanceof FormData || ArrayBuffer.isView(b as any);
+    return rawFetch(input, { ...init, signal: AbortSignal.timeout(upload ? 180000 : 45000) });
+  };
+}
 if (MP_RELAY_URL && MP_RELAY_KEY) {
   const directFetch = globalThis.fetch.bind(globalThis);
   globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
