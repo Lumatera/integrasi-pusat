@@ -144,7 +144,8 @@ async function fetchAllVideoMetricsDaily(): Promise<RawVideoMetricsRow[]> {
       .gte('date', PERIOD_START)
       .order('date', { ascending: true })
       .order('video_id', { ascending: true })
-      .range(offset, offset + 999);
+      .range(offset, offset + 999)
+      .abortSignal(AbortSignal.timeout(10000));
     if (error) {
       throw new Error(`Supabase video_metrics_daily: ${error.message}`);
     }

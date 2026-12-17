@@ -3,6 +3,8 @@ import { canViewSub, getMe } from '@/lib/access';
 import { buildLiveCreativeDataset } from '@/lib/creative/live-dataset';
 import { findSub } from '@/lib/modules';
 
+export const maxDuration = 30;
+
 export async function GET(req: NextRequest) {
   const me = await getMe();
   if (!me) {

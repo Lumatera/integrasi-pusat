@@ -302,6 +302,7 @@ export function App() {
     async (forceSync = false) => {
       const res = await fetch(`/api/creative/dataset${forceSync ? '?sync=1' : ''}`, {
         cache: 'no-store',
+        signal: AbortSignal.timeout(forceSync ? 25000 : 12000),
       });
       if (!res.ok) throw new Error(`Live dataset ${res.status}`);
       const json = (await res.json()) as {
@@ -348,7 +349,7 @@ export function App() {
         return fetchLiveDataset(false);
       })
       .catch(() => {
-        fetch('/data/video-daily.json')
+        fetch('/data/video-daily.json', { signal: AbortSignal.timeout(5000) })
           .then((res) => (res.ok ? (res.json() as Promise<VideoDailyMap>) : null))
           .then((m) => {
             if (!cancelled && m) setVideoDailyMap(m);
@@ -361,7 +362,7 @@ export function App() {
             fetchTargets();
           })
           .catch(() =>
-            fetch('/data/scentplus-real-nov2026.json')
+            fetch('/data/scentplus-real-nov2026.json', { signal: AbortSignal.timeout(5000) })
               .then((res) => {
                 if (!res.ok) throw new Error(`Gagal memuat dataset (${res.status})`);
                 return res.json() as Promise<RealDatasetPayload>;
